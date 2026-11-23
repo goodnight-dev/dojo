@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# TypeScript / build output
+dist/
+*.tsbuildinfo
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Perl
+# Carton / cpm install target. cpanfile.snapshot is committed as the lockfile.
+local/
+.carton/
+blib/
+*.bak
+*.tdy
+
+# dojo scratch mat: ignore attempts, keep the directory
+mat/*
+!mat/.gitkeep
+
+# dojo local state
+.dojo/
+
+# OS / editor
+.DS_Store
+*.swp

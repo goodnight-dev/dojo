@@ -1,0 +1,25 @@
+# https://editorconfig.org
+root = true
+
+# Defaults (TypeScript, shell, JSON, YAML, and anything else).
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+max_line_length = 80
+
+# Python and Perl use four-space indentation.
+[*.{py,pl,pm,t,psgi}]
+indent_size = 4
+
+# Markdown: narrower prose; keep trailing spaces (hard line breaks).
+[*.md]
+max_line_length = 70
+trim_trailing_whitespace = false
+
+# Makefiles require real tabs.
+[{Makefile,*.mk}]
+indent_style = tab

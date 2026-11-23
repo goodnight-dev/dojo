@@ -1,0 +1,10 @@
+# Runtime versions for the dojo monorepo.
+# Install with: mise install
+#
+# Note: mise installs Node and Python from prebuilt binaries, but compiles Perl
+# from source, so the first install of Perl can take several minutes.
+
+[tools]
+node = "24"
+python = "3.14"
+perl = "5.42"
