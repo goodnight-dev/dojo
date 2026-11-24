@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { list } from './commands/list.ts';
+import { create } from './commands/new.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
 
@@ -7,6 +8,7 @@ type Command = (argv: readonly string[]) => Promise<number>;
 
 const COMMANDS = new Map<string, Command>([
   ['list', list],
+  ['new', create],
   ['show', show],
   ['validate', validate],
 ]);
@@ -17,6 +19,7 @@ Usage: dojo <command> [options]
 
 Commands:
   list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>]
+  new <kata-id> [--language <lang>]
   show <kata-id>
   validate [kata-id]
 `;

@@ -24,3 +24,7 @@ export function findRepoRoot(start: string = process.cwd()): string {
 export function katasDir(root: string = findRepoRoot()): string {
   return join(root, 'katas');
 }
+
+export function matDir(root: string = findRepoRoot()): string {
+  return join(root, 'mat');
+}

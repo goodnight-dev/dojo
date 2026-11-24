@@ -1,0 +1,121 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { Language } from '../src/kata.ts';
+import {
+  resolveLanguages,
+  scaffoldFiles,
+  scaffoldKata,
+} from '../src/scaffold.ts';
+
+const ALL: readonly Language[] = ['typescript', 'python', 'perl'];
+const CONTEXT = { id: '01-io/01-read-a-file', title: 'Read a File' };
+
+function names(language: Language): readonly string[] {
+  return scaffoldFiles(CONTEXT, language).map((file) => file.name);
+}
+
+function contentsOf(language: Language, name: string): string {
+  const match = scaffoldFiles(CONTEXT, language).find(
+    (file) => file.name === name,
+  );
+  if (match === undefined) {
+    throw new Error(`no scaffold file named "${name}" for ${language}`);
+  }
+  return match.contents;
+}
+
+describe('resolveLanguages', () => {
+  it('defaults to every declared language when none are requested', () => {
+    expect(resolveLanguages(ALL, [])).toEqual({ ok: true, languages: ALL });
+  });
+
+  it('keeps a requested subset in the kata order', () => {
+    expect(resolveLanguages(ALL, ['perl', 'typescript'])).toEqual({
+      ok: true,
+      languages: ['typescript', 'perl'],
+    });
+  });
+
+  it('rejects an unknown language', () => {
+    const result = resolveLanguages(ALL, ['go']);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('unknown language "go"');
+    }
+  });
+
+  it('rejects a language the kata does not declare', () => {
+    const result = resolveLanguages(['typescript'], ['python']);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('does not list language "python"');
+    }
+  });
+});
+
+describe('scaffoldFiles', () => {
+  it('emits a manifest and an entrypoint per language', () => {
+    expect(names('typescript')).toEqual(['package.json', 'solution.ts']);
+    expect(names('python')).toEqual(['pyproject.toml', 'solution.py']);
+    expect(names('perl')).toEqual(['cpanfile', 'solution.pl']);
+  });
+
+  it('derives a valid package name and embeds the kata id', () => {
+    const pkg = contentsOf('typescript', 'package.json');
+    expect(() => {
+      JSON.parse(pkg);
+    }).not.toThrow();
+    expect(pkg).toContain('"name": "dojo-01-io-01-read-a-file"');
+    expect(pkg).toContain('"type": "module"');
+    expect(contentsOf('typescript', 'solution.ts')).toContain(
+      '01-io/01-read-a-file: Read a File',
+    );
+  });
+
+  it('pins the perl stub to a modern language version', () => {
+    const pl = contentsOf('perl', 'solution.pl');
+    expect(pl.startsWith('#!/usr/bin/env perl')).toBe(true);
+    expect(pl).toContain('use v5.42;');
+  });
+});
+
+describe('scaffoldKata', () => {
+  let dest: string;
+
+  beforeEach(async () => {
+    dest = await mkdtemp(join(tmpdir(), 'dojo-scaffold-'));
+  });
+
+  afterEach(async () => {
+    await rm(dest, { recursive: true, force: true });
+  });
+
+  it('creates each language directory with its files', async () => {
+    const result = await scaffoldKata(CONTEXT, ALL, dest);
+    expect(result.created.map((entry) => entry.language)).toEqual(ALL);
+    expect(result.skipped).toEqual([]);
+    const solution = await readFile(join(dest, 'perl', 'solution.pl'), 'utf8');
+    expect(solution).toContain('use v5.42;');
+  });
+
+  it('skips an existing language directory without clobbering it', async () => {
+    await mkdir(join(dest, 'typescript'), { recursive: true });
+    await writeFile(join(dest, 'typescript', 'solution.ts'), 'mine', 'utf8');
+
+    const result = await scaffoldKata(CONTEXT, ['typescript', 'python'], dest);
+    expect(result.created.map((entry) => entry.language)).toEqual(['python']);
+    expect(result.skipped.map((entry) => entry.language)).toEqual([
+      'typescript',
+    ]);
+
+    const kept = await readFile(
+      join(dest, 'typescript', 'solution.ts'),
+      'utf8',
+    );
+    expect(kept).toBe('mine');
+  });
+});
