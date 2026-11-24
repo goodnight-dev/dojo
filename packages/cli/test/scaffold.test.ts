@@ -59,7 +59,11 @@ describe('resolveLanguages', () => {
 
 describe('scaffoldFiles', () => {
   it('emits a manifest and an entrypoint per language', () => {
-    expect(names('typescript')).toEqual(['package.json', 'solution.ts']);
+    expect(names('typescript')).toEqual([
+      'package.json',
+      'tsconfig.json',
+      'solution.ts',
+    ]);
     expect(names('python')).toEqual(['pyproject.toml', 'solution.py']);
     expect(names('perl')).toEqual(['cpanfile', 'solution.pl']);
   });
@@ -80,6 +84,15 @@ describe('scaffoldFiles', () => {
     const pl = contentsOf('perl', 'solution.pl');
     expect(pl.startsWith('#!/usr/bin/env perl')).toBe(true);
     expect(pl).toContain('use v5.42;');
+  });
+
+  it('gives the typescript attempt a tsconfig that extends the base', () => {
+    const tsconfig = contentsOf('typescript', 'tsconfig.json');
+    expect(() => {
+      JSON.parse(tsconfig);
+    }).not.toThrow();
+    expect(tsconfig).toContain('tsconfig.base.json');
+    expect(tsconfig).toContain('"types": ["node"]');
   });
 });
 

@@ -63,7 +63,7 @@ export function resolveLanguages(
   };
 }
 
-/** Starter files for one language: a dependency manifest and an entrypoint. */
+/** Starter files for one language: its manifest(s) and an entrypoint. */
 export function scaffoldFiles(
   context: ScaffoldContext,
   language: Language,
@@ -121,8 +121,17 @@ await main();
   "type": "module"
 }
 `;
+  const tsconfig = `{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["solution.ts"]
+}
+`;
   return [
     { name: 'package.json', contents: manifest },
+    { name: 'tsconfig.json', contents: tsconfig },
     { name: 'solution.ts', contents: solution },
   ];
 }
