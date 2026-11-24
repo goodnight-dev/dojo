@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', 'coverage/**', 'mat/**'] },
+  { ignores: ['**/dist/**', 'coverage/**'] },
   {
     files: ['**/*.ts'],
     extends: [
