@@ -39,3 +39,16 @@ exiting `0`.
 
 - Handle a file with no trailing newline without adding one.
 - Handle an empty file by producing no output.
+
+## References
+
+- [`node:fs` `readFileSync`](https://nodejs.org/api/fs.html#fsreadfilesyncpath-options):
+  read the whole file in one call, or
+  [`node:fs/promises` `readFile`](https://nodejs.org/api/fs.html#fspromisesreadfilepath-options)
+  for the async equivalent.
+- [Python `open`](https://docs.python.org/3/library/functions.html#open),
+  or
+  [`pathlib.Path.read_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_bytes)
+  for a one-liner.
+- [Perl `open`](https://perldoc.perl.org/functions/open): prefer the
+  three-argument form.

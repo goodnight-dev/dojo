@@ -35,3 +35,20 @@ byte, exiting `0`.
 ## Stretch Goals
 
 - Report a missing argument clearly, without a stack trace.
+
+## References
+
+- [`node:fs` `readFileSync`](https://nodejs.org/api/fs.html#fsreadfilesyncpath-options)
+  (or
+  [`node:fs/promises` `readFile`](https://nodejs.org/api/fs.html#fspromisesreadfilepath-options))
+  with
+  [`process.argv`](https://nodejs.org/api/process.html#processargv).
+- [Python `sys.argv`](https://docs.python.org/3/library/sys.html#sys.argv)
+  with
+  [`open`](https://docs.python.org/3/library/functions.html#open).
+- [Perl `@ARGV`](https://perldoc.perl.org/perlvar) with
+  [`open`](https://perldoc.perl.org/functions/open).
+- Report a missing argument on standard error:
+  [`process.stderr`](https://nodejs.org/api/process.html#processstderr),
+  [`sys.stderr`](https://docs.python.org/3/library/sys.html#sys.stderr),
+  or Perl's `warn`.
