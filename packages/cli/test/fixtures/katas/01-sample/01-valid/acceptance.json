@@ -1,0 +1,4 @@
+{
+  "mode": "stdin",
+  "cases": [{ "name": "basic", "input": "basic.in", "expect": "basic.out" }]
+}

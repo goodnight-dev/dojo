@@ -1,0 +1,4 @@
+{
+  "mode": "nope",
+  "cases": [{ "name": "a", "input": "a.in", "expect": "a.out" }]
+}

@@ -1,0 +1,11 @@
+{
+  "mode": "fixed",
+  "cases": [
+    { "name": "basic", "input": "basic.in", "expect": "basic.out" },
+    {
+      "name": "no-newline",
+      "input": "no-newline.in",
+      "expect": "no-newline.out"
+    }
+  ]
+}

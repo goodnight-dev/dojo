@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { validateAcceptance } from './acceptance.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 
@@ -120,10 +121,25 @@ export async function discoverKatas(
         });
         continue;
       }
-      results.push(buildKata(chapter, slug, kataPath, source));
+      const base = buildKata(chapter, slug, kataPath, source);
+      results.push(await withAcceptance(base, join(dir, chapter, slug)));
     }
   }
   return results;
+}
+
+async function withAcceptance(
+  base: KataResult,
+  kataDir: string,
+): Promise<KataResult> {
+  if (base.kata?.meta.kind !== 'stdio') {
+    return base;
+  }
+  const extra = await validateAcceptance(kataDir);
+  if (extra.length === 0) {
+    return base;
+  }
+  return { ...base, kata: null, errors: [...base.errors, ...extra] };
 }
 
 export async function loadKata(
