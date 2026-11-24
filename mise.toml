@@ -5,6 +5,6 @@
 # from source, so the first install of Perl can take several minutes.
 
 [tools]
-node = "24"
+node = "26"
 python = "3.14"
 perl = "5.42"
