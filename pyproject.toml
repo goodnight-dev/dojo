@@ -1,0 +1,15 @@
+# Root project exists only to pin the Python dev tooling (linter + type
+# checker) so every clone runs the same versions. Install with `uv sync`;
+# invoke the tools through `uv run`, e.g. `uv run ruff check`.
+#
+# Per-kata Python solutions keep their own pyproject.toml for their own deps.
+[project]
+name = "dojo-dev"
+version = "0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["ruff==0.15.17", "mypy"]

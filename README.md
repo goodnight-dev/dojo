@@ -53,7 +53,7 @@ Runtime versions are pinned in `mise.toml`; install them with
 
 | Concern       | TypeScript            | Python          | Perl                      |
 | ------------- | --------------------- | --------------- | ------------------------- |
-| Dependencies  | [pnpm] workspace      | [uv]            | [cpanfile] + [cpm]        |
+| Dependencies  | [pnpm] workspace      | [uv]            | [cpanfile] + [Carton]     |
 | Lint / format | [ESLint] + [Prettier] | [Ruff]          | [perlcritic] + [perltidy] |
 | Types         | tsc (strict)          | [mypy] (strict) | —                         |
 | Test          | [Vitest]              | [pytest]        | [Test2::Suite]            |
@@ -61,11 +61,25 @@ Runtime versions are pinned in `mise.toml`; install them with
 Shared tooling: [mise] for runtime versions, [Docker] Compose for kata
 services, and commitlint with [lefthook] for commit hygiene.
 
+### Dev tooling
+
+Linters and formatters are pinned per language so every clone runs the
+same versions:
+
+- **TypeScript** — `pnpm install` (ESLint, Prettier, and tsc come from
+  the committed lockfile).
+- **Python** — `uv sync` installs Ruff and mypy into `.venv` from
+  `uv.lock`; run them with `uv run` (for example `uv run ruff check`).
+- **Perl** — install Carton once with `cpan -T Carton`, then
+  `carton install` reads `cpanfile` and `cpanfile.snapshot` into
+  `local/`; run tools with `carton exec` (for example
+  `carton exec perlcritic`).
+
 [mise]: https://mise.jdx.dev
 [pnpm]: https://pnpm.io
 [uv]: https://docs.astral.sh/uv/
 [cpanfile]: https://metacpan.org/pod/cpanfile
-[cpm]: https://metacpan.org/pod/App::cpm
+[Carton]: https://metacpan.org/pod/Carton
 [ESLint]: https://eslint.org
 [Prettier]: https://prettier.io
 [Ruff]: https://docs.astral.sh/ruff/

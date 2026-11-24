@@ -1,0 +1,39 @@
+# Ruff lints and formats every Python file in the repo, scratch (mat/)
+# included, so kata attempts are held to the same bar as canonical solutions.
+target-version = "py314"
+line-length = 80
+respect-gitignore = false
+
+[lint]
+# "As strict as possible": enable every rule, then opt out of the handful
+# that fight kata-style scripts. New rules land enabled on upgrade.
+select = ["ALL"]
+ignore = [
+  # Conflict with the formatter (Ruff's own recommendation).
+  "COM812",
+  "ISC001",
+  # Mutually incompatible docstring rules; keep D211/D212, drop their pairs.
+  "D203",
+  "D213",
+  # Katas do not require docstrings on every module/class/function.
+  "D100",
+  "D101",
+  "D102",
+  "D103",
+  "D104",
+  "D105",
+  "D106",
+  "D107",
+  # Katas write their answer to stdout; print is the point.
+  "T201",
+  "T203",
+  # Scratch solutions are standalone scripts, not importable packages.
+  "INP001",
+  # Starter stubs ship a TODO marker.
+  "TD002",
+  "TD003",
+  "FIX002",
+]
+
+[format]
+docstring-code-format = true

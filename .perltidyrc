@@ -1,0 +1,6 @@
+# perltidy formats Perl to the repo conventions (.editorconfig: 4-space
+# indent, 80 columns, no tabs).
+--indent-columns=4
+--maximum-line-length=80
+--notabs
+--nooutdent-long-lines

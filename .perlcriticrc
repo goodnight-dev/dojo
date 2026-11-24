@@ -1,0 +1,23 @@
+# perlcritic at its strictest, tuned for modern Perl and single-file kata
+# scripts. This is a first draft: verify and refine it against real output
+# once Perl::Critic is installed (`carton install`).
+severity = 1
+verbose  = 8
+
+# `use v5.42` is a version string and already enables strict + warnings.
+[-ValuesAndExpressions::ProhibitVersionStrings]
+
+# Common punctuation vars ($!, $@, $_, $/, $0) are idiomatic modern Perl;
+# this policy otherwise pushes the dated `use English`.
+[Variables::ProhibitPunctuationVars]
+allow = $! $@ $_ $/ $0
+
+# Kata solutions are standalone scripts, not CPAN distributions.
+[-Modules::RequireExplicitPackage]
+[-Modules::RequireVersionVar]
+[-Documentation::RequirePodSections]
+[-Documentation::RequirePodAtEnd]
+
+# Postfix if/unless/while/for read cleanly in short scripts.
+[ControlStructures::ProhibitPostfixControls]
+allow = if unless while until for foreach
