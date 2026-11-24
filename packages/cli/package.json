@@ -1,0 +1,18 @@
+{
+  "name": "@goodnight-dev/dojo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI for the dojo polyglot kata system.",
+  "bin": {
+    "dojo": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

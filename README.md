@@ -1,39 +1,38 @@
 # dojo
 
-A polyglot code-kata system. Prompts are authored once and solved
-in multiple languages against a shared, language-agnostic grading
+A polyglot code-kata system. Prompts are authored once and solved in
+multiple languages against a shared, language-agnostic grading
 harness. The current languages are TypeScript, Python, and Perl.
 
-The point is deliberate practice: author a kata, solve it from a
-blank slate as many times as you like, and promote a passing
-attempt to a canonical solution.
+The point is deliberate practice: author a kata, solve it from a blank
+slate as many times as you like, and promote a passing attempt to a
+canonical solution.
 
 ## How it works
 
-- **`katas/`** holds the authored prompts (the source of truth).
-  Each kata owns its prompt, fixtures, acceptance suite, and
-  optional service definitions, and is shared across every
-  language.
-- **`solutions/`** holds canonical, verified solutions. This is
-  the committed record of completed katas.
+- **`katas/`** holds the authored prompts (the source of truth). Each
+  kata owns its prompt, fixtures, acceptance suite, and optional
+  service definitions, and is shared across every language.
+- **`solutions/`** holds canonical, verified solutions. This is the
+  committed record of completed katas.
 - **`mat/`** is the scratch training area where attempts are
-  scaffolded and solved. It is git-ignored; redoing a kata starts
-  from a clean mat.
+  scaffolded and solved. It is git-ignored; redoing a kata starts from
+  a clean mat.
 
 Two ideas let one harness grade several languages:
 
-1. **Kind.** Every kata declares a `kind` that defines how it is
-   run and graded. `stdio` katas read input and write output,
-   graded by comparing output to golden files. `http` katas start
-   a server and are graded by a shared suite.
+1. **Kind.** Every kata declares a `kind` that defines how it is run
+   and graded. `stdio` katas read input and write output, graded by
+   comparing output to golden files. `http` katas start a server and
+   are graded by a shared suite.
 2. **Convention.** Because the CLI scaffolds each solution, every
    language exposes a standard entrypoint, so the harness runs and
    grades all of them the same way.
 
-A kata is identified by its path, for example
-`01-io/01-read-a-file`. Chapters and katas are numbered so the
-layout sorts in curriculum order; cross-cutting `topics` and a
-`belt` difficulty live in each kata's front matter.
+A kata is identified by its path, for example `01-io/01-read-a-file`.
+Chapters and katas are numbered so the layout sorts in curriculum
+order; cross-cutting `topics` and a `belt` difficulty live in each
+kata's front matter.
 
 ## Repository layout
 
@@ -59,8 +58,8 @@ Runtime versions are pinned in `mise.toml`; install them with
 | Types         | tsc (strict)          | [mypy] (strict) | —                         |
 | Test          | [Vitest]              | [pytest]        | [Test2::Suite]            |
 
-Shared tooling: [mise] for runtime versions, [Docker] Compose for
-kata services, and commitlint with [lefthook] for commit hygiene.
+Shared tooling: [mise] for runtime versions, [Docker] Compose for kata
+services, and commitlint with [lefthook] for commit hygiene.
 
 [mise]: https://mise.jdx.dev
 [pnpm]: https://pnpm.io

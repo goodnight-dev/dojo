@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+import { list } from './commands/list.ts';
+import { show } from './commands/show.ts';
+import { validate } from './commands/validate.ts';
+
+type Command = (argv: readonly string[]) => Promise<number>;
+
+const COMMANDS = new Map<string, Command>([
+  ['list', list],
+  ['show', show],
+  ['validate', validate],
+]);
+
+const USAGE = `dojo - polyglot kata system
+
+Usage: dojo <command> [options]
+
+Commands:
+  list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>]
+  show <kata-id>
+  validate [kata-id]
+`;
+
+function main(argv: readonly string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (command === undefined) {
+    process.stdout.write(USAGE);
+    return Promise.resolve(2);
+  }
+  if (command === '--help' || command === '-h') {
+    process.stdout.write(USAGE);
+    return Promise.resolve(0);
+  }
+  const handler = COMMANDS.get(command);
+  if (handler === undefined) {
+    process.stderr.write(`Unknown command: ${command}\n\n${USAGE}`);
+    return Promise.resolve(2);
+  }
+  return handler(rest);
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`Error: ${message}\n`);
+  process.exitCode = 1;
+}
