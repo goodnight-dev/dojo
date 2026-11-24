@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { validateAcceptance } from '../src/acceptance.ts';
+import { loadAcceptance, validateAcceptance } from '../src/acceptance.ts';
 
 function dir(name: string): string {
   return fileURLToPath(
@@ -28,5 +28,27 @@ describe('validateAcceptance', () => {
   it('rejects a case referencing a missing fixture', async () => {
     const errors = await validateAcceptance(dir('missing-fixture'));
     expect(errors.join(' ')).toContain('missing fixture');
+  });
+});
+
+describe('loadAcceptance', () => {
+  it('returns the parsed spec for a well-formed file', async () => {
+    const { acceptance, errors } = await loadAcceptance(dir('good'));
+    expect(errors).toEqual([]);
+    expect(acceptance).toEqual({
+      mode: 'stdin',
+      cases: [{ name: 'a', input: 'a.in', expect: 'a.out' }],
+    });
+  });
+
+  it('returns a null spec when the acceptance file is missing', async () => {
+    const result = await loadAcceptance(dir('does-not-exist'));
+    expect(result.acceptance).toBeNull();
+    expect(result.errors).toEqual(['missing acceptance.json']);
+  });
+
+  it('returns a null spec when the mode is invalid', async () => {
+    const result = await loadAcceptance(dir('bad-mode'));
+    expect(result.acceptance).toBeNull();
   });
 });

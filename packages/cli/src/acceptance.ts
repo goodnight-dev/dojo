@@ -15,66 +15,93 @@ export interface Acceptance {
   readonly cases: readonly AcceptanceCase[];
 }
 
+export interface AcceptanceResult {
+  readonly acceptance: Acceptance | null;
+  readonly errors: readonly string[];
+}
+
 /**
- * Validate a stdio kata's acceptance.json and confirm every referenced
- * fixture exists. Returns a list of error messages (empty when valid).
+ * Parse a stdio kata's acceptance.json. Returns the parsed spec (null when
+ * its structure is invalid) alongside any error messages, including cases
+ * whose referenced fixtures are missing.
  */
-export async function validateAcceptance(kataDir: string): Promise<string[]> {
+export async function loadAcceptance(
+  kataDir: string,
+): Promise<AcceptanceResult> {
   const raw = await readFileOrNull(join(kataDir, 'acceptance.json'));
   if (raw === null) {
-    return ['missing acceptance.json'];
+    return { acceptance: null, errors: ['missing acceptance.json'] };
   }
 
   const parsed = parseJsonSafely(raw);
   if (parsed.error !== undefined) {
-    return [`acceptance.json is not valid JSON: ${parsed.error}`];
+    return {
+      acceptance: null,
+      errors: [`acceptance.json is not valid JSON: ${parsed.error}`],
+    };
   }
   if (!isRecord(parsed.value)) {
-    return ['acceptance.json must be a JSON object'];
+    return {
+      acceptance: null,
+      errors: ['acceptance.json must be a JSON object'],
+    };
   }
 
   const spec = parsed.value;
   const errors: string[] = [];
-  readMode(spec.mode, errors);
+  const mode = readMode(spec.mode, errors);
   const cases = readCases(spec.cases, errors);
 
-  for (const entry of cases) {
-    for (const file of [entry.input, entry.expect]) {
-      if (!(await fileExists(join(kataDir, 'fixtures', file)))) {
-        errors.push(`case "${entry.name}": missing fixture "${file}"`);
+  if (cases !== null) {
+    for (const entry of cases) {
+      for (const file of [entry.input, entry.expect]) {
+        if (!(await fileExists(join(kataDir, 'fixtures', file)))) {
+          errors.push(`case "${entry.name}": missing fixture "${file}"`);
+        }
       }
     }
   }
 
-  return errors;
+  const acceptance = mode !== null && cases !== null ? { mode, cases } : null;
+  return { acceptance, errors };
 }
 
-function readMode(value: unknown, errors: string[]): void {
+/**
+ * Validate acceptance.json and confirm every referenced fixture exists.
+ * Returns a list of error messages (empty when valid).
+ */
+export async function validateAcceptance(kataDir: string): Promise<string[]> {
+  return [...(await loadAcceptance(kataDir)).errors];
+}
+
+function readMode(value: unknown, errors: string[]): Mode | null {
   if (typeof value !== 'string' || !isMode(value)) {
     errors.push(`"mode" must be one of: ${MODES.join(', ')}`);
+    return null;
   }
+  return value;
 }
 
 function readCases(
   value: unknown,
   errors: string[],
-): readonly AcceptanceCase[] {
+): readonly AcceptanceCase[] | null {
   if (!isUnknownArray(value)) {
     errors.push('"cases" must be an array');
-    return [];
+    return null;
   }
   if (value.length === 0) {
     errors.push('"cases" must not be empty');
-    return [];
+    return null;
   }
   const cases: AcceptanceCase[] = [];
-  value.forEach((raw, index) => {
+  for (const [index, raw] of value.entries()) {
     const parsed = readCase(raw, index, errors);
     if (parsed !== null) {
       cases.push(parsed);
     }
-  });
-  return cases;
+  }
+  return cases.length === value.length ? cases : null;
 }
 
 function readCase(
