@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { activate } from './commands/activate.ts';
 import { format } from './commands/format.ts';
 import { grade } from './commands/grade.ts';
 import { lint } from './commands/lint.ts';
@@ -10,6 +11,7 @@ import { validate } from './commands/validate.ts';
 type Command = (argv: readonly string[]) => Promise<number>;
 
 const COMMANDS = new Map<string, Command>([
+  ['activate', activate],
   ['format', format],
   ['grade', grade],
   ['lint', lint],
@@ -24,6 +26,7 @@ const USAGE = `dojo - polyglot kata system
 Usage: dojo <command> [options]
 
 Commands:
+  activate [shell]
   format
   grade <kata-id> [--language <lang>]
   lint
