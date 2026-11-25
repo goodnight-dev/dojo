@@ -40,7 +40,6 @@ kata's front matter.
 katas/      authored prompts, fixtures, acceptance suites
 solutions/  canonical, verified solutions (committed)
 mat/        scratch attempts (git-ignored)
-templates/  per-language scaffolding used by the CLI
 packages/   workspace packages, including the dojo CLI
 docs/       architecture decision records and kata catalog
 ```
@@ -74,6 +73,23 @@ same versions:
   `carton install` reads `cpanfile` and `cpanfile.snapshot` into
   `local/`; run tools with `carton exec` (for example
   `carton exec perlcritic`).
+
+### Activating the toolchain
+
+`dojo grade` runs each attempt on the versions pinned in `mise.toml`,
+resolved from the repository config regardless of your working
+directory, so grading never depends on whichever `node`, `python`, or
+`perl` is first on your PATH.
+
+To point your own shell at the same pinned tools, activate mise:
+
+```sh
+eval "$(dojo activate)"
+```
+
+The shell is inferred from `$SHELL`; pass one explicitly if needed,
+for example `dojo activate zsh`. It is a thin wrapper over
+`mise activate`.
 
 [mise]: https://mise.jdx.dev
 [pnpm]: https://pnpm.io
