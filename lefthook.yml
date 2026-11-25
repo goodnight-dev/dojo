@@ -9,6 +9,14 @@ pre-commit:
       glob: '*.ts'
       run: pnpm exec eslint --fix {staged_files}
       stage_fixed: true
+    python:
+      glob: '*.py'
+      run: uv run ruff check --fix {staged_files} && uv run ruff format {staged_files}
+      stage_fixed: true
+    perl:
+      glob: '*.{pl,pm,t,psgi}'
+      run: mise exec -- carton exec -- perltidy -b -bext=/ {staged_files} && mise exec -- carton exec -- perlcritic --profile .perlcriticrc {staged_files}
+      stage_fixed: true
 
 commit-msg:
   commands:
