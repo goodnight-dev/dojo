@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Acceptance, Mode } from '../src/acceptance.ts';
-import { RUNNERS, evaluate, gradeAttempt } from '../src/grade.ts';
+import {
+  RUNNERS,
+  evaluate,
+  gradeAttempt,
+  resolveCommand,
+} from '../src/grade.ts';
 import type { RunOutcome } from '../src/process.ts';
 
 function outcome(partial: Partial<RunOutcome>): RunOutcome {
@@ -62,6 +67,28 @@ describe('evaluate', () => {
     });
     expect(RUNNERS.python.file).toBe('solution.py');
     expect(RUNNERS.perl.command).toBe('perl');
+  });
+});
+
+describe('resolveCommand', () => {
+  it('keeps the primary command when it is on PATH', () => {
+    expect(resolveCommand('python', (name) => name === 'python')).toBe(
+      'python',
+    );
+  });
+
+  it('falls back to python3 when bare python is absent', () => {
+    expect(resolveCommand('python', (name) => name === 'python3')).toBe(
+      'python3',
+    );
+  });
+
+  it('returns the primary name when neither resolves', () => {
+    expect(resolveCommand('python', () => false)).toBe('python');
+  });
+
+  it('leaves a command with no known fallback unchanged', () => {
+    expect(resolveCommand('node', () => false)).toBe('node');
   });
 });
 

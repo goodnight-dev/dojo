@@ -86,6 +86,12 @@ describe('scaffoldFiles', () => {
     expect(pl).toContain('use v5.42;');
   });
 
+  it('gives the perl stub a main sub and a call, like the others', () => {
+    const pl = contentsOf('perl', 'solution.pl');
+    expect(pl).toContain('sub main {');
+    expect(pl).toContain('main();');
+  });
+
   it('gives the typescript attempt a tsconfig that extends the base', () => {
     const tsconfig = contentsOf('typescript', 'tsconfig.json');
     expect(() => {

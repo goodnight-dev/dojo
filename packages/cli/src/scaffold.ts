@@ -167,6 +167,11 @@ ${comment(context, '#', 'perl solution.pl')}
 use v5.42;
 
 # TODO: solve the kata
+sub main {
+    return 0;
+}
+
+main();
 `;
   const manifest = `# Declare this kata's CPAN dependencies here, then run: cpm install
 # Core modules need no entry.

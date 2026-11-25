@@ -1,6 +1,7 @@
+import { accessSync, constants } from 'node:fs';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 import type { Acceptance, Mode } from './acceptance.ts';
 import type { Language } from './kata.ts';
@@ -20,6 +21,45 @@ export const RUNNERS: Record<Language, Runner> = {
   python: { command: 'python', file: 'solution.py' },
   perl: { command: 'perl', file: 'solution.pl' },
 };
+
+/** Interpreter names to try when a runner's primary command is absent. */
+const FALLBACKS: Record<string, string> = { python: 'python3' };
+
+/** Whether an executable by this name is resolvable on the current PATH. */
+function isOnPath(command: string): boolean {
+  const dirs = (process.env.PATH ?? '').split(delimiter);
+  return dirs.some((dir) => {
+    if (dir === '') {
+      return false;
+    }
+    try {
+      accessSync(join(dir, command), constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * Pick the interpreter to spawn. Prefer the runner's primary command, but when
+ * it is absent from PATH fall back to a known alternative (e.g. a machine that
+ * ships `python3` but no bare `python`). When neither resolves, return the
+ * primary name so the failure still reports the tool the user expects.
+ */
+export function resolveCommand(
+  command: string,
+  onPath: (name: string) => boolean = isOnPath,
+): string {
+  if (onPath(command)) {
+    return command;
+  }
+  const fallback = FALLBACKS[command];
+  if (fallback !== undefined && onPath(fallback)) {
+    return fallback;
+  }
+  return command;
+}
 
 export type CaseStatus = 'pass' | 'fail';
 
@@ -43,13 +83,14 @@ export async function gradeAttempt(
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<AttemptReport> {
   const runner = RUNNERS[language];
+  const command = resolveCommand(runner.command);
   const solutionPath = join(solutionDir, runner.file);
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
     const expected = await readFile(join(fixturesDir, testCase.expect));
     const inputPath = join(fixturesDir, testCase.input);
     const outcome = await runCase(
-      runner.command,
+      command,
       solutionPath,
       inputPath,
       acceptance.mode,
