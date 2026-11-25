@@ -5,6 +5,7 @@ import { grade } from './commands/grade.ts';
 import { lint } from './commands/lint.ts';
 import { list } from './commands/list.ts';
 import { create } from './commands/new.ts';
+import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
 
@@ -17,6 +18,7 @@ const COMMANDS = new Map<string, Command>([
   ['lint', lint],
   ['list', list],
   ['new', create],
+  ['promote', promote],
   ['show', show],
   ['validate', validate],
 ]);
@@ -32,6 +34,7 @@ Commands:
   lint
   list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>]
   new <kata-id> [--language <lang>]
+  promote <kata-id> [--language <lang>] [--force]
   show <kata-id>
   validate [kata-id]
 `;

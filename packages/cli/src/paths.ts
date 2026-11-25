@@ -28,3 +28,7 @@ export function katasDir(root: string = findRepoRoot()): string {
 export function matDir(root: string = findRepoRoot()): string {
   return join(root, 'mat');
 }
+
+export function solutionsDir(root: string = findRepoRoot()): string {
+  return join(root, 'solutions');
+}
