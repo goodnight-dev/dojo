@@ -74,6 +74,25 @@ same versions:
   `local/`; run tools with `carton exec` (for example
   `carton exec perlcritic`).
 
+### Running the CLI
+
+During development `dojo` runs straight from source on Node's native
+TypeScript, with no build step: use `pnpm dojo <args>` from the repo
+root, or `node packages/cli/src/cli.ts <args>`.
+
+Shell completion, and anything else that calls `dojo` by name, needs a
+real `dojo` command. The quickest way is a shell function pointing at
+your clone:
+
+```sh
+dojo() { node /path/to/dojo/packages/cli/src/cli.ts "$@"; }
+```
+
+Use a function rather than an alias, so it resolves inside completion.
+For a built binary instead, run `pnpm build` and `pnpm link --global`
+from `packages/cli/`. Every subcommand operates on the repository it
+is run inside.
+
 ### Activating the toolchain
 
 `dojo grade` runs each attempt on the versions pinned in `mise.toml`,
@@ -90,6 +109,20 @@ eval "$(dojo activate)"
 The shell is inferred from `$SHELL`; pass one explicitly if needed,
 for example `dojo activate zsh`. It is a thin wrapper over
 `mise activate`.
+
+### Tab completion
+
+Complete kata ids on the command line (`dojo grade 01` then Tab ->
+`01-io/...`):
+
+```sh
+eval "$(dojo completions zsh)"
+```
+
+Supports zsh and bash (inferred from `$SHELL`, or pass one:
+`dojo completions bash`); add the line to your shell rc to make it
+stick. It completes the kata-id argument of `grade`, `show`,
+`validate`, `new`, and `promote` by calling `dojo list --ids`.
 
 [mise]: https://mise.jdx.dev
 [pnpm]: https://pnpm.io

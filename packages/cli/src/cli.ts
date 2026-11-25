@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { activate } from './commands/activate.ts';
+import { completions } from './commands/completions.ts';
 import { format } from './commands/format.ts';
 import { grade } from './commands/grade.ts';
 import { lint } from './commands/lint.ts';
@@ -13,6 +14,7 @@ type Command = (argv: readonly string[]) => Promise<number>;
 
 const COMMANDS = new Map<string, Command>([
   ['activate', activate],
+  ['completions', completions],
   ['format', format],
   ['grade', grade],
   ['lint', lint],
@@ -29,10 +31,11 @@ Usage: dojo <command> [options]
 
 Commands:
   activate [shell]
+  completions [shell]
   format
   grade <kata-id> [--language <lang>]
   lint
-  list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>]
+  list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>] [--ids]
   new <kata-id> [--language <lang>]
   promote <kata-id> [--language <lang>] [--force]
   show <kata-id>

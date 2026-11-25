@@ -19,6 +19,7 @@ export async function list(argv: readonly string[]): Promise<number> {
       belt: { type: 'string' },
       topic: { type: 'string' },
       lang: { type: 'string' },
+      ids: { type: 'boolean' },
     },
     allowPositionals: false,
   });
@@ -28,6 +29,13 @@ export async function list(argv: readonly string[]): Promise<number> {
     .map((result) => result.kata)
     .filter((kata): kata is Kata => kata !== null)
     .filter((kata) => matches(kata, values));
+
+  if (values.ids === true) {
+    for (const kata of katas) {
+      process.stdout.write(`${kata.id}\n`);
+    }
+    return 0;
+  }
 
   if (katas.length === 0) {
     process.stdout.write('No katas found.\n');
