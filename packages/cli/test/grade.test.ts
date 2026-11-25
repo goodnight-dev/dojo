@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Acceptance, Mode } from '../src/acceptance.ts';
 import { RUNNERS, evaluate, gradeAttempt } from '../src/grade.ts';
-import type { RunOutcome } from '../src/grade.ts';
+import type { RunOutcome } from '../src/process.ts';
 
 function outcome(partial: Partial<RunOutcome>): RunOutcome {
   return {

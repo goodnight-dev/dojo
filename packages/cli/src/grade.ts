@@ -1,10 +1,11 @@
-import { spawn } from 'node:child_process';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Acceptance, Mode } from './acceptance.ts';
 import type { Language } from './kata.ts';
+import { runProcess } from './process.ts';
+import type { RunOutcome } from './process.ts';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -31,14 +32,6 @@ export interface CaseResult {
 export interface AttemptReport {
   readonly language: Language;
   readonly cases: readonly CaseResult[];
-}
-
-export interface RunOutcome {
-  readonly code: number | null;
-  readonly stdout: Buffer;
-  readonly stderr: Buffer;
-  readonly timedOut: boolean;
-  readonly spawnError?: string;
 }
 
 /** Grade every case of one attempt directory against the acceptance spec. */
@@ -122,54 +115,6 @@ async function runCase(
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
-}
-
-function runProcess(
-  command: string,
-  args: readonly string[],
-  options: { cwd: string; input: Buffer | undefined; timeoutMs: number },
-): Promise<RunOutcome> {
-  return new Promise<RunOutcome>((resolve) => {
-    const child = spawn(command, [...args], { cwd: options.cwd });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, options.timeoutMs);
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout.push(chunk);
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr.push(chunk);
-    });
-    child.on('error', (error: Error) => {
-      clearTimeout(timer);
-      resolve({
-        code: null,
-        stdout: Buffer.concat(stdout),
-        stderr: Buffer.concat(stderr),
-        timedOut,
-        spawnError: error.message,
-      });
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({
-        code,
-        stdout: Buffer.concat(stdout),
-        stderr: Buffer.concat(stderr),
-        timedOut,
-      });
-    });
-
-    if (options.input !== undefined) {
-      child.stdin.write(options.input);
-    }
-    child.stdin.end();
-  });
 }
 
 function describeDiff(expected: Buffer, actual: Buffer): string {
