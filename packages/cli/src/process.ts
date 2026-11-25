@@ -12,6 +12,7 @@ export interface RunOptions {
   readonly cwd: string;
   readonly input: Buffer | undefined;
   readonly timeoutMs: number;
+  readonly env?: NodeJS.ProcessEnv | undefined;
 }
 
 /** Spawn a process, capture stdout/stderr, and resolve with the outcome. */
@@ -21,7 +22,10 @@ export function runProcess(
   options: RunOptions,
 ): Promise<RunOutcome> {
   return new Promise<RunOutcome>((resolve) => {
-    const child = spawn(command, [...args], { cwd: options.cwd });
+    const child = spawn(command, [...args], {
+      cwd: options.cwd,
+      env: options.env,
+    });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     let timedOut = false;

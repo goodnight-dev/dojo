@@ -8,6 +8,7 @@ import type { AttemptReport } from '../grade.ts';
 import { loadKata } from '../kata.ts';
 import { findRepoRoot, katasDir, matDir } from '../paths.ts';
 import { resolveLanguages } from '../scaffold.ts';
+import { miseEnv } from '../toolchain.ts';
 
 export async function grade(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -63,6 +64,7 @@ export async function grade(argv: readonly string[]): Promise<number> {
   }
 
   const fixturesDir = join(kataDir, 'fixtures');
+  const toolchainEnv = (await miseEnv(root)) ?? undefined;
   let graded = 0;
   let failed = 0;
   for (const language of selection.languages) {
@@ -78,6 +80,8 @@ export async function grade(argv: readonly string[]): Promise<number> {
       solutionDir,
       fixturesDir,
       acceptance,
+      undefined,
+      toolchainEnv,
     );
     printReport(id, report);
     graded += 1;

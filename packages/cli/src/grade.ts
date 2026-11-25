@@ -25,9 +25,12 @@ export const RUNNERS: Record<Language, Runner> = {
 /** Interpreter names to try when a runner's primary command is absent. */
 const FALLBACKS: Record<string, string> = { python: 'python3' };
 
-/** Whether an executable by this name is resolvable on the current PATH. */
-function isOnPath(command: string): boolean {
-  const dirs = (process.env.PATH ?? '').split(delimiter);
+/** Whether an executable by this name is resolvable on the given PATH. */
+function isOnPath(
+  command: string,
+  pathValue: string = process.env.PATH ?? '',
+): boolean {
+  const dirs = pathValue.split(delimiter);
   return dirs.some((dir) => {
     if (dir === '') {
       return false;
@@ -81,9 +84,13 @@ export async function gradeAttempt(
   fixturesDir: string,
   acceptance: Acceptance,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  env?: NodeJS.ProcessEnv,
 ): Promise<AttemptReport> {
   const runner = RUNNERS[language];
-  const command = resolveCommand(runner.command);
+  const pathValue = env?.PATH ?? process.env.PATH ?? '';
+  const command = resolveCommand(runner.command, (name) =>
+    isOnPath(name, pathValue),
+  );
   const solutionPath = join(solutionDir, runner.file);
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
@@ -95,6 +102,7 @@ export async function gradeAttempt(
       inputPath,
       acceptance.mode,
       timeoutMs,
+      env,
     );
     cases.push(evaluate(testCase.name, expected, outcome));
   }
@@ -140,6 +148,7 @@ async function runCase(
   inputPath: string,
   mode: Mode,
   timeoutMs: number,
+  env: NodeJS.ProcessEnv | undefined,
 ): Promise<RunOutcome> {
   const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
   try {
@@ -152,7 +161,7 @@ async function runCase(
     } else {
       input = await readFile(inputPath);
     }
-    return await runProcess(command, args, { cwd, input, timeoutMs });
+    return await runProcess(command, args, { cwd, input, timeoutMs, env });
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
