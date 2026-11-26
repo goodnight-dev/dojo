@@ -32,3 +32,7 @@ export function matDir(root: string = findRepoRoot()): string {
 export function solutionsDir(root: string = findRepoRoot()): string {
   return join(root, 'solutions');
 }
+
+export function stateFile(root: string = findRepoRoot()): string {
+  return join(root, '.dojo', 'state.json');
+}

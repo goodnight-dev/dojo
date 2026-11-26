@@ -1,0 +1,141 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  fingerprint,
+  isFresh,
+  parseCache,
+  recordGrade,
+  serializeCache,
+  stampDir,
+  withoutEntry,
+} from '../src/cache.ts';
+import type { CacheEntry, FileStamp } from '../src/cache.ts';
+
+const EPOCH = new Date(0);
+
+describe('fingerprint', () => {
+  const stamps: FileStamp[] = [
+    { path: 'ts/solution.ts', mtimeMs: 100 },
+    { path: 'py/solution.py', mtimeMs: 200 },
+  ];
+
+  it('does not depend on the order of the stamps', () => {
+    expect(fingerprint(stamps)).toBe(fingerprint([...stamps].reverse()));
+  });
+
+  it('changes when a file mtime changes', () => {
+    const touched: FileStamp[] = [
+      { path: 'ts/solution.ts', mtimeMs: 101 },
+      { path: 'py/solution.py', mtimeMs: 200 },
+    ];
+    expect(fingerprint(touched)).not.toBe(fingerprint(stamps));
+  });
+
+  it('changes when a path changes', () => {
+    const renamed: FileStamp[] = [
+      { path: 'ts/other.ts', mtimeMs: 100 },
+      { path: 'py/solution.py', mtimeMs: 200 },
+    ];
+    expect(fingerprint(renamed)).not.toBe(fingerprint(stamps));
+  });
+});
+
+describe('isFresh', () => {
+  const entry: CacheEntry = { pass: true, fingerprint: 'abc', gradedAt: '' };
+
+  it('is false when there is no entry', () => {
+    expect(isFresh(undefined, 'abc')).toBe(false);
+  });
+
+  it('is false when the fingerprint has changed', () => {
+    expect(isFresh(entry, 'xyz')).toBe(false);
+  });
+
+  it('is true when the fingerprint matches', () => {
+    expect(isFresh(entry, 'abc')).toBe(true);
+  });
+});
+
+describe('recordGrade', () => {
+  it('stores pass, fingerprint, and an ISO timestamp', () => {
+    expect(recordGrade({}, '01-io/01-a', true, 'fp', EPOCH)).toEqual({
+      '01-io/01-a': {
+        pass: true,
+        fingerprint: 'fp',
+        gradedAt: '1970-01-01T00:00:00.000Z',
+      },
+    });
+  });
+
+  it('replaces an existing entry without mutating the input', () => {
+    const before = recordGrade({}, 'x', false, 'old', EPOCH);
+    const after = recordGrade(before, 'x', true, 'new', EPOCH);
+    expect(before.x?.pass).toBe(false);
+    expect(after.x?.pass).toBe(true);
+    expect(after.x?.fingerprint).toBe('new');
+  });
+});
+
+describe('withoutEntry', () => {
+  it('drops the named entry without mutating the input', () => {
+    const before = recordGrade(
+      recordGrade({}, 'a', true, 'fa', EPOCH),
+      'b',
+      true,
+      'fb',
+      EPOCH,
+    );
+    const after = withoutEntry(before, 'a');
+    expect(Object.keys(before)).toEqual(['a', 'b']);
+    expect(Object.keys(after)).toEqual(['b']);
+  });
+
+  it('returns the cache unchanged when the entry is absent', () => {
+    const before = recordGrade({}, 'a', true, 'fa', EPOCH);
+    expect(withoutEntry(before, 'missing')).toBe(before);
+  });
+});
+
+describe('parseCache', () => {
+  it('round-trips well-formed entries through serializeCache', () => {
+    const cache = recordGrade({}, 'a', true, 'fa', EPOCH);
+    expect(parseCache(serializeCache(cache))).toEqual(cache);
+  });
+
+  it('drops entries with missing or mistyped fields', () => {
+    const text = JSON.stringify({
+      ok: { pass: true, fingerprint: 'f', gradedAt: 't' },
+      noPass: { fingerprint: 'f', gradedAt: 't' },
+      badPass: { pass: 'yes', fingerprint: 'f', gradedAt: 't' },
+    });
+    expect(Object.keys(parseCache(text))).toEqual(['ok']);
+  });
+
+  it('starts empty for malformed JSON, arrays, or null', () => {
+    expect(parseCache('not json')).toEqual({});
+    expect(parseCache('[1,2,3]')).toEqual({});
+    expect(parseCache('null')).toEqual({});
+  });
+});
+
+describe('stampDir', () => {
+  it('stamps every file with a path relative to the attempt dir', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dojo-stamp-'));
+    mkdirSync(join(dir, 'ts'));
+    writeFileSync(join(dir, 'ts', 'solution.ts'), 'x');
+    writeFileSync(join(dir, 'cpanfile'), 'y');
+    expect(
+      stampDir(dir)
+        .map((stamp) => stamp.path)
+        .sort(),
+    ).toEqual(['cpanfile', 'ts/solution.ts']);
+  });
+
+  it('returns nothing for a missing directory', () => {
+    expect(stampDir(join(tmpdir(), 'dojo-missing-xyz'))).toEqual([]);
+  });
+});

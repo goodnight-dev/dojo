@@ -1,0 +1,80 @@
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  cleanAttempt,
+  cleanMat,
+  isAffirmative,
+  listAttempts,
+} from '../src/clean.ts';
+
+function fakeMat(): string {
+  const mat = mkdtempSync(join(tmpdir(), 'dojo-mat-'));
+  writeFileSync(join(mat, '.gitkeep'), '');
+  mkdirSync(join(mat, '01-io', '01-a', 'ts'), { recursive: true });
+  writeFileSync(join(mat, '01-io', '01-a', 'ts', 'solution.ts'), 'x');
+  mkdirSync(join(mat, '01-io', '02-b', 'py'), { recursive: true });
+  writeFileSync(join(mat, '01-io', '02-b', 'py', 'solution.py'), 'y');
+  return mat;
+}
+
+describe('isAffirmative', () => {
+  it('accepts y and yes in any case', () => {
+    for (const yes of ['y', 'Y', 'yes', 'YES', ' y ']) {
+      expect(isAffirmative(yes)).toBe(true);
+    }
+  });
+
+  it('rejects everything else', () => {
+    for (const no of ['', 'n', 'no', 'yep', 'nope', 'sure']) {
+      expect(isAffirmative(no)).toBe(false);
+    }
+  });
+});
+
+describe('listAttempts', () => {
+  it('lists attempt ids and ignores .gitkeep', () => {
+    expect(listAttempts(fakeMat()).sort()).toEqual([
+      '01-io/01-a',
+      '01-io/02-b',
+    ]);
+  });
+
+  it('returns nothing for a missing mat', () => {
+    expect(listAttempts(join(tmpdir(), 'dojo-no-mat-xyz'))).toEqual([]);
+  });
+});
+
+describe('cleanAttempt', () => {
+  it('removes one attempt but keeps its siblings', () => {
+    const mat = fakeMat();
+    expect(cleanAttempt(mat, '01-io/01-a')).toBe(true);
+    expect(existsSync(join(mat, '01-io', '01-a'))).toBe(false);
+    expect(existsSync(join(mat, '01-io', '02-b'))).toBe(true);
+  });
+
+  it('prunes the chapter directory once its last attempt is gone', () => {
+    const mat = fakeMat();
+    cleanAttempt(mat, '01-io/01-a');
+    cleanAttempt(mat, '01-io/02-b');
+    expect(existsSync(join(mat, '01-io'))).toBe(false);
+    expect(existsSync(join(mat, '.gitkeep'))).toBe(true);
+  });
+
+  it('returns false when the attempt does not exist', () => {
+    expect(cleanAttempt(fakeMat(), '09-z/09-z')).toBe(false);
+  });
+});
+
+describe('cleanMat', () => {
+  it('removes every attempt but keeps the directory and .gitkeep', () => {
+    const mat = fakeMat();
+    cleanMat(mat);
+    expect(listAttempts(mat)).toEqual([]);
+    expect(existsSync(mat)).toBe(true);
+    expect(existsSync(join(mat, '.gitkeep'))).toBe(true);
+  });
+});

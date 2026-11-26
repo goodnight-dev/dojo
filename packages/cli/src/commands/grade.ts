@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { loadAcceptance } from '../acceptance.ts';
-import { gradeAttempt } from '../grade.ts';
-import type { AttemptReport } from '../grade.ts';
-import { loadKata } from '../kata.ts';
+import { openCache } from '../cache.ts';
+import type { CacheSession } from '../cache.ts';
+import { gradeKata } from '../gradeKata.ts';
+import { discoverKatas, loadKata } from '../kata.ts';
+import type { Kata } from '../kata.ts';
 import { findRepoRoot, katasDir, matDir } from '../paths.ts';
-import { resolveLanguages } from '../scaffold.ts';
 import { miseEnv } from '../toolchain.ts';
 
 export async function grade(argv: readonly string[]): Promise<number> {
@@ -19,13 +19,31 @@ export async function grade(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
   });
 
-  const id = positionals[0];
-  if (id === undefined) {
-    process.stderr.write('usage: dojo grade <kata-id> [--language <lang>]\n');
-    return 2;
-  }
-
+  const requested = values.language ?? [];
   const root = findRepoRoot();
+  const env = (await miseEnv(root)) ?? undefined;
+  const out = (text: string): void => {
+    process.stdout.write(text);
+  };
+
+  const cache = openCache(root);
+  const id = positionals[0];
+  const code =
+    id !== undefined
+      ? await gradeSingle(root, id, requested, env, out, cache)
+      : await gradeAll(root, requested, env, out, cache);
+  cache.flush();
+  return code;
+}
+
+async function gradeSingle(
+  root: string,
+  id: string,
+  requested: readonly string[],
+  env: NodeJS.ProcessEnv | undefined,
+  out: (text: string) => void,
+  cache: CacheSession,
+): Promise<number> {
   const result = await loadKata(katasDir(root), id);
   if (result === null) {
     process.stderr.write(`Kata not found: ${id}\n`);
@@ -44,80 +62,53 @@ export async function grade(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const kataDir = join(katasDir(root), kata.chapter, kata.slug);
-  const { acceptance, errors } = await loadAcceptance(kataDir);
-  if (acceptance === null || errors.length > 0) {
-    process.stderr.write(`Kata "${id}" has an invalid acceptance spec:\n`);
-    for (const message of errors) {
-      process.stderr.write(`  - ${message}\n`);
-    }
+  const summary = await gradeKata(kata, root, requested, env, out, true);
+  if (summary.error !== undefined) {
+    process.stderr.write(`error: ${summary.error}\n`);
     return 1;
   }
-
-  const selection = resolveLanguages(
-    kata.meta.languages,
-    values.language ?? [],
-  );
-  if (!selection.ok) {
-    process.stderr.write(`error: ${selection.error}\n`);
-    return 2;
-  }
-
-  const fixturesDir = join(kataDir, 'fixtures');
-  const toolchainEnv = (await miseEnv(root)) ?? undefined;
-  let graded = 0;
-  let failed = 0;
-  for (const language of selection.languages) {
-    const solutionDir = join(matDir(root), kata.chapter, kata.slug, language);
-    if (!existsSync(solutionDir)) {
-      process.stdout.write(
-        `${language}: no attempt (run: dojo new ${id} -l ${language})\n`,
-      );
-      continue;
-    }
-    const report = await gradeAttempt(
-      language,
-      solutionDir,
-      fixturesDir,
-      acceptance,
-      undefined,
-      toolchainEnv,
-    );
-    printReport(id, report);
-    graded += 1;
-    if (report.cases.some((entry) => entry.status === 'fail')) {
-      failed += 1;
-    }
-  }
-
-  if (graded === 0) {
+  if (summary.graded === 0) {
     process.stderr.write(`No attempts to grade; run: dojo new ${id}\n`);
     return 2;
   }
-  return failed > 0 ? 1 : 0;
+  cache.record(kata.id, summary.failed === 0);
+  return summary.failed > 0 ? 1 : 0;
 }
 
-function printReport(id: string, report: AttemptReport): void {
-  const out = process.stdout;
-  out.write(`${id}  ${report.language}\n`);
-  let passed = 0;
-  for (const entry of report.cases) {
-    if (entry.status === 'pass') {
-      passed += 1;
-      out.write(`  PASS  ${entry.name}\n`);
-    } else {
-      out.write(`  FAIL  ${entry.name}\n`);
-      if (entry.detail !== undefined) {
-        out.write(indent(entry.detail));
-      }
+async function gradeAll(
+  root: string,
+  requested: readonly string[],
+  env: NodeJS.ProcessEnv | undefined,
+  out: (text: string) => void,
+  cache: CacheSession,
+): Promise<number> {
+  const results = await discoverKatas(katasDir(root));
+  const attempted = results
+    .map((result) => result.kata)
+    .filter((kata): kata is Kata => kata !== null && kata.meta.kind === 'stdio')
+    .filter((kata) => existsSync(join(matDir(root), kata.chapter, kata.slug)));
+
+  if (attempted.length === 0) {
+    process.stderr.write(
+      'No attempts to grade; scaffold one with: dojo new <kata-id>\n',
+    );
+    return 2;
+  }
+
+  let graded = 0;
+  let failed = 0;
+  for (const kata of attempted) {
+    const summary = await gradeKata(kata, root, requested, env, out, false);
+    if (summary.error !== undefined) {
+      out(`${kata.id}: skipped (${summary.error})\n`);
+      continue;
+    }
+    graded += summary.graded;
+    failed += summary.failed;
+    if (summary.graded > 0) {
+      cache.record(kata.id, summary.failed === 0);
     }
   }
-  out.write(`  ${String(passed)}/${String(report.cases.length)} passed\n`);
-}
-
-function indent(detail: string): string {
-  return `${detail
-    .split('\n')
-    .map((line) => `      ${line}`)
-    .join('\n')}\n`;
+  out(`\n${String(graded)} attempt(s) graded, ${String(failed)} failing.\n`);
+  return failed > 0 ? 1 : 0;
 }

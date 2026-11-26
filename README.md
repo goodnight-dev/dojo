@@ -93,6 +93,30 @@ For a built binary instead, run `pnpm build` and `pnpm link --global`
 from `packages/cli/`. Every subcommand operates on the repository it
 is run inside.
 
+### The practice loop
+
+Day to day, let the CLI walk you through the curriculum:
+
+1. `dojo next` points at the next kata to work on. It walks katas in
+   order and stops at the first unstarted one (scaffolding a fresh
+   attempt in `mat/`) or the first started attempt that does not yet
+   pass.
+2. Solve it in `mat/<kata-id>`, then `dojo grade <kata-id>` to check
+   it (run bare `dojo grade` to grade every attempt at once).
+3. Run `dojo next` again to move on.
+
+`solutions/` is a canonical answer key, not a progress marker, so the
+loop ignores it; a kata is done for the day when its mat attempt
+passes. Use `dojo next --skip` to scaffold the next untouched kata
+without first finishing the current one, and `dojo promote <kata-id>`
+to capture a passing attempt as the canonical solution.
+
+Grade results are cached under `.dojo/` (git-ignored), keyed on each
+attempt's file times, so `dojo next` re-grades only attempts you have
+changed. `dojo clean [kata-id]` removes mat attempts (one kata, or
+all) and clears their cached results; because mat is scratch with no
+recovery, it asks before deleting unless you pass `--force`.
+
 ### Activating the toolchain
 
 `dojo grade` runs each attempt on the versions pinned in `mise.toml`,

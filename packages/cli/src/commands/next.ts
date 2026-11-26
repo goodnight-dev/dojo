@@ -1,0 +1,123 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import { openCache } from '../cache.ts';
+import { gradeKata } from '../gradeKata.ts';
+import { discoverKatas } from '../kata.ts';
+import type { Kata } from '../kata.ts';
+import { firstUnstarted, selectNext } from '../next.ts';
+import { findRepoRoot, katasDir, matDir } from '../paths.ts';
+import { scaffoldKata } from '../scaffold.ts';
+import { miseEnv } from '../toolchain.ts';
+
+type Writer = (text: string) => void;
+
+// next only needs pass/fail, so the per-case grade report is discarded.
+const silent: Writer = () => undefined;
+
+/**
+ * Point at the next kata to work on. By default, walk katas in order and stop
+ * at the first that is unstarted (scaffold it) or failing (carp and point
+ * there). With --skip, scaffold the next kata with no mat attempt, moving past
+ * work in progress. Grading is lazy, so katas past your frontier are not run.
+ */
+export async function next(argv: readonly string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: [...argv],
+    options: { skip: { type: 'boolean' } },
+    allowPositionals: true,
+  });
+  const skip = values.skip ?? false;
+  const root = findRepoRoot();
+  const out: Writer = (text) => {
+    process.stdout.write(text);
+  };
+
+  const results = await discoverKatas(katasDir(root));
+  const katas = results
+    .map((result) => result.kata)
+    .filter(
+      (kata): kata is Kata => kata !== null && kata.meta.kind === 'stdio',
+    );
+  const byId = new Map(katas.map((kata): [string, Kata] => [kata.id, kata]));
+  const ids = katas.map((kata) => kata.id);
+  const isStarted = (id: string): boolean => existsSync(join(matDir(root), id));
+
+  if (skip) {
+    const started = new Set(ids.filter((id) => isStarted(id)));
+    const target = firstUnstarted(ids, started);
+    if (target === null) {
+      out('Every kata is already started.\n');
+      return 0;
+    }
+    return scaffold(byId, target, root, out);
+  }
+
+  const cache = openCache(root);
+  // Resolve the mise toolchain lazily: a full cache hit never grades, so it
+  // never needs to shell out to mise.
+  let envPromise: Promise<NodeJS.ProcessEnv | undefined> | null = null;
+  const resolveEnv = (): Promise<NodeJS.ProcessEnv | undefined> => {
+    envPromise ??= miseEnv(root).then((value) => value ?? undefined);
+    return envPromise;
+  };
+  const passes = async (id: string): Promise<boolean> => {
+    const hit = cache.lookup(id);
+    if (hit !== null) {
+      out(`  ${hit.pass ? 'pass' : 'fail'}  ${id}  (cached)\n`);
+      return hit.pass;
+    }
+    const kata = byId.get(id);
+    if (kata === undefined) {
+      return false;
+    }
+    const env = await resolveEnv();
+    const summary = await gradeKata(kata, root, [], env, silent, false);
+    const ok = summary.graded > 0 && summary.failed === 0;
+    cache.record(id, ok);
+    out(`  ${ok ? 'pass' : 'fail'}  ${id}\n`);
+    return ok;
+  };
+
+  const outcome = await selectNext(ids, isStarted, passes);
+  cache.flush();
+  if (outcome.kind === 'done') {
+    out('Every attempt passes. Add katas, or dojo promote the ones to keep.\n');
+    return 0;
+  }
+  if (outcome.kind === 'open') {
+    out(`\nNot passing yet: ${outcome.id}\n`);
+    out(`  grade it:   dojo grade ${outcome.id}\n`);
+    out(`  or move on: dojo next --skip\n`);
+    return 0;
+  }
+  return scaffold(byId, outcome.id, root, out);
+}
+
+async function scaffold(
+  byId: ReadonlyMap<string, Kata>,
+  id: string,
+  root: string,
+  out: Writer,
+): Promise<number> {
+  const kata = byId.get(id);
+  if (kata === undefined) {
+    return 0;
+  }
+  const destDir = join(matDir(root), kata.chapter, kata.slug);
+  const result = await scaffoldKata(
+    { id: kata.id, title: kata.meta.title },
+    kata.meta.languages,
+    destDir,
+  );
+  out(`Next: ${id}  ${kata.meta.title}\n`);
+  for (const entry of result.created) {
+    out(`  created ${entry.language}\n`);
+  }
+  for (const entry of result.skipped) {
+    out(`  exists  ${entry.language}\n`);
+  }
+  out(`\nSolve it in mat/${id}, then: dojo grade ${id}\n`);
+  return 0;
+}

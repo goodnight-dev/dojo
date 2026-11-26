@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { activate } from './commands/activate.ts';
+import { clean } from './commands/clean.ts';
 import { completions } from './commands/completions.ts';
 import { format } from './commands/format.ts';
 import { grade } from './commands/grade.ts';
 import { lint } from './commands/lint.ts';
 import { list } from './commands/list.ts';
 import { create } from './commands/new.ts';
+import { next } from './commands/next.ts';
 import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
@@ -14,12 +16,14 @@ type Command = (argv: readonly string[]) => Promise<number>;
 
 const COMMANDS = new Map<string, Command>([
   ['activate', activate],
+  ['clean', clean],
   ['completions', completions],
   ['format', format],
   ['grade', grade],
   ['lint', lint],
   ['list', list],
   ['new', create],
+  ['next', next],
   ['promote', promote],
   ['show', show],
   ['validate', validate],
@@ -31,12 +35,14 @@ Usage: dojo <command> [options]
 
 Commands:
   activate [shell]
+  clean [kata-id] [--force]
   completions [shell]
   format
-  grade <kata-id> [--language <lang>]
+  grade [kata-id] [--language <lang>]
   lint
   list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>] [--ids]
   new <kata-id> [--language <lang>]
+  next [--skip]
   promote <kata-id> [--language <lang>] [--force]
   show <kata-id>
   validate [kata-id]
