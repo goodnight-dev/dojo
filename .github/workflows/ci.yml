@@ -74,7 +74,7 @@ jobs:
       - name: Install Carton
         run: cpanm --notest Carton
       - name: Cache CPAN deps
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: local
           key: carton-${{ runner.os }}-${{ hashFiles('cpanfile.snapshot') }}
