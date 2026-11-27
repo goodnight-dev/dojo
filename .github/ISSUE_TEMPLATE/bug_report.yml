@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in the CLI, a kata, or the grader is not working.
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report. Please include enough detail to reproduce it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you run, and what went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact dojo command(s) and any kata id.
+      placeholder: |
+        1. dojo ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `mise ls` (or your node / python / perl versions) and your OS.
+      render: shell
+    validations:
+      required: false

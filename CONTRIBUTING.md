@@ -1,0 +1,89 @@
+# Contributing to dojo
+
+Thanks for your interest in dojo. Contributions are welcome — new
+katas, additional language solutions, and improvements to the CLI and
+grading harness.
+
+By participating you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Getting set up
+
+dojo pins its runtimes with [mise](https://mise.jdx.dev) and manages
+each language's tooling from a committed lockfile.
+
+```sh
+mise install                      # node, python, perl (see mise.toml)
+pnpm install                      # TypeScript tooling and the CLI
+uv sync                           # Ruff and mypy
+cpan -T Carton && carton install  # perlcritic, perltidy (into local/)
+eval "$(dojo activate)"           # put the pinned tools on your PATH
+```
+
+`dojo` runs straight from source — `pnpm dojo <args>` or
+`node packages/cli/src/cli.ts <args>`. See the
+[README](README.md#running-the-cli) for a `dojo` shell function and
+tab completion.
+
+## The practice loop
+
+`dojo next` walks the curriculum and stops at the next kata to solve;
+solve it in `mat/`, then `dojo grade <kata-id>`, then `dojo next`
+again. The [README](README.md#the-practice-loop) has the full loop.
+
+## Authoring a kata
+
+A kata lives in `katas/<NN-chapter>/<NN-kata>/` and is authored once
+for every language:
+
+- `kata.md` — front matter (`title`, `kind`, `belt`, `topics`,
+  `languages`, ...) and the required sections: Problem, Constraints,
+  Examples, Acceptance Criteria.
+- `acceptance.json` — the stdio grading spec (`mode` and `cases`).
+- `fixtures/` — the input and golden-output files the cases reference.
+
+Validate it with `dojo validate <kata-id>` and preview it with
+`dojo show <kata-id>`. Numbering both the chapter and the kata keeps
+the tree in curriculum order.
+
+## Adding a solution
+
+Solutions are grown in the scratch area and promoted once they pass:
+
+1. `dojo new <kata-id>` scaffolds a `mat/` attempt per language.
+2. Solve it under `mat/<kata-id>/<lang>/`.
+3. `dojo grade <kata-id>` runs it against the acceptance spec on the
+   pinned toolchain.
+4. `dojo promote <kata-id>` copies a passing attempt into
+   `solutions/`.
+
+Aim for idiomatic, modern, readable code in each language — the
+reference answers are meant to be read.
+
+## Style and checks
+
+Every language is held to a strict, modern bar, enforced on commit by
+[lefthook](https://lefthook.dev):
+
+- **TypeScript** — ESLint (type-aware, strict) and Prettier.
+- **Python** — Ruff (lint and format) and mypy `--strict`.
+- **Perl** — perlcritic and perltidy.
+
+Run `dojo lint` and `dojo format` yourself, or `pnpm run check` for
+the TypeScript lint, typecheck, and tests. The scratch area is held to
+the same bar as committed code.
+
+## Commits
+
+Commits follow
+[Conventional Commits](https://www.conventionalcommits.org) and are
+checked by commitlint (for example `feat:`, `fix:`, `docs:`, `ci:`).
+Keep each commit focused.
+
+## Submitting changes
+
+Work on a branch and open a pull request against `main`. CI runs a
+lane per language plus a grading job (see the
+[README](README.md#continuous-integration)); keep it green. The pull
+request template lists the checks to confirm before you ask for
+review.

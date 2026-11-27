@@ -1,0 +1,63 @@
+name: Kata proposal
+description: Suggest a new kata.
+labels: ['kata']
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Title
+      description: A short, descriptive name.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What should the solver build, and what are the constraints?
+    validations:
+      required: true
+  - type: dropdown
+    id: belt
+    attributes:
+      label: Belt (difficulty)
+      options:
+        - white
+        - yellow
+        - orange
+        - green
+        - blue
+        - purple
+        - brown
+        - black
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - stdio
+        - http
+    validations:
+      required: true
+  - type: input
+    id: topics
+    attributes:
+      label: Topics
+      description: Comma-separated, for example "io, files, cli".
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance idea
+      description: How would a solution be judged? Give example inputs and outputs.
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Relevant standard-library docs or prior art.
+    validations:
+      required: false
