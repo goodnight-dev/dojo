@@ -91,9 +91,9 @@ jobs:
             xargs -0 -r carton exec -- perltidy -b -bext=/
           git diff --exit-code
 
-  # Grade the canonical solutions with the same harness the practice loop uses.
-  # Needs all three runtimes together (the TS grader shells out to each); the CLI
-  # itself has no dependencies, so there is nothing to install.
+  # Grade the canonical solutions with the same harness the practice loop uses,
+  # run from source. Needs all three runtimes together (the TS grader shells out
+  # to each), plus the CLI's dev dependencies so it can run unbuilt.
   grade:
     runs-on: ubuntu-latest
     steps:
@@ -101,5 +101,8 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           cache_key_prefix: mise-grade
+      - uses: pnpm/action-setup@v6
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: Grade canonical solutions
         run: node packages/cli/src/cli.ts grade --solutions
