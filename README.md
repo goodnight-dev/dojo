@@ -165,6 +165,24 @@ stick. It completes the kata-id argument of `grade`, `show`,
 [Docker]: https://docs.docker.com/compose/
 [lefthook]: https://lefthook.dev
 
+## Continuous integration
+
+GitHub Actions runs four jobs in parallel on every push and pull
+request — one per language, plus a grading job — each on the runtimes
+pinned in `mise.toml`:
+
+- **typescript** installs the workspace, then runs Prettier, ESLint,
+  tsc, Vitest, and the `tsdown` build.
+- **python** runs `ruff check`, `ruff format --check`, and
+  `mypy --strict`.
+- **perl** runs `perlcritic` and a `perltidy` check through [Carton].
+- **grade** verifies the canonical answers with the same harness the
+  practice loop uses (`dojo grade --solutions`), so every committed
+  solution still passes its kata.
+
+The language jobs hold the same bar as the pre-commit hooks, so a
+clean local commit is a clean CI run.
+
 ## Status
 
 Early scaffolding. The repository foundation and toolchain are in

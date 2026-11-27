@@ -38,7 +38,7 @@ Commands:
   clean [kata-id] [--force]
   completions [shell]
   format
-  grade [kata-id] [--language <lang>]
+  grade [kata-id] [--language <lang>] [--solutions]
   lint
   list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>] [--ids]
   new <kata-id> [--language <lang>]

@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One lane per language, each held to the same bar as the pre-commit hooks.
+  # Runtimes come from mise.toml (the single source of truth); each lane installs
+  # only the tool it needs and keeps its own cache.
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node
+          cache_key_prefix: mise-ts
+      - uses: pnpm/action-setup@v4
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Prettier
+        run: pnpm run format:check
+      - name: ESLint
+        run: pnpm run lint
+      - name: Typecheck
+        run: pnpm -r typecheck
+      - name: Test
+        run: pnpm -r test
+      - name: Build
+        run: pnpm -r build
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: python
+          cache_key_prefix: mise-py
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install dev tooling
+        run: uv sync --frozen
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      # Each solution.py is a standalone script; mypy's module map can't hold two
+      # files of the same basename, so check them one at a time.
+      - name: Mypy (strict)
+        run: |
+          find solutions -name '*.py' -print0 |
+            xargs -0 -r -n1 uv run mypy
+
+  perl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: perl
+          cache_key_prefix: mise-perl
+      - name: Install Carton
+        run: cpanm --notest Carton
+      - name: Cache CPAN deps
+        uses: actions/cache@v4
+        with:
+          path: local
+          key: carton-${{ runner.os }}-${{ hashFiles('cpanfile.snapshot') }}
+      - name: Install CPAN deps
+        run: carton install --deployment
+      - name: Perlcritic
+        run: |
+          find solutions -type f \( -name '*.pl' -o -name '*.pm' \) -print0 |
+            xargs -0 -r carton exec -- perlcritic --profile .perlcriticrc
+      # Tidy in place, then fail if anything changed (matches the pre-commit hook).
+      - name: Perltidy (check)
+        run: |
+          find solutions -type f \( -name '*.pl' -o -name '*.pm' \) -print0 |
+            xargs -0 -r carton exec -- perltidy -b -bext=/
+          git diff --exit-code
+
+  # Grade the canonical solutions with the same harness the practice loop uses.
+  # Needs all three runtimes together (the TS grader shells out to each); the CLI
+  # itself has no dependencies, so there is nothing to install.
+  grade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v5
+        with:
+          cache_key_prefix: mise-grade
+      - name: Grade canonical solutions
+        run: node packages/cli/src/cli.ts grade --solutions

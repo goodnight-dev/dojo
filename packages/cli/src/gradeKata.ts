@@ -15,9 +15,11 @@ export interface GradeSummary {
 }
 
 /**
- * Grade one kata's mat attempts against its acceptance spec, printing a
- * per-language report. Absent languages are noted only when `noteAbsent` is
- * set (helpful for a single explicit kata, noise when grading everything).
+ * Grade one kata's attempts against its acceptance spec, printing a per-language
+ * report. Attempts are read from `attemptsRoot` (the mat dir by default; the
+ * solutions dir when verifying canonical answers). Absent languages are noted
+ * only when `noteAbsent` is set (helpful for a single explicit kata, noise when
+ * grading everything).
  */
 export async function gradeKata(
   kata: Kata,
@@ -26,6 +28,7 @@ export async function gradeKata(
   env: NodeJS.ProcessEnv | undefined,
   write: (text: string) => void,
   noteAbsent: boolean,
+  attemptsRoot: string = matDir(root),
 ): Promise<GradeSummary> {
   const kataDir = join(katasDir(root), kata.chapter, kata.slug);
   const { acceptance, errors } = await loadAcceptance(kataDir);
@@ -42,7 +45,7 @@ export async function gradeKata(
   let graded = 0;
   let failed = 0;
   for (const language of selection.languages) {
-    const attemptDir = join(matDir(root), kata.chapter, kata.slug, language);
+    const attemptDir = join(attemptsRoot, kata.chapter, kata.slug, language);
     if (!existsSync(attemptDir)) {
       if (noteAbsent) {
         write(
