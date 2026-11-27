@@ -45,7 +45,11 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.6.7)(vite@8.3.8(@types/node@26.6.7)(jiti@2.7.0))
 
-  packages/cli: {}
+  packages/cli:
+    devDependencies:
+      '@goodnight-dev/predicate':
+        specifier: ^0.5.0
+        version: 0.5.0
 
   solutions/01-io/01-read-a-file/typescript: {}
 
@@ -197,6 +201,10 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@goodnight-dev/predicate@0.5.0':
+    resolution: {integrity: sha512-48J0jlfHM5ckU7L21IzcMVmsIN4EORp53ll4AD0Hfy9IK4B1n2lwwPBKRYENYWa6E4nb3YT3ioQ9czMAWvSnJQ==}
+    engines: {node: '>=22'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1642,6 +1650,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@goodnight-dev/predicate@0.5.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

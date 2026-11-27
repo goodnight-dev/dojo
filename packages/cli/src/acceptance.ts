@@ -1,6 +1,8 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { isRecord } from '@goodnight-dev/predicate';
+
 export const MODES = ['stdin', 'arg', 'fixed'] as const;
 export type Mode = (typeof MODES)[number];
 
@@ -129,10 +131,6 @@ function readCase(
 
 function isMode(value: string): value is Mode {
   return (MODES as readonly string[]).includes(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {

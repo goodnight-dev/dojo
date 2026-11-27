@@ -9,6 +9,8 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
+import { isRecord } from '@goodnight-dev/predicate';
+
 import { matDir, stateFile } from './paths.ts';
 
 export interface CacheEntry {
@@ -79,12 +81,11 @@ export function parseCache(text: string): GradeCache {
   } catch {
     return {};
   }
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return {};
   }
-  const record = raw as Record<string, unknown>;
   const out: Record<string, CacheEntry> = {};
-  for (const [id, value] of Object.entries(record)) {
+  for (const [id, value] of Object.entries(raw)) {
     if (isCacheEntry(value)) {
       out[id] = value;
     }
@@ -97,14 +98,13 @@ export function serializeCache(cache: GradeCache): string {
 }
 
 function isCacheEntry(value: unknown): value is CacheEntry {
-  if (value === null || typeof value !== 'object') {
+  if (!isRecord(value)) {
     return false;
   }
-  const record = value as Record<string, unknown>;
   return (
-    typeof record.pass === 'boolean' &&
-    typeof record.fingerprint === 'string' &&
-    typeof record.gradedAt === 'string'
+    typeof value.pass === 'boolean' &&
+    typeof value.fingerprint === 'string' &&
+    typeof value.gradedAt === 'string'
   );
 }
 

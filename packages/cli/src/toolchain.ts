@@ -1,3 +1,5 @@
+import { isRecord } from '@goodnight-dev/predicate';
+
 import { runProcess } from './process.ts';
 
 const MISE_TIMEOUT_MS = 10_000;
@@ -14,12 +16,11 @@ export function parseMiseEnv(payload: string): NodeJS.ProcessEnv | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (!isRecord(parsed)) {
     return null;
   }
-  const record = parsed as Record<string, unknown>;
   const merged: NodeJS.ProcessEnv = { ...process.env };
-  for (const [key, value] of Object.entries(record)) {
+  for (const [key, value] of Object.entries(parsed)) {
     if (typeof value === 'string') {
       merged[key] = value;
     }
