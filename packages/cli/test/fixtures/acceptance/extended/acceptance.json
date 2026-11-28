@@ -1,0 +1,13 @@
+{
+  "mode": "arg",
+  "cases": [
+    { "name": "basic", "input": "a.in", "expect": "a.out" },
+    {
+      "name": "no-arg",
+      "args": [],
+      "exit": "nonzero",
+      "expect": "empty.out",
+      "stderr": "usage"
+    }
+  ]
+}

@@ -29,6 +29,11 @@ describe('validateAcceptance', () => {
     const errors = await validateAcceptance(dir('missing-fixture'));
     expect(errors.join(' ')).toContain('missing fixture');
   });
+
+  it('rejects an invalid exit expectation', async () => {
+    const errors = await validateAcceptance(dir('bad-exit'));
+    expect(errors.join(' ')).toContain('exit');
+  });
 });
 
 describe('loadAcceptance', () => {
@@ -38,6 +43,18 @@ describe('loadAcceptance', () => {
     expect(acceptance).toEqual({
       mode: 'stdin',
       cases: [{ name: 'a', input: 'a.in', expect: 'a.out' }],
+    });
+  });
+
+  it('parses a case with args, exit, and stderr expectations', async () => {
+    const { acceptance, errors } = await loadAcceptance(dir('extended'));
+    expect(errors).toEqual([]);
+    expect(acceptance?.cases[1]).toEqual({
+      name: 'no-arg',
+      args: [],
+      exit: 'nonzero',
+      expect: 'empty.out',
+      stderr: 'usage',
     });
   });
 

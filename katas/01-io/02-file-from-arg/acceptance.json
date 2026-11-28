@@ -6,6 +6,15 @@
       "name": "no-newline",
       "input": "no-newline.in",
       "expect": "no-newline.out"
+    },
+    { "name": "binary", "input": "binary.in", "expect": "binary.out" },
+    { "name": "empty", "input": "empty.in", "expect": "empty.out" },
+    { "name": "no-arg", "args": [], "exit": "nonzero", "expect": "empty.out" },
+    {
+      "name": "missing-file",
+      "args": ["does-not-exist.txt"],
+      "exit": "nonzero",
+      "expect": "empty.out"
     }
   ]
 }

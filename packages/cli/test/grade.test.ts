@@ -26,22 +26,62 @@ function outcome(partial: Partial<RunOutcome>): RunOutcome {
 describe('evaluate', () => {
   it('passes when stdout matches and the exit code is zero', () => {
     const result = evaluate(
-      'basic',
+      { name: 'basic' },
       Buffer.from('hi\n'),
       outcome({ stdout: Buffer.from('hi\n') }),
     );
     expect(result.status).toBe('pass');
   });
 
-  it('fails on a nonzero exit code', () => {
-    const result = evaluate('basic', Buffer.alloc(0), outcome({ code: 1 }));
+  it('fails a zero-exit case on a nonzero exit code', () => {
+    const result = evaluate(
+      { name: 'basic' },
+      Buffer.alloc(0),
+      outcome({ code: 1 }),
+    );
     expect(result.status).toBe('fail');
-    expect(result.detail).toContain('exited 1');
+    expect(result.detail).toContain('expected exit 0, got 1');
+  });
+
+  it('passes an error case that is expected to fail', () => {
+    const result = evaluate(
+      { name: 'no-arg', exit: 'nonzero' },
+      Buffer.alloc(0),
+      outcome({ code: 1, stdout: Buffer.alloc(0) }),
+    );
+    expect(result.status).toBe('pass');
+  });
+
+  it('fails an error case that unexpectedly succeeds', () => {
+    const result = evaluate(
+      { name: 'no-arg', exit: 'nonzero' },
+      undefined,
+      outcome({ code: 0 }),
+    );
+    expect(result.status).toBe('fail');
+    expect(result.detail).toContain('expected a non-zero exit, got 0');
+  });
+
+  it('checks a required stderr substring', () => {
+    const miss = evaluate(
+      { name: 'usage', exit: 'nonzero', stderr: 'usage' },
+      undefined,
+      outcome({ code: 1, stderr: Buffer.from('boom') }),
+    );
+    expect(miss.status).toBe('fail');
+    expect(miss.detail).toContain('stderr');
+
+    const hit = evaluate(
+      { name: 'usage', exit: 'nonzero', stderr: 'usage' },
+      undefined,
+      outcome({ code: 1, stderr: Buffer.from('usage: solution FILE') }),
+    );
+    expect(hit.status).toBe('pass');
   });
 
   it('fails when the process times out', () => {
     const result = evaluate(
-      'basic',
+      { name: 'basic' },
       Buffer.alloc(0),
       outcome({ code: null, timedOut: true }),
     );
@@ -51,7 +91,7 @@ describe('evaluate', () => {
 
   it('fails on a byte mismatch and shows both sides', () => {
     const result = evaluate(
-      'no-newline',
+      { name: 'no-newline' },
       Buffer.from('hi\n'),
       outcome({ stdout: Buffer.from('hi') }),
     );

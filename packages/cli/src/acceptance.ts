@@ -8,8 +8,11 @@ export type Mode = (typeof MODES)[number];
 
 export interface AcceptanceCase {
   readonly name: string;
-  readonly input: string;
-  readonly expect: string;
+  readonly input?: string;
+  readonly args?: readonly string[];
+  readonly expect?: string;
+  readonly exit?: number | 'nonzero';
+  readonly stderr?: string;
 }
 
 export interface Acceptance {
@@ -56,7 +59,10 @@ export async function loadAcceptance(
 
   if (cases !== null) {
     for (const entry of cases) {
-      for (const file of [entry.input, entry.expect]) {
+      const fixtures = [entry.input, entry.expect].filter(
+        (file): file is string => file !== undefined,
+      );
+      for (const file of fixtures) {
         if (!(await fileExists(join(kataDir, 'fixtures', file)))) {
           errors.push(`case "${entry.name}": missing fixture "${file}"`);
         }
@@ -115,18 +121,52 @@ function readCase(
     errors.push(`case ${String(index)} must be an object`);
     return null;
   }
-  const { name, input, expect } = value;
-  if (
-    typeof name !== 'string' ||
-    typeof input !== 'string' ||
-    typeof expect !== 'string'
-  ) {
-    errors.push(
-      `case ${String(index)} must have string "name", "input", and "expect"`,
-    );
+  const { name, input, args, expect, exit, stderr } = value;
+  const label =
+    typeof name === 'string' ? `case "${name}"` : `case ${String(index)}`;
+
+  if (typeof name !== 'string' || name === '') {
+    errors.push(`${label} must have a non-empty string "name"`);
     return null;
   }
-  return { name, input, expect };
+  if (
+    !isOptionalString(input) ||
+    !isOptionalString(expect) ||
+    !isOptionalString(stderr)
+  ) {
+    errors.push(`${label} "input", "expect", and "stderr" must be strings`);
+    return null;
+  }
+  if (args !== undefined && !isStringArray(args)) {
+    errors.push(`${label} "args" must be an array of strings`);
+    return null;
+  }
+  if (exit !== undefined && !isExit(exit)) {
+    errors.push(`${label} "exit" must be a number or "nonzero"`);
+    return null;
+  }
+  return {
+    name,
+    ...(input !== undefined ? { input } : {}),
+    ...(args !== undefined ? { args } : {}),
+    ...(expect !== undefined ? { expect } : {}),
+    ...(exit !== undefined ? { exit } : {}),
+    ...(stderr !== undefined ? { stderr } : {}),
+  };
+}
+
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === 'string';
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return (
+    isUnknownArray(value) && value.every((item) => typeof item === 'string')
+  );
+}
+
+function isExit(value: unknown): value is number | 'nonzero' {
+  return typeof value === 'number' || value === 'nonzero';
 }
 
 function isMode(value: string): value is Mode {

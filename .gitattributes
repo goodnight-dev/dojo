@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# Byte-fidelity kata fixtures: exact bytes, never EOL-normalized.
+katas/**/fixtures/binary.* binary
+
 *.png binary
 *.jpg binary
 *.gif binary

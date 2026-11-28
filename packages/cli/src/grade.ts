@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-import type { Acceptance, Mode } from './acceptance.ts';
+import type { Acceptance, AcceptanceCase, Mode } from './acceptance.ts';
 import type { Language } from './kata.ts';
 import { runProcess } from './process.ts';
 import type { RunOutcome } from './process.ts';
@@ -94,27 +94,33 @@ export async function gradeAttempt(
   const solutionPath = join(solutionDir, runner.file);
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
-    const expected = await readFile(join(fixturesDir, testCase.expect));
-    const inputPath = join(fixturesDir, testCase.input);
+    const expected =
+      testCase.expect !== undefined
+        ? await readFile(join(fixturesDir, testCase.expect))
+        : undefined;
+    const inputPath =
+      testCase.input !== undefined
+        ? join(fixturesDir, testCase.input)
+        : undefined;
     const outcome = await runCase(
       command,
       solutionPath,
-      inputPath,
-      acceptance.mode,
+      { mode: acceptance.mode, inputPath, args: testCase.args },
       timeoutMs,
       env,
     );
-    cases.push(evaluate(testCase.name, expected, outcome));
+    cases.push(evaluate(testCase, expected, outcome));
   }
   return { language, cases };
 }
 
-/** Decide a case's result from the process outcome and golden output. */
+/** Decide a case's result from the process outcome and its expectations. */
 export function evaluate(
-  name: string,
-  expected: Buffer,
+  testCase: AcceptanceCase,
+  expected: Buffer | undefined,
   outcome: RunOutcome,
 ): CaseResult {
+  const { name } = testCase;
   if (outcome.spawnError !== undefined) {
     return {
       name,
@@ -125,41 +131,88 @@ export function evaluate(
   if (outcome.timedOut) {
     return { name, status: 'fail', detail: 'timed out' };
   }
-  if (outcome.code !== 0) {
+  if (!exitMatches(testCase.exit, outcome.code)) {
     return {
       name,
       status: 'fail',
-      detail: `exited ${String(outcome.code)}${stderrTail(outcome.stderr)}`,
+      detail: `${describeExit(testCase.exit, outcome.code)}${stderrTail(
+        outcome.stderr,
+      )}`,
     };
   }
-  if (!outcome.stdout.equals(expected)) {
+  if (expected !== undefined && !outcome.stdout.equals(expected)) {
     return {
       name,
       status: 'fail',
       detail: describeDiff(expected, outcome.stdout),
     };
   }
+  if (
+    testCase.stderr !== undefined &&
+    !outcome.stderr.toString('utf8').includes(testCase.stderr)
+  ) {
+    return {
+      name,
+      status: 'fail',
+      detail: `stderr did not contain ${JSON.stringify(testCase.stderr)}${stderrTail(
+        outcome.stderr,
+      )}`,
+    };
+  }
   return { name, status: 'pass' };
+}
+
+/** Whether the exit code matches the case's expectation (0 unless stated). */
+function exitMatches(
+  expected: number | 'nonzero' | undefined,
+  code: number | null,
+): boolean {
+  if (expected === 'nonzero') {
+    return code !== 0;
+  }
+  return code === (expected ?? 0);
+}
+
+function describeExit(
+  expected: number | 'nonzero' | undefined,
+  code: number | null,
+): string {
+  const want =
+    expected === 'nonzero'
+      ? 'a non-zero exit'
+      : `exit ${String(expected ?? 0)}`;
+  return `expected ${want}, got ${String(code)}`;
+}
+
+interface CaseInvocation {
+  readonly mode: Mode;
+  readonly inputPath: string | undefined;
+  readonly args: readonly string[] | undefined;
 }
 
 async function runCase(
   command: string,
   solutionPath: string,
-  inputPath: string,
-  mode: Mode,
+  invocation: CaseInvocation,
   timeoutMs: number,
   env: NodeJS.ProcessEnv | undefined,
 ): Promise<RunOutcome> {
+  const { mode, inputPath, args: explicitArgs } = invocation;
   const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
   try {
     const args: string[] = [solutionPath];
-    let input: Buffer | undefined;
-    if (mode === 'fixed') {
-      await copyFile(inputPath, join(cwd, 'input.txt'));
-    } else if (mode === 'arg') {
+    if (explicitArgs !== undefined) {
+      args.push(...explicitArgs);
+    } else if (mode === 'arg' && inputPath !== undefined) {
       args.push(inputPath);
-    } else {
-      input = await readFile(inputPath);
+    }
+    let input: Buffer | undefined;
+    if (inputPath !== undefined) {
+      if (mode === 'fixed') {
+        await copyFile(inputPath, join(cwd, 'input.txt'));
+      } else if (mode === 'stdin') {
+        input = await readFile(inputPath);
+      }
     }
     return await runProcess(command, args, { cwd, input, timeoutMs, env });
   } finally {
