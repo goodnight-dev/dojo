@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {
+      "name": "greets at the root",
+      "request": { "method": "GET", "path": "/" },
+      "expect": {
+        "status": 200,
+        "headers": { "content-type": "text/plain; charset=utf-8" },
+        "body": "Hello, Dojo!\n"
+      }
+    },
+    {
+      "name": "unknown path is not found",
+      "request": { "method": "GET", "path": "/nope" },
+      "expect": { "status": 404 }
+    }
+  ]
+}
