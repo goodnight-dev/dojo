@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Task } from '../src/lintformat.ts';
+import type { Targets, Task } from '../src/lintformat.ts';
 import { buildTasks, runTasks } from '../src/lintformat.ts';
 import type { RunOutcome } from '../src/process.ts';
 
@@ -14,12 +14,41 @@ function outcome(code: number | null): RunOutcome {
 }
 
 describe('buildTasks', () => {
-  it('lint runs eslint and ruff, perlcritic only with perl files', () => {
-    expect(buildTasks('lint', []).map((task) => task.label)).toEqual([
+  const empty: Targets = { perlFiles: [], tsProjects: [], pyFiles: [] };
+
+  it('lint runs just eslint and ruff when there are no typed sources', () => {
+    expect(buildTasks('lint', empty).map((task) => task.label)).toEqual([
       'eslint',
       'ruff check',
     ]);
-    const withPerl = buildTasks('lint', ['mat/01/perl/solution.pl']);
+  });
+
+  it('lint adds a tsc task per project and a mypy task per file', () => {
+    const tasks = buildTasks('lint', {
+      perlFiles: [],
+      tsProjects: ['packages/cli/tsconfig.json'],
+      pyFiles: ['solutions/x/python/solution.py'],
+    });
+    const labels = tasks.map((task) => task.label);
+    expect(labels).toContain('tsc packages/cli/tsconfig.json');
+    expect(labels).toContain('mypy solutions/x/python/solution.py');
+
+    const tsc = tasks.find((task) => task.label.startsWith('tsc'));
+    expect(tsc?.command).toBe('pnpm');
+    expect(tsc?.args).toEqual(
+      expect.arrayContaining(['--noEmit', '--project']),
+    );
+
+    const mypy = tasks.find((task) => task.label.startsWith('mypy'));
+    expect(mypy?.command).toBe('uv');
+    expect(mypy?.args).toContain('mypy');
+  });
+
+  it('includes perlcritic only with perl files', () => {
+    const withPerl = buildTasks('lint', {
+      ...empty,
+      perlFiles: ['mat/01/perl/solution.pl'],
+    });
     const perlcritic = withPerl.find((task) => task.label === 'perlcritic');
     expect(perlcritic?.command).toBe('mise');
     expect(perlcritic?.args).toContain('perlcritic');
@@ -27,7 +56,7 @@ describe('buildTasks', () => {
   });
 
   it('format runs the writing formatters', () => {
-    const tasks = buildTasks('format', ['a.pl']);
+    const tasks = buildTasks('format', { ...empty, perlFiles: ['a.pl'] });
     expect(tasks.map((task) => task.label)).toEqual([
       'prettier',
       'ruff format',

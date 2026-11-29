@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { findRepoRoot } from './paths.ts';
 import { runProcess } from './process.ts';
@@ -29,14 +29,20 @@ export interface Task {
   readonly args: readonly string[];
 }
 
+/** Source targets discovered under the repo, grouped by toolchain. */
+export interface Targets {
+  readonly perlFiles: readonly string[];
+  readonly tsProjects: readonly string[];
+  readonly pyFiles: readonly string[];
+}
+
 /**
- * Build the ordered tool tasks for a mode. Perl tools are included only when
- * the repo actually contains Perl files.
+ * Build the ordered tool tasks for a mode. `lint` both lints and type-checks the
+ * type-checkable languages: ESLint + tsc for TypeScript, Ruff + mypy for Python,
+ * perlcritic for Perl. `format` runs the writing formatters. Per-language tasks
+ * appear only when the repo actually contains matching sources.
  */
-export function buildTasks(
-  mode: Mode,
-  perlFiles: readonly string[],
-): readonly Task[] {
+export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
   if (mode === 'format') {
     return [
       {
@@ -49,18 +55,42 @@ export function buildTasks(
         command: 'uv',
         args: ['run', 'ruff', 'format', '.'],
       },
-      ...perlTasks('perltidy', ['perltidy', '-b', '-bext=/'], perlFiles),
+      ...perlTasks(
+        'perltidy',
+        ['perltidy', '-b', '-bext=/'],
+        targets.perlFiles,
+      ),
     ];
   }
   return [
     { label: 'eslint', command: 'pnpm', args: ['exec', 'eslint', '.'] },
+    ...targets.tsProjects.map(tscTask),
     { label: 'ruff check', command: 'uv', args: ['run', 'ruff', 'check', '.'] },
+    ...targets.pyFiles.map(mypyTask),
     ...perlTasks(
       'perlcritic',
       ['perlcritic', '--profile', '.perlcriticrc'],
-      perlFiles,
+      targets.perlFiles,
     ),
   ];
+}
+
+/** Type-check one TypeScript project without emitting. */
+function tscTask(project: string): Task {
+  return {
+    label: `tsc ${project}`,
+    command: 'pnpm',
+    args: ['exec', 'tsc', '--noEmit', '--project', project],
+  };
+}
+
+/** Type-check one Python file. Run per file so same-named scripts don't clash. */
+function mypyTask(file: string): Task {
+  return {
+    label: `mypy ${file}`,
+    command: 'uv',
+    args: ['run', 'mypy', file],
+  };
 }
 
 function perlTasks(
@@ -124,32 +154,37 @@ function indent(text: string): string {
     .join('\n');
 }
 
-/** Find the repo's Perl source files, skipping vendored directories. */
-export async function findPerlFiles(root: string): Promise<readonly string[]> {
-  const found: string[] = [];
-  await walk(root, found);
-  return found;
-}
-
-async function walk(dir: string, found: string[]): Promise<void> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (!EXCLUDED_DIRS.has(entry.name)) {
-        await walk(join(dir, entry.name), found);
+/** Discover the repo's lint/type-check targets, skipping vendored directories. */
+export async function findTargets(root: string): Promise<Targets> {
+  const perlFiles: string[] = [];
+  const tsProjects: string[] = [];
+  const pyFiles: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!EXCLUDED_DIRS.has(entry.name)) {
+          await walk(full);
+        }
+      } else if (entry.name === 'tsconfig.json') {
+        tsProjects.push(relative(root, full));
+      } else if (entry.name.endsWith('.py')) {
+        pyFiles.push(relative(root, full));
+      } else if (PERL_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
+        perlFiles.push(relative(root, full));
       }
-    } else if (PERL_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
-      found.push(join(dir, entry.name));
     }
-  }
+  };
+  await walk(root);
+  return { perlFiles, tsProjects, pyFiles };
 }
 
-/** Resolve the repo, discover Perl files, and run the mode's tasks. */
+/** Resolve the repo, discover targets, and run the mode's tasks. */
 export async function runToolchain(mode: Mode): Promise<number> {
   const root = findRepoRoot();
-  const perlFiles = await findPerlFiles(root);
+  const targets = await findTargets(root);
   return runTasks(
-    buildTasks(mode, perlFiles),
+    buildTasks(mode, targets),
     (task) =>
       runProcess(task.command, task.args, {
         cwd: root,
