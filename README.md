@@ -8,6 +8,8 @@ The point is deliberate practice: author a kata, solve it from a blank
 slate as many times as you like, and promote a passing attempt to a
 canonical solution.
 
+[![CI](https://github.com/goodnight-dev/dojo/actions/workflows/ci.yml/badge.svg)](https://github.com/goodnight-dev/dojo/actions/workflows/ci.yml)
+
 ## How it works
 
 - **`katas/`** holds the authored prompts (the source of truth). Each
@@ -185,8 +187,14 @@ clean local commit is a clean CI run.
 
 ## Status
 
-Early scaffolding. The repository foundation and toolchain are in
-place; the CLI and the first katas are under construction.
+Working, and in active development. The CLI drives the whole authoring
+and practice loop — author, scaffold, solve, grade, and promote —
+across TypeScript, Python, and Perl on a mise-pinned toolchain, with
+`stdio` grading that checks byte-exact output, exit codes, and error
+conditions. CI runs a lint-and-type-check lane per language plus a job
+that grades every committed solution. The first I/O katas are solved
+and promoted in all three languages; more chapters and the `http` kata
+kind are next.
 
 ## License
 
