@@ -189,12 +189,14 @@ clean local commit is a clean CI run.
 
 Working, and in active development. The CLI drives the whole authoring
 and practice loop — author, scaffold, solve, grade, and promote —
-across TypeScript, Python, and Perl on a mise-pinned toolchain, with
-`stdio` grading that checks byte-exact output, exit codes, and error
-conditions. CI runs a lint-and-type-check lane per language plus a job
-that grades every committed solution. The first I/O katas are solved
-and promoted in all three languages; more chapters and the `http` kata
-kind are next.
+across TypeScript, Python, and Perl on a mise-pinned toolchain. Two
+grading kinds exist: `stdio`, which checks byte-exact output, exit
+codes, and error conditions, and `http`, which starts the solution as
+a server on an assigned port and checks each response's status,
+headers, and body. CI runs a lint-and-type-check lane per language
+plus a job that grades every committed solution. The first I/O katas
+are solved and promoted in all three languages, and the `http` chapter
+opens with a hello-server kata; more katas are next.
 
 ## License
 
