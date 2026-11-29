@@ -1,0 +1,19 @@
+{
+  "readyTimeoutMs": 3000,
+  "cases": [
+    {
+      "name": "root",
+      "request": { "method": "GET", "path": "/" },
+      "expect": {
+        "status": 200,
+        "body": "Hello, Dojo!\n",
+        "headers": { "content-type": "text/plain; charset=utf-8" }
+      }
+    },
+    {
+      "name": "echo",
+      "request": { "method": "POST", "path": "/echo", "bodyFixture": "echo.in" },
+      "expect": { "status": 200, "bodyFixture": "echo.out" }
+    }
+  ]
+}

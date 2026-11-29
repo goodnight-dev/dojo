@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { kebabCase } from '@goodnight-dev/string';
 
 import { LANGUAGES } from './kata.ts';
-import type { Language } from './kata.ts';
+import type { Kind, Language } from './kata.ts';
 
 export interface ScaffoldContext {
   readonly id: string;
   readonly title: string;
+  readonly kind: Kind;
 }
 
 export interface ScaffoldFile {
@@ -108,14 +109,10 @@ export async function scaffoldKata(
 }
 
 function typescriptFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  const solution = `${comment(context, '//', 'node solution.ts')}
-
-async function main(): Promise<void> {
-  // TODO: solve the kata
-}
-
-await main();
-`;
+  const solution =
+    context.kind === 'http'
+      ? typescriptHttpSolution(context)
+      : typescriptStdioSolution(context);
   const manifest = `{
   "name": "${packageName(context.id)}",
   "version": "0.0.0",
@@ -138,18 +135,43 @@ await main();
   ];
 }
 
-function pythonFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  const solution = `${comment(context, '#', 'python solution.py')}
+function typescriptStdioSolution(context: ScaffoldContext): string {
+  return `${comment(context, '//', 'node solution.ts')}
 
+async function main(): Promise<void> {
+  // TODO: solve the kata
+}
 
-def main() -> None:
-    # TODO: solve the kata
-    pass
-
-
-if __name__ == "__main__":
-    main()
+await main();
 `;
+}
+
+function typescriptHttpSolution(context: ScaffoldContext): string {
+  return `${comment(context, '//', 'PORT=8080 node solution.ts')}
+import { createServer } from 'node:http';
+
+const port = Number(process.env.PORT);
+
+const server = createServer((req, res) => {
+  if (req.method === 'GET' && req.url === '/') {
+    // TODO: respond as the kata requires
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('TODO\\n');
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+
+server.listen(port, '127.0.0.1');
+`;
+}
+
+function pythonFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
+  const solution =
+    context.kind === 'http'
+      ? pythonHttpSolution(context)
+      : pythonStdioSolution(context);
   const manifest = `[project]
 name = "${packageName(context.id)}"
 version = "0.0.0"
@@ -162,8 +184,60 @@ dependencies = []
   ];
 }
 
+function pythonStdioSolution(context: ScaffoldContext): string {
+  return `${comment(context, '#', 'python solution.py')}
+
+
+def main() -> None:
+    # TODO: solve the kata
+    pass
+
+
+if __name__ == "__main__":
+    main()
+`;
+}
+
+function pythonHttpSolution(context: ScaffoldContext): string {
+  return `${comment(context, '#', 'PORT=8080 python solution.py')}
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    # http.server dispatches to a method named do_<HTTP-VERB>.
+    def do_GET(self) -> None:
+        # TODO: respond as the kata requires
+        self.send_response(404)
+        self.end_headers()
+
+
+def main() -> None:
+    port = int(os.environ["PORT"])
+    server = HTTPServer(("127.0.0.1", port), Handler)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
+`;
+}
+
 function perlFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  const solution = `#!/usr/bin/env perl
+  if (context.kind === 'http') {
+    return [
+      { name: 'cpanfile', contents: PERL_HTTP_CPANFILE },
+      { name: 'solution.pl', contents: perlHttpSolution(context) },
+    ];
+  }
+  return [
+    { name: 'cpanfile', contents: PERL_STDIO_CPANFILE },
+    { name: 'solution.pl', contents: perlStdioSolution(context) },
+  ];
+}
+
+function perlStdioSolution(context: ScaffoldContext): string {
+  return `#!/usr/bin/env perl
 ${comment(context, '#', 'perl solution.pl')}
 
 use v5.42;
@@ -175,14 +249,43 @@ sub main {
 
 main();
 `;
-  const manifest = `# Declare this kata's CPAN dependencies here, then run: cpm install
+}
+
+function perlHttpSolution(context: ScaffoldContext): string {
+  return `#!/usr/bin/env perl
+${comment(context, '#', 'PORT=8080 perl solution.pl')}
+
+use v5.42;
+
+use Carp         qw(croak);
+use HTTP::Daemon ();
+use HTTP::Status qw(:constants);
+
+sub main {
+    my $daemon = HTTP::Daemon->new(
+        LocalAddr => '127.0.0.1',
+        LocalPort => $ENV{PORT},
+    ) or croak "Could not bind to port $ENV{PORT}: $!";
+
+    while ( my $conn = $daemon->accept ) {
+        while ( my $req = $conn->get_request ) {
+            $conn->send_error(RC_NOT_FOUND);    # TODO: route and respond
+        }
+    }
+    return 0;
+}
+
+main();
+`;
+}
+
+const PERL_STDIO_CPANFILE = `# Declare this kata's CPAN dependencies here, then run: cpm install
 # Core modules need no entry.
 `;
-  return [
-    { name: 'cpanfile', contents: manifest },
-    { name: 'solution.pl', contents: solution },
-  ];
-}
+
+const PERL_HTTP_CPANFILE = `# This kata's CPAN dependencies. Install them into ./local with: cpm install
+requires 'HTTP::Daemon';
+`;
 
 function comment(
   context: ScaffoldContext,

@@ -1,12 +1,43 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { loadAcceptance } from './acceptance.ts';
+import { loadAcceptanceByKind } from './acceptance.ts';
+import type { LoadedAcceptance } from './acceptance.ts';
 import { gradeAttempt } from './grade.ts';
 import type { AttemptReport } from './grade.ts';
-import type { Kata } from './kata.ts';
+import { gradeHttpAttempt } from './httpGrade.ts';
+import type { Kata, Language } from './kata.ts';
 import { katasDir, matDir } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
+
+/** Grade one attempt with the grader for its acceptance kind. */
+export function gradeAttemptByKind(
+  acceptance: LoadedAcceptance,
+  language: Language,
+  attemptDir: string,
+  fixturesDir: string,
+  env: NodeJS.ProcessEnv | undefined,
+): Promise<AttemptReport> {
+  if (acceptance.kind === 'http') {
+    return gradeHttpAttempt(
+      language,
+      attemptDir,
+      fixturesDir,
+      acceptance.spec,
+      {
+        ...(env !== undefined ? { env } : {}),
+      },
+    );
+  }
+  return gradeAttempt(
+    language,
+    attemptDir,
+    fixturesDir,
+    acceptance.spec,
+    undefined,
+    env,
+  );
+}
 
 export interface GradeSummary {
   readonly graded: number;
@@ -31,7 +62,10 @@ export async function gradeKata(
   attemptsRoot: string = matDir(root),
 ): Promise<GradeSummary> {
   const kataDir = join(katasDir(root), kata.chapter, kata.slug);
-  const { acceptance, errors } = await loadAcceptance(kataDir);
+  const { acceptance, errors } = await loadAcceptanceByKind(
+    kataDir,
+    kata.meta.kind,
+  );
   if (acceptance === null || errors.length > 0) {
     return { graded: 0, failed: 0, error: `invalid acceptance spec` };
   }
@@ -54,12 +88,11 @@ export async function gradeKata(
       }
       continue;
     }
-    const report = await gradeAttempt(
+    const report = await gradeAttemptByKind(
+      acceptance,
       language,
       attemptDir,
       fixturesDir,
-      acceptance,
-      undefined,
       env,
     );
     writeReport(kata.id, report, write);

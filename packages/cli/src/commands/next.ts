@@ -37,9 +37,7 @@ export async function next(argv: readonly string[]): Promise<number> {
   const results = await discoverKatas(katasDir(root));
   const katas = results
     .map((result) => result.kata)
-    .filter(
-      (kata): kata is Kata => kata !== null && kata.meta.kind === 'stdio',
-    );
+    .filter((kata): kata is Kata => kata !== null);
   const byId = new Map(katas.map((kata): [string, Kata] => [kata.id, kata]));
   const ids = katas.map((kata) => kata.id);
   const isStarted = (id: string): boolean => existsSync(join(matDir(root), id));
@@ -107,7 +105,7 @@ async function scaffold(
   }
   const destDir = join(matDir(root), kata.chapter, kata.slug);
   const result = await scaffoldKata(
-    { id: kata.id, title: kata.meta.title },
+    { id: kata.id, title: kata.meta.title, kind: kata.meta.kind },
     kata.meta.languages,
     destDir,
   );

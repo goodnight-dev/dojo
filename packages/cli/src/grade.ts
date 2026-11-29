@@ -25,6 +25,22 @@ export const RUNNERS: Record<Language, Runner> = {
 /** Interpreter names to try when a runner's primary command is absent. */
 const FALLBACKS: Record<string, string> = { python: 'python3' };
 
+/**
+ * Resolve the interpreter command and entrypoint file for a language against
+ * the given environment's PATH. Shared by the stdio and http graders.
+ */
+export function runnerCommand(
+  language: Language,
+  env?: NodeJS.ProcessEnv,
+): { readonly command: string; readonly file: string } {
+  const runner = RUNNERS[language];
+  const pathValue = env?.PATH ?? process.env.PATH ?? '';
+  const command = resolveCommand(runner.command, (name) =>
+    isOnPath(name, pathValue),
+  );
+  return { command, file: runner.file };
+}
+
 /** Whether an executable by this name is resolvable on the given PATH. */
 function isOnPath(
   command: string,
@@ -86,12 +102,8 @@ export async function gradeAttempt(
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
   env?: NodeJS.ProcessEnv,
 ): Promise<AttemptReport> {
-  const runner = RUNNERS[language];
-  const pathValue = env?.PATH ?? process.env.PATH ?? '';
-  const command = resolveCommand(runner.command, (name) =>
-    isOnPath(name, pathValue),
-  );
-  const solutionPath = join(solutionDir, runner.file);
+  const { command, file } = runnerCommand(language, env);
+  const solutionPath = join(solutionDir, file);
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
     const expected =
@@ -220,7 +232,7 @@ async function runCase(
   }
 }
 
-function describeDiff(expected: Buffer, actual: Buffer): string {
+export function describeDiff(expected: Buffer, actual: Buffer): string {
   return [
     'output mismatch',
     `  expected (${String(expected.length)} bytes): ${preview(expected)}`,
@@ -234,7 +246,7 @@ function preview(buffer: Buffer): string {
   return JSON.stringify(shown);
 }
 
-function stderrTail(stderr: Buffer): string {
+export function stderrTail(stderr: Buffer): string {
   const text = stderr.toString('utf8').trim();
   if (text === '') {
     return '';

@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "name": "x",
+      "request": { "path": "root" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

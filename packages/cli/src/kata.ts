@@ -132,10 +132,11 @@ async function withAcceptance(
   base: KataResult,
   kataDir: string,
 ): Promise<KataResult> {
-  if (base.kata?.meta.kind !== 'stdio') {
+  const kind = base.kata?.meta.kind;
+  if (kind === undefined) {
     return base;
   }
-  const extra = await validateAcceptance(kataDir);
+  const extra = await validateAcceptance(kataDir, kind);
   if (extra.length === 0) {
     return base;
   }

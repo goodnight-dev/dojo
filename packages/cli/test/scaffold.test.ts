@@ -10,9 +10,19 @@ import {
   scaffoldFiles,
   scaffoldKata,
 } from '../src/scaffold.ts';
+import type { ScaffoldContext } from '../src/scaffold.ts';
 
 const ALL: readonly Language[] = ['typescript', 'python', 'perl'];
-const CONTEXT = { id: '01-io/01-read-a-file', title: 'Read a File' };
+const CONTEXT: ScaffoldContext = {
+  id: '01-io/01-read-a-file',
+  title: 'Read a File',
+  kind: 'stdio',
+};
+const HTTP_CONTEXT: ScaffoldContext = {
+  id: '02-http/01-hello',
+  title: 'Hello Server',
+  kind: 'http',
+};
 
 function names(language: Language): readonly string[] {
   return scaffoldFiles(CONTEXT, language).map((file) => file.name);
@@ -99,6 +109,56 @@ describe('scaffoldFiles', () => {
     }).not.toThrow();
     expect(tsconfig).toContain('tsconfig.base.json');
     expect(tsconfig).toContain('"types": ["node"]');
+  });
+});
+
+describe('scaffoldFiles (http)', () => {
+  function httpContents(language: Language, name: string): string {
+    const match = scaffoldFiles(HTTP_CONTEXT, language).find(
+      (file) => file.name === name,
+    );
+    if (match === undefined) {
+      throw new Error(`no scaffold file named "${name}" for ${language}`);
+    }
+    return match.contents;
+  }
+
+  it('keeps the same file names as the stdio kind', () => {
+    expect(
+      scaffoldFiles(HTTP_CONTEXT, 'typescript').map((f) => f.name),
+    ).toEqual(['package.json', 'tsconfig.json', 'solution.ts']);
+    expect(scaffoldFiles(HTTP_CONTEXT, 'python').map((f) => f.name)).toEqual([
+      'pyproject.toml',
+      'solution.py',
+    ]);
+    expect(scaffoldFiles(HTTP_CONTEXT, 'perl').map((f) => f.name)).toEqual([
+      'cpanfile',
+      'solution.pl',
+    ]);
+  });
+
+  it('scaffolds a node:http server bound to $PORT for typescript', () => {
+    const ts = httpContents('typescript', 'solution.ts');
+    expect(ts).toContain("from 'node:http'");
+    expect(ts).toContain('process.env.PORT');
+    expect(ts).toContain("listen(port, '127.0.0.1')");
+  });
+
+  it('scaffolds an http.server bound to $PORT for python', () => {
+    const py = httpContents('python', 'solution.py');
+    expect(py).toContain('from http.server import');
+    expect(py).toContain('os.environ["PORT"]');
+    expect(py).toContain('def do_GET');
+  });
+
+  it('declares HTTP::Daemon for perl and reads $ENV{PORT}', () => {
+    const pl = httpContents('perl', 'solution.pl');
+    expect(pl).toContain('use v5.42;');
+    expect(pl).toContain('use HTTP::Daemon');
+    expect(pl).toContain('$ENV{PORT}');
+    expect(httpContents('perl', 'cpanfile')).toContain(
+      "requires 'HTTP::Daemon';",
+    );
   });
 });
 

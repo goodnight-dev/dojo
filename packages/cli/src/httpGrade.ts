@@ -1,0 +1,354 @@
+import { spawn } from 'node:child_process';
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { connect, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+
+import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
+import { describeDiff, runnerCommand, stderrTail } from './grade.ts';
+import type { AttemptReport, CaseResult } from './grade.ts';
+import type { Language } from './kata.ts';
+
+const DEFAULT_READY_TIMEOUT_MS = 5_000;
+const READY_POLL_INTERVAL_MS = 100;
+const REQUEST_TIMEOUT_MS = 5_000;
+const SHUTDOWN_GRACE_MS = 1_000;
+const MAX_CAPTURE_BYTES = 64 * 1024;
+
+export interface HttpGradeOptions {
+  readonly env?: NodeJS.ProcessEnv;
+  readonly readyTimeoutMs?: number;
+  readonly requestTimeoutMs?: number;
+}
+
+/**
+ * Grade one http attempt: start the solution as a server on a free `$PORT`,
+ * wait for it to accept connections, run each request/response case against it,
+ * then tear it down. Every case shares one server instance.
+ */
+export async function gradeHttpAttempt(
+  language: Language,
+  attemptDir: string,
+  fixturesDir: string,
+  acceptance: HttpAcceptance,
+  options: HttpGradeOptions = {},
+): Promise<AttemptReport> {
+  const { command, file } = runnerCommand(language, options.env);
+  const solutionPath = join(attemptDir, file);
+  if (!existsSync(solutionPath)) {
+    return allFail(language, acceptance.cases, `missing ${file}`);
+  }
+
+  const readyTimeoutMs =
+    acceptance.readyTimeoutMs ??
+    options.readyTimeoutMs ??
+    DEFAULT_READY_TIMEOUT_MS;
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+
+  const port = await allocatePort();
+  const cwd = await mkdtemp(join(tmpdir(), 'dojo-http-'));
+  const base: NodeJS.ProcessEnv = { ...(options.env ?? process.env) };
+  base.PORT = String(port);
+  const child = spawn(command, [solutionPath], {
+    cwd,
+    env: attemptEnv(language, attemptDir, base),
+  });
+
+  const stderr = capture(child.stderr);
+  capture(child.stdout);
+  let exited = false;
+  let spawnError: string | undefined;
+  const exit = new Promise<void>((resolve) => {
+    child.once('exit', () => {
+      exited = true;
+      resolve();
+    });
+    child.once('error', (error: Error) => {
+      exited = true;
+      spawnError = error.message;
+      resolve();
+    });
+  });
+
+  try {
+    const ready = await waitForReady(port, readyTimeoutMs, () => exited);
+    if (!ready) {
+      return allFail(
+        language,
+        acceptance.cases,
+        bootFailure(spawnError, exited, readyTimeoutMs, stderr.read()),
+      );
+    }
+    const cases: CaseResult[] = [];
+    for (const testCase of acceptance.cases) {
+      cases.push(
+        await runHttpCase(port, testCase, fixturesDir, requestTimeoutMs),
+      );
+    }
+    return { language, cases };
+  } finally {
+    await shutdown(child, exit);
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Build the environment for an attempt. For Perl, put a kata-local CPAN install
+ * (`<attemptDir>/local/lib/perl5`, where `cpm install` writes) on `PERL5LIB`, so
+ * a solution's declared modules resolve. Other languages run unchanged.
+ */
+export function attemptEnv(
+  language: Language,
+  attemptDir: string,
+  base: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  if (language !== 'perl') {
+    return base;
+  }
+  const libDir = join(attemptDir, 'local', 'lib', 'perl5');
+  if (!existsSync(libDir)) {
+    return base;
+  }
+  const existing = base.PERL5LIB;
+  const PERL5LIB =
+    existing !== undefined && existing !== ''
+      ? `${libDir}${delimiter}${existing}`
+      : libDir;
+  return { ...base, PERL5LIB };
+}
+
+/** Grade one request/response case against the running server. */
+async function runHttpCase(
+  port: number,
+  testCase: HttpCase,
+  fixturesDir: string,
+  timeoutMs: number,
+): Promise<CaseResult> {
+  const { name, request, expect } = testCase;
+  const url = `http://127.0.0.1:${String(port)}${request.path}`;
+  const body =
+    request.body !== undefined
+      ? Buffer.from(request.body)
+      : request.bodyFixture !== undefined
+        ? await readFile(join(fixturesDir, request.bodyFixture))
+        : undefined;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method: request.method ?? 'GET',
+      ...(body !== undefined ? { body } : {}),
+      ...(request.headers !== undefined
+        ? { headers: { ...request.headers } }
+        : {}),
+      signal: controller.signal,
+    });
+    const actual = Buffer.from(await response.arrayBuffer());
+    return await evaluateHttp(name, expect, response, actual, fixturesDir);
+  } catch (error) {
+    const detail = controller.signal.aborted
+      ? `request timed out after ${String(timeoutMs)}ms`
+      : `request failed: ${message(error)}`;
+    return { name, status: 'fail', detail };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Compare a response against a case's expectations: status, headers, body. */
+async function evaluateHttp(
+  name: string,
+  expect: HttpExpect,
+  response: Response,
+  actual: Buffer,
+  fixturesDir: string,
+): Promise<CaseResult> {
+  const status = expect.status ?? 200;
+  if (response.status !== status) {
+    return {
+      name,
+      status: 'fail',
+      detail: `expected status ${String(status)}, got ${String(response.status)}`,
+    };
+  }
+  if (expect.headers !== undefined) {
+    for (const [key, want] of Object.entries(expect.headers)) {
+      const got = response.headers.get(key);
+      if (got !== want) {
+        return {
+          name,
+          status: 'fail',
+          detail: `header ${JSON.stringify(key)}: expected ${JSON.stringify(
+            want,
+          )}, got ${got === null ? '(absent)' : JSON.stringify(got)}`,
+        };
+      }
+    }
+  }
+  const expected =
+    expect.body !== undefined
+      ? Buffer.from(expect.body)
+      : expect.bodyFixture !== undefined
+        ? await readFile(join(fixturesDir, expect.bodyFixture))
+        : undefined;
+  if (expected !== undefined && !actual.equals(expected)) {
+    return { name, status: 'fail', detail: describeDiff(expected, actual) };
+  }
+  return { name, status: 'pass' };
+}
+
+/** Allocate a free TCP port by binding to 0 on loopback and releasing it. */
+function allocatePort(): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        server.close(() => {
+          reject(new Error('could not allocate a port'));
+        });
+        return;
+      }
+      const { port } = address;
+      server.close(() => {
+        resolve(port);
+      });
+    });
+  });
+}
+
+/**
+ * Poll a TCP connect to the port until it succeeds or the deadline passes.
+ * Resolves false early if the child has already exited.
+ */
+function waitForReady(
+  port: number,
+  timeoutMs: number,
+  hasExited: () => boolean,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise<boolean>((resolve) => {
+    const attempt = (): void => {
+      if (hasExited()) {
+        resolve(false);
+        return;
+      }
+      const socket = connect({ port, host: '127.0.0.1' });
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('error', () => {
+        socket.destroy();
+        if (hasExited() || Date.now() >= deadline) {
+          resolve(false);
+          return;
+        }
+        setTimeout(attempt, READY_POLL_INTERVAL_MS);
+      });
+    };
+    attempt();
+  });
+}
+
+/** Stop the server: SIGTERM, a short grace period, then SIGKILL if needed. */
+async function shutdown(
+  child: ChildProcessWithoutNullStreams,
+  exit: Promise<void>,
+): Promise<void> {
+  if (!isRunning(child)) {
+    return;
+  }
+  child.kill('SIGTERM');
+  const grace = cancelableDelay(SHUTDOWN_GRACE_MS);
+  await Promise.race([exit, grace.promise]);
+  grace.cancel();
+  if (isRunning(child)) {
+    child.kill('SIGKILL');
+    await exit;
+  }
+}
+
+/**
+ * Whether the child is still alive. Read through a helper so TypeScript does
+ * not carry a stale narrowing across the awaited exit (the process can die
+ * during the grace period, which mutates these getters).
+ */
+function isRunning(child: ChildProcessWithoutNullStreams): boolean {
+  return child.exitCode === null && child.signalCode === null;
+}
+
+interface Capture {
+  read: () => Buffer;
+}
+
+/** Accumulate a stream's output up to a cap, for failure diagnostics. */
+function capture(stream: NodeJS.ReadableStream): Capture {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  stream.on('data', (chunk: Buffer) => {
+    if (length < MAX_CAPTURE_BYTES) {
+      chunks.push(chunk);
+      length += chunk.length;
+    }
+  });
+  return { read: () => Buffer.concat(chunks) };
+}
+
+function bootFailure(
+  spawnError: string | undefined,
+  exited: boolean,
+  readyTimeoutMs: number,
+  stderr: Buffer,
+): string {
+  if (spawnError !== undefined) {
+    return `could not run: ${spawnError}`;
+  }
+  const reason = exited
+    ? 'server exited before becoming ready'
+    : `server did not become ready within ${String(readyTimeoutMs)}ms`;
+  return `${reason}${stderrTail(stderr)}`;
+}
+
+function allFail(
+  language: Language,
+  cases: readonly HttpCase[],
+  detail: string,
+): AttemptReport {
+  return {
+    language,
+    cases: cases.map((testCase) => ({
+      name: testCase.name,
+      status: 'fail' as const,
+      detail,
+    })),
+  };
+}
+
+interface CancelableDelay {
+  readonly promise: Promise<void>;
+  readonly cancel: () => void;
+}
+
+function cancelableDelay(ms: number): CancelableDelay {
+  let id: NodeJS.Timeout;
+  const promise = new Promise<void>((resolve) => {
+    id = setTimeout(resolve, ms);
+  });
+  return {
+    promise,
+    cancel: () => {
+      clearTimeout(id);
+    },
+  };
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

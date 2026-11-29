@@ -67,13 +67,6 @@ async function gradeSingle(run: GradeRun, id: string): Promise<number> {
   }
 
   const { kata } = result;
-  if (kata.meta.kind !== 'stdio') {
-    process.stderr.write(
-      `Kata "${id}" is ${kata.meta.kind}; grade supports stdio katas.\n`,
-    );
-    return 2;
-  }
-
   const summary = await gradeKata(
     kata,
     root,
@@ -104,7 +97,7 @@ async function gradeAll(run: GradeRun): Promise<number> {
   const results = await discoverKatas(katasDir(root));
   const attempted = results
     .map((result) => result.kata)
-    .filter((kata): kata is Kata => kata !== null && kata.meta.kind === 'stdio')
+    .filter((kata): kata is Kata => kata !== null)
     .filter((kata) => existsSync(join(attemptsRoot, kata.chapter, kata.slug)));
 
   if (attempted.length === 0) {

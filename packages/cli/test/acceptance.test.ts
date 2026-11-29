@@ -2,7 +2,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { loadAcceptance, validateAcceptance } from '../src/acceptance.ts';
+import {
+  loadAcceptance,
+  loadAcceptanceByKind,
+  loadHttpAcceptance,
+  validateAcceptance,
+} from '../src/acceptance.ts';
 
 function dir(name: string): string {
   return fileURLToPath(
@@ -67,5 +72,61 @@ describe('loadAcceptance', () => {
   it('returns a null spec when the mode is invalid', async () => {
     const result = await loadAcceptance(dir('bad-mode'));
     expect(result.acceptance).toBeNull();
+  });
+});
+
+describe('loadHttpAcceptance', () => {
+  it('parses a well-formed http spec with inline and fixture bodies', async () => {
+    const { acceptance, errors } = await loadHttpAcceptance(dir('http-good'));
+    expect(errors).toEqual([]);
+    expect(acceptance?.readyTimeoutMs).toBe(3000);
+    expect(acceptance?.cases).toEqual([
+      {
+        name: 'root',
+        request: { method: 'GET', path: '/' },
+        expect: {
+          status: 200,
+          body: 'Hello, Dojo!\n',
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        },
+      },
+      {
+        name: 'echo',
+        request: { method: 'POST', path: '/echo', bodyFixture: 'echo.in' },
+        expect: { status: 200, bodyFixture: 'echo.out' },
+      },
+    ]);
+  });
+
+  it('rejects a request path without a leading slash', async () => {
+    const { acceptance, errors } = await loadHttpAcceptance(
+      dir('http-bad-path'),
+    );
+    expect(acceptance).toBeNull();
+    expect(errors.join(' ')).toContain('request.path');
+  });
+
+  it('reports a missing body fixture', async () => {
+    const { errors } = await loadHttpAcceptance(dir('http-missing-fixture'));
+    expect(errors.join(' ')).toContain('missing fixture');
+  });
+});
+
+describe('loadAcceptanceByKind', () => {
+  it('tags a stdio spec with its kind', async () => {
+    const { acceptance } = await loadAcceptanceByKind(dir('good'), 'stdio');
+    expect(acceptance?.kind).toBe('stdio');
+  });
+
+  it('tags an http spec with its kind', async () => {
+    const { acceptance } = await loadAcceptanceByKind(dir('http-good'), 'http');
+    expect(acceptance?.kind).toBe('http');
+  });
+
+  it('validates http katas when asked for the http kind', async () => {
+    expect(await validateAcceptance(dir('http-good'), 'http')).toEqual([]);
+    expect(
+      (await validateAcceptance(dir('http-bad-path'), 'http')).join(' '),
+    ).toContain('request.path');
   });
 });

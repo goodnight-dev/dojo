@@ -43,7 +43,7 @@ export async function create(argv: readonly string[]): Promise<number> {
 
   const destDir = join(matDir(root), kata.chapter, kata.slug);
   const { created, skipped } = await scaffoldKata(
-    { id: kata.id, title: kata.meta.title },
+    { id: kata.id, title: kata.meta.title, kind: kata.meta.kind },
     selection.languages,
     destDir,
   );

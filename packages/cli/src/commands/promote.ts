@@ -3,8 +3,8 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { loadAcceptance } from '../acceptance.ts';
-import { gradeAttempt } from '../grade.ts';
+import { loadAcceptanceByKind } from '../acceptance.ts';
+import { gradeAttemptByKind } from '../gradeKata.ts';
 import { loadKata } from '../kata.ts';
 import { findRepoRoot, katasDir, matDir, solutionsDir } from '../paths.ts';
 import { copyPromotion } from '../promote.ts';
@@ -41,15 +41,11 @@ export async function promote(argv: readonly string[]): Promise<number> {
   }
 
   const { kata } = result;
-  if (kata.meta.kind !== 'stdio') {
-    process.stderr.write(
-      `Kata "${id}" is ${kata.meta.kind}; promote supports stdio katas.\n`,
-    );
-    return 2;
-  }
-
   const kataDir = join(katasDir(root), kata.chapter, kata.slug);
-  const { acceptance, errors } = await loadAcceptance(kataDir);
+  const { acceptance, errors } = await loadAcceptanceByKind(
+    kataDir,
+    kata.meta.kind,
+  );
   if (acceptance === null || errors.length > 0) {
     process.stderr.write(`Kata "${id}" has an invalid acceptance spec:\n`);
     for (const message of errors) {
@@ -83,12 +79,11 @@ export async function promote(argv: readonly string[]): Promise<number> {
       continue;
     }
 
-    const report = await gradeAttempt(
+    const report = await gradeAttemptByKind(
+      acceptance,
       language,
       attemptDir,
       fixturesDir,
-      acceptance,
-      undefined,
       toolchainEnv,
     );
     const passed = report.cases.filter(

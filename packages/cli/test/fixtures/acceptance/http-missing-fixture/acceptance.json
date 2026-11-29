@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "name": "x",
+      "request": { "path": "/", "bodyFixture": "ghost.in" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
