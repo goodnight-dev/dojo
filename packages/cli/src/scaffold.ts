@@ -1,6 +1,8 @@
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { kebabCase } from '@goodnight-dev/string';
+
 import { LANGUAGES } from './kata.ts';
 import type { Language } from './kata.ts';
 
@@ -197,7 +199,7 @@ function comment(
 }
 
 function packageName(id: string): string {
-  return `dojo-${id.replaceAll('/', '-')}`;
+  return `dojo-${kebabCase(id)}`;
 }
 
 function isLanguage(value: string): value is Language {

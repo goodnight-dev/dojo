@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@goodnight-dev/predicate": "^0.5.0"
+    "@goodnight-dev/predicate": "^0.5.0",
+    "@goodnight-dev/string": "^0.5.0"
   }
 }

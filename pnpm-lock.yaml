@@ -50,8 +50,13 @@ importers:
       '@goodnight-dev/predicate':
         specifier: ^0.5.0
         version: 0.5.0
+      '@goodnight-dev/string':
+        specifier: ^0.5.0
+        version: 0.5.0
 
   solutions/01-io/01-read-a-file/typescript: {}
+
+  solutions/01-io/02-file-from-arg/typescript: {}
 
 packages:
 
@@ -204,6 +209,10 @@ packages:
 
   '@goodnight-dev/predicate@0.5.0':
     resolution: {integrity: sha512-48J0jlfHM5ckU7L21IzcMVmsIN4EORp53ll4AD0Hfy9IK4B1n2lwwPBKRYENYWa6E4nb3YT3ioQ9czMAWvSnJQ==}
+    engines: {node: '>=22'}
+
+  '@goodnight-dev/string@0.5.0':
+    resolution: {integrity: sha512-2CA9uMyjj5yuYuIeU/o82ARJ2vlG+de8198S9Z3dCWTpPiEUoEVZkk0UqQLHWzhzyLMqD3tvDITHwrpnK3SJBA==}
     engines: {node: '>=22'}
 
   '@humanfs/core@0.19.2':
@@ -1652,6 +1661,8 @@ snapshots:
       levn: 0.4.1
 
   '@goodnight-dev/predicate@0.5.0': {}
+
+  '@goodnight-dev/string@0.5.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
