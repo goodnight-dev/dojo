@@ -30,6 +30,9 @@ mat/*
 # dojo local state
 .dojo/
 
+# Local planning / cross-session context
+.planning/
+
 # OS / editor
 .DS_Store
 *.swp
