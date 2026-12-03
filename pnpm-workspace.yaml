@@ -1,3 +1,10 @@
 packages:
   - packages/*
   - solutions/*/*/typescript
+
+# Dependency build scripts pnpm may run. pnpm blocks them by default, and
+# lefthook needs its install script to register the git hooks. This replaces
+# the `onlyBuiltDependencies` list in package.json, which pnpm 11 and later
+# no longer read.
+allowBuilds:
+  lefthook: true
