@@ -1,3 +1,28 @@
 packages:
   - packages/*
   - solutions/*/*/typescript
+
+# Dependency build scripts pnpm may run. pnpm blocks them by default, and
+# lefthook needs its install script to register the git hooks. This replaces
+# the `onlyBuiltDependencies` list in package.json, which pnpm 11 and later
+# no longer read.
+allowBuilds:
+  lefthook: true
+
+# Fail the install when a new release of a package has a weaker trust level
+# than its earlier releases, such as a release that lost its provenance
+# attestation.
+trustPolicy: no-downgrade
+
+# New releases wait three days before they can be installed, the same cooldown
+# .github/dependabot.yml gives Dependabot. When nothing old enough satisfies a
+# range, resolution fails instead of falling back to a younger release, and so
+# does a package whose registry metadata has no publish times to check.
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+
+# Our own @goodnight-dev packages skip the wait, so a release can be used the
+# day it is published.
+minimumReleaseAgeExclude:
+  - '@goodnight-dev/*'

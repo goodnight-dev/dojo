@@ -6,10 +6,10 @@
   "description": "Polyglot code-kata system: author once, solve in TypeScript, Python, and Perl.",
   "license": "MIT",
   "author": "Ian Goodnight",
-  "packageManager": "pnpm@10.33.0",
+  "packageManager": "pnpm@12.25.0",
   "engines": {
     "node": ">=24",
-    "pnpm": ">=10"
+    "pnpm": ">=12"
   },
   "scripts": {
     "dojo": "node packages/cli/src/cli.ts",
@@ -21,11 +21,6 @@
     "format:check": "prettier --check .",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
     "prepare": "lefthook install"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "lefthook"
-    ]
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

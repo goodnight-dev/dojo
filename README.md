@@ -91,9 +91,9 @@ dojo() { node /path/to/dojo/packages/cli/src/cli.ts "$@"; }
 ```
 
 Use a function rather than an alias, so it resolves inside completion.
-For a built binary instead, run `pnpm build` and `pnpm link --global`
-from `packages/cli/`. Every subcommand operates on the repository it
-is run inside.
+For a built binary instead, run `pnpm build` and `pnpm add -g .` from
+`packages/cli/`. Every subcommand operates on the repository it is run
+inside.
 
 ### The practice loop
 

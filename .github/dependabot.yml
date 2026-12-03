@@ -21,6 +21,11 @@ updates:
     schedule:
       interval: 'weekly'
       day: 'wednesday'
+    # Wait three days before proposing a new version, matching
+    # minimumReleaseAge in pnpm-workspace.yaml. Security updates ignore the
+    # cooldown.
+    cooldown:
+      default-days: 3
     groups:
       npm:
         patterns: ['*']
