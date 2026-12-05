@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   evaluate,
   gradeAttempt,
   resolveCommand,
+  runnerCommand,
 } from '../src/grade.ts';
 import type { RunOutcome } from '../src/process.ts';
 
@@ -64,7 +65,7 @@ describe('evaluate', () => {
 
   it('checks a required stderr substring', () => {
     const miss = evaluate(
-      { name: 'usage', exit: 'nonzero', stderr: 'usage' },
+      { name: 'usage', exit: 'nonzero', stderr: ['usage'] },
       undefined,
       outcome({ code: 1, stderr: Buffer.from('boom') }),
     );
@@ -72,11 +73,54 @@ describe('evaluate', () => {
     expect(miss.detail).toContain('stderr');
 
     const hit = evaluate(
-      { name: 'usage', exit: 'nonzero', stderr: 'usage' },
+      { name: 'usage', exit: 'nonzero', stderr: ['usage'] },
       undefined,
       outcome({ code: 1, stderr: Buffer.from('usage: solution FILE') }),
     );
     expect(hit.status).toBe('pass');
+  });
+
+  it('checks every required stdout text and names the first missing', () => {
+    const testCase = {
+      name: 'help',
+      stdoutContains: ['usage: tool', '--count'],
+    };
+    const miss = evaluate(
+      testCase,
+      undefined,
+      outcome({ stdout: Buffer.from('usage: tool [-h]\n') }),
+    );
+    expect(miss.status).toBe('fail');
+    expect(miss.detail).toContain('stdout did not contain "--count"');
+    expect(miss.detail).toContain('usage: tool [-h]');
+
+    const hit = evaluate(
+      testCase,
+      undefined,
+      outcome({ stdout: Buffer.from('usage: tool [-h] [--count N]\n') }),
+    );
+    expect(hit.status).toBe('pass');
+  });
+
+  it('compares output as JSON values when the case asks', () => {
+    const testCase = {
+      name: 'json',
+      expect: 'out.json',
+      compare: 'json' as const,
+    };
+    const same = evaluate(
+      testCase,
+      Buffer.from('{"a":1,"b":[1]}\n'),
+      outcome({ stdout: Buffer.from('{ "b": [1.0], "a": 1 }') }),
+    );
+    expect(same.status).toBe('pass');
+
+    const different = evaluate(
+      testCase,
+      Buffer.from('{"a":1}'),
+      outcome({ stdout: Buffer.from('{"a":2}') }),
+    );
+    expect(different.detail).toBe('JSON mismatch at $.a: expected 1, got 2');
   });
 
   it('fails when the process times out', () => {
@@ -87,6 +131,16 @@ describe('evaluate', () => {
     );
     expect(result.status).toBe('fail');
     expect(result.detail).toContain('timed out');
+  });
+
+  it('names the time limit a case ran out of', () => {
+    const result = evaluate(
+      { name: 'slow' },
+      undefined,
+      outcome({ code: null, timedOut: true }),
+      250,
+    );
+    expect(result.detail).toBe('timed out after 250ms');
   });
 
   it('fails on a byte mismatch and shows both sides', () => {
@@ -129,6 +183,25 @@ describe('resolveCommand', () => {
 
   it('leaves a command with no known fallback unchanged', () => {
     expect(resolveCommand('node', () => false)).toBe('node');
+  });
+});
+
+describe('runnerCommand', () => {
+  it('returns the interpreter as an absolute path from the given PATH', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dojo-runner-'));
+    try {
+      await mkdir(join(dir, 'node'));
+      const bin = join(dir, 'bin');
+      await mkdir(bin);
+      await writeFile(join(bin, 'perl'), '#!/bin/sh\n', { mode: 0o755 });
+      expect(
+        runnerCommand('perl', { PATH: [dir, bin].join(delimiter) }),
+      ).toEqual({ command: join(bin, 'perl'), file: 'solution.pl' });
+      // A directory that shares the interpreter's name is not a match.
+      expect(runnerCommand('typescript', { PATH: dir }).command).toBe('node');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -222,5 +295,112 @@ describe('gradeAttempt (typescript)', () => {
       good.acceptance,
     );
     expect(badReport.cases[0]?.status).toBe('fail');
+  });
+});
+
+describe('gradeAttempt case options (typescript)', () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'dojo-grade-options-'));
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function attempt(
+    solution: string,
+    fixtures: Readonly<Record<string, string>> = {},
+  ): Promise<{ solutionDir: string; fixturesDir: string }> {
+    const solutionDir = join(root, 'typescript');
+    const fixturesDir = join(root, 'fixtures');
+    await mkdir(solutionDir, { recursive: true });
+    await mkdir(fixturesDir, { recursive: true });
+    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
+    await writeFile(join(solutionDir, 'solution.ts'), solution, 'utf8');
+    for (const [name, contents] of Object.entries(fixtures)) {
+      await writeFile(join(fixturesDir, name), contents, 'utf8');
+    }
+    return { solutionDir, fixturesDir };
+  }
+
+  it('layers the spec env and the case env over TZ=UTC', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      'const { SPEC, CASE, TZ } = process.env;\n' +
+        "process.stdout.write(`${SPEC ?? '-'} ${CASE ?? '-'} ${TZ ?? '-'}\\n`);\n",
+      {
+        'layered.out': 'spec case UTC\n',
+        'removed.out': '- - UTC\n',
+        'zone.out': 'spec - Asia/Tokyo\n',
+      },
+    );
+    const acceptance: Acceptance = {
+      mode: 'arg',
+      env: { SPEC: 'spec', CASE: 'spec' },
+      cases: [
+        {
+          name: 'layered',
+          args: [],
+          env: { CASE: 'case' },
+          expect: 'layered.out',
+        },
+        {
+          name: 'removed',
+          args: [],
+          env: { SPEC: null, CASE: null },
+          expect: 'removed.out',
+        },
+        {
+          name: 'zone',
+          args: [],
+          env: { CASE: null, TZ: 'Asia/Tokyo' },
+          expect: 'zone.out',
+        },
+      ],
+    };
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDir,
+      fixturesDir,
+      acceptance,
+    );
+    expect(report.cases).toEqual([
+      { name: 'layered', status: 'pass' },
+      { name: 'removed', status: 'pass' },
+      { name: 'zone', status: 'pass' },
+    ]);
+  });
+
+  it('finds the interpreter before a case changes PATH', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      "process.stdout.write(`${process.env.PATH ?? '-'}\\n`);\n",
+      { 'path.out': '/nowhere\n' },
+    );
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      mode: 'arg',
+      cases: [
+        {
+          name: 'path',
+          args: [],
+          env: { PATH: '/nowhere' },
+          expect: 'path.out',
+        },
+      ],
+    });
+    expect(report.cases).toEqual([{ name: 'path', status: 'pass' }]);
+  });
+
+  it('stops a case at its own time limit', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      'setTimeout(() => undefined, 5_000);\n',
+    );
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      mode: 'arg',
+      cases: [{ name: 'slow', args: [], timeoutMs: 300 }],
+    });
+    expect(report.cases).toEqual([
+      { name: 'slow', status: 'fail', detail: 'timed out after 300ms' },
+    ]);
   });
 });

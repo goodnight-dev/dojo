@@ -4,10 +4,12 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 
 import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
-import { describeDiff, runnerCommand, stderrTail } from './grade.ts';
+import { compareOutput } from './compare.ts';
+import { attemptEnv, gradingEnv, withEnv } from './env.ts';
+import { runnerCommand, stderrTail } from './grade.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import type { Language } from './kata.ts';
 
@@ -26,7 +28,8 @@ export interface HttpGradeOptions {
 /**
  * Grade one http attempt: start the solution as a server on a free `$PORT`,
  * wait for it to accept connections, run each request/response case against it,
- * then tear it down. Every case shares one server instance.
+ * then tear it down. Every case shares one server instance, which runs in the
+ * grading environment (see `gradingEnv`) changed by the spec's `env`.
  */
 export async function gradeHttpAttempt(
   language: Language,
@@ -49,11 +52,10 @@ export async function gradeHttpAttempt(
 
   const port = await allocatePort();
   const cwd = await mkdtemp(join(tmpdir(), 'dojo-http-'));
-  const base: NodeJS.ProcessEnv = { ...(options.env ?? process.env) };
-  base.PORT = String(port);
+  const base = withEnv(gradingEnv(options.env), acceptance.env);
   const child = spawn(command, [solutionPath], {
     cwd,
-    env: attemptEnv(language, attemptDir, base),
+    env: attemptEnv(language, attemptDir, { ...base, PORT: String(port) }),
   });
 
   const stderr = capture(child.stderr);
@@ -84,7 +86,12 @@ export async function gradeHttpAttempt(
     const cases: CaseResult[] = [];
     for (const testCase of acceptance.cases) {
       cases.push(
-        await runHttpCase(port, testCase, fixturesDir, requestTimeoutMs),
+        await runHttpCase(
+          port,
+          testCase,
+          fixturesDir,
+          testCase.timeoutMs ?? requestTimeoutMs,
+        ),
       );
     }
     return { language, cases };
@@ -92,31 +99,6 @@ export async function gradeHttpAttempt(
     await shutdown(child, exit);
     await rm(cwd, { recursive: true, force: true });
   }
-}
-
-/**
- * Build the environment for an attempt. For Perl, put a kata-local CPAN install
- * (`<attemptDir>/local/lib/perl5`, where `cpm install` writes) on `PERL5LIB`, so
- * a solution's declared modules resolve. Other languages run unchanged.
- */
-export function attemptEnv(
-  language: Language,
-  attemptDir: string,
-  base: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
-  if (language !== 'perl') {
-    return base;
-  }
-  const libDir = join(attemptDir, 'local', 'lib', 'perl5');
-  if (!existsSync(libDir)) {
-    return base;
-  }
-  const existing = base.PERL5LIB;
-  const PERL5LIB =
-    existing !== undefined && existing !== ''
-      ? `${libDir}${delimiter}${existing}`
-      : libDir;
-  return { ...base, PERL5LIB };
 }
 
 /** Grade one request/response case against the running server. */
@@ -160,7 +142,10 @@ async function runHttpCase(
   }
 }
 
-/** Compare a response against a case's expectations: status, headers, body. */
+/**
+ * Compare a response against a case's expectations: status, headers, then the
+ * body, as bytes or, with `compare: "json"`, as a JSON value.
+ */
 async function evaluateHttp(
   name: string,
   expect: HttpExpect,
@@ -196,8 +181,11 @@ async function evaluateHttp(
       : expect.bodyFixture !== undefined
         ? await readFile(join(fixturesDir, expect.bodyFixture))
         : undefined;
-  if (expected !== undefined && !actual.equals(expected)) {
-    return { name, status: 'fail', detail: describeDiff(expected, actual) };
+  if (expected !== undefined) {
+    const mismatch = compareOutput(expected, actual, expect.compare);
+    if (mismatch !== null) {
+      return { name, status: 'fail', detail: mismatch };
+    }
   }
   return { name, status: 'pass' };
 }

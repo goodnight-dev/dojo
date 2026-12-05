@@ -1,14 +1,19 @@
-import { accessSync, constants } from 'node:fs';
+import { accessSync, constants, statSync } from 'node:fs';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 import type { Acceptance, AcceptanceCase, Mode } from './acceptance.ts';
+import { compareOutput } from './compare.ts';
+import { attemptEnv, gradingEnv, withEnv } from './env.ts';
 import type { Language } from './kata.ts';
 import { runProcess } from './process.ts';
 import type { RunOutcome } from './process.ts';
 
+/** A stdio case's time limit unless it sets its own `timeoutMs`. */
 const DEFAULT_TIMEOUT_MS = 10_000;
+/** How much captured output a failure shows. */
+const EXCERPT_CHARS = 200;
 
 interface Runner {
   readonly command: string;
@@ -27,7 +32,9 @@ const FALLBACKS: Record<string, string> = { python: 'python3' };
 
 /**
  * Resolve the interpreter command and entrypoint file for a language against
- * the given environment's PATH. Shared by the stdio and http graders.
+ * the given environment's PATH. The interpreter comes back as an absolute path
+ * when it is found, so a case that changes PATH for the solution cannot hide
+ * it. Shared by the stdio and http graders.
  */
 export function runnerCommand(
   language: Language,
@@ -35,29 +42,42 @@ export function runnerCommand(
 ): { readonly command: string; readonly file: string } {
   const runner = RUNNERS[language];
   const pathValue = env?.PATH ?? process.env.PATH ?? '';
-  const command = resolveCommand(runner.command, (name) =>
-    isOnPath(name, pathValue),
+  const command = resolveCommand(
+    runner.command,
+    (name) => findOnPath(name, pathValue) !== null,
   );
-  return { command, file: runner.file };
+  return {
+    command: findOnPath(command, pathValue) ?? command,
+    file: runner.file,
+  };
 }
 
-/** Whether an executable by this name is resolvable on the given PATH. */
-function isOnPath(
-  command: string,
-  pathValue: string = process.env.PATH ?? '',
-): boolean {
-  const dirs = pathValue.split(delimiter);
-  return dirs.some((dir) => {
+/** The first executable file by this name on the given PATH, or null. */
+function findOnPath(command: string, pathValue: string): string | null {
+  for (const dir of pathValue.split(delimiter)) {
     if (dir === '') {
-      return false;
+      continue;
     }
-    try {
-      accessSync(join(dir, command), constants.X_OK);
-      return true;
-    } catch {
-      return false;
+    const candidate = join(dir, command);
+    if (isExecutableFile(candidate)) {
+      return candidate;
     }
-  });
+  }
+  return null;
+}
+
+function isExecutableFile(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether an executable by this name is on the ambient PATH. */
+function isOnPath(command: string): boolean {
+  return findOnPath(command, process.env.PATH ?? '') !== null;
 }
 
 /**
@@ -93,7 +113,11 @@ export interface AttemptReport {
   readonly cases: readonly CaseResult[];
 }
 
-/** Grade every case of one attempt directory against the acceptance spec. */
+/**
+ * Grade every case of one attempt directory against the acceptance spec. Each
+ * case runs in the grading environment (see `gradingEnv`), changed first by
+ * the spec's `env` and then by its own, for its own `timeoutMs` or the default.
+ */
 export async function gradeAttempt(
   language: Language,
   solutionDir: string,
@@ -104,6 +128,10 @@ export async function gradeAttempt(
 ): Promise<AttemptReport> {
   const { command, file } = runnerCommand(language, env);
   const solutionPath = join(solutionDir, file);
+  const specEnv = withEnv(
+    attemptEnv(language, solutionDir, gradingEnv(env)),
+    acceptance.env,
+  );
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
     const expected =
@@ -114,23 +142,29 @@ export async function gradeAttempt(
       testCase.input !== undefined
         ? join(fixturesDir, testCase.input)
         : undefined;
+    const limit = testCase.timeoutMs ?? timeoutMs;
     const outcome = await runCase(
       command,
       solutionPath,
       { mode: acceptance.mode, inputPath, args: testCase.args },
-      timeoutMs,
-      env,
+      limit,
+      withEnv(specEnv, testCase.env),
     );
-    cases.push(evaluate(testCase, expected, outcome));
+    cases.push(evaluate(testCase, expected, outcome, limit));
   }
   return { language, cases };
 }
 
-/** Decide a case's result from the process outcome and its expectations. */
+/**
+ * Decide a case's result from the process outcome and its expectations: the
+ * exit status, then standard output (against `expected`, and for any text it
+ * must contain), then standard error.
+ */
 export function evaluate(
   testCase: AcceptanceCase,
   expected: Buffer | undefined,
   outcome: RunOutcome,
+  timeoutMs?: number,
 ): CaseResult {
   const { name } = testCase;
   if (outcome.spawnError !== undefined) {
@@ -141,7 +175,11 @@ export function evaluate(
     };
   }
   if (outcome.timedOut) {
-    return { name, status: 'fail', detail: 'timed out' };
+    const detail =
+      timeoutMs === undefined
+        ? 'timed out'
+        : `timed out after ${String(timeoutMs)}ms`;
+    return { name, status: 'fail', detail };
   }
   if (!exitMatches(testCase.exit, outcome.code)) {
     return {
@@ -152,26 +190,46 @@ export function evaluate(
       )}`,
     };
   }
-  if (expected !== undefined && !outcome.stdout.equals(expected)) {
+  if (expected !== undefined) {
+    const mismatch = compareOutput(expected, outcome.stdout, testCase.compare);
+    if (mismatch !== null) {
+      return { name, status: 'fail', detail: mismatch };
+    }
+  }
+  const missingOut = firstMissing(testCase.stdoutContains, outcome.stdout);
+  if (missingOut !== undefined) {
     return {
       name,
       status: 'fail',
-      detail: describeDiff(expected, outcome.stdout),
+      detail: `stdout did not contain ${JSON.stringify(missingOut)}${excerpt(
+        outcome.stdout,
+        'head',
+      )}`,
     };
   }
-  if (
-    testCase.stderr !== undefined &&
-    !outcome.stderr.toString('utf8').includes(testCase.stderr)
-  ) {
+  const missingErr = firstMissing(testCase.stderr, outcome.stderr);
+  if (missingErr !== undefined) {
     return {
       name,
       status: 'fail',
-      detail: `stderr did not contain ${JSON.stringify(testCase.stderr)}${stderrTail(
+      detail: `stderr did not contain ${JSON.stringify(missingErr)}${stderrTail(
         outcome.stderr,
       )}`,
     };
   }
   return { name, status: 'pass' };
+}
+
+/** The first of `texts` that `output` does not contain, if any. */
+function firstMissing(
+  texts: readonly string[] | undefined,
+  output: Buffer,
+): string | undefined {
+  if (texts === undefined) {
+    return undefined;
+  }
+  const text = output.toString('utf8');
+  return texts.find((wanted) => !text.includes(wanted));
 }
 
 /** Whether the exit code matches the case's expectation (0 unless stated). */
@@ -232,25 +290,23 @@ async function runCase(
   }
 }
 
-export function describeDiff(expected: Buffer, actual: Buffer): string {
-  return [
-    'output mismatch',
-    `  expected (${String(expected.length)} bytes): ${preview(expected)}`,
-    `  actual   (${String(actual.length)} bytes): ${preview(actual)}`,
-  ].join('\n');
-}
-
-function preview(buffer: Buffer): string {
-  const text = buffer.toString('utf8');
-  const shown = text.length > 80 ? `${text.slice(0, 80)}…` : text;
-  return JSON.stringify(shown);
-}
-
+/** The end of a process's standard error, indented under a failure. */
 export function stderrTail(stderr: Buffer): string {
-  const text = stderr.toString('utf8').trim();
+  return excerpt(stderr, 'tail');
+}
+
+/** An indented excerpt of captured output: its start or its end. */
+function excerpt(output: Buffer, end: 'head' | 'tail'): string {
+  const text = output.toString('utf8').trim();
   if (text === '') {
     return '';
   }
-  const tail = text.length > 200 ? `…${text.slice(-200)}` : text;
-  return `\n    ${tail.split('\n').join('\n    ')}`;
+  let shown = text;
+  if (text.length > EXCERPT_CHARS) {
+    shown =
+      end === 'head'
+        ? `${text.slice(0, EXCERPT_CHARS)}…`
+        : `…${text.slice(-EXCERPT_CHARS)}`;
+  }
+  return `\n    ${shown.split('\n').join('\n    ')}`;
 }

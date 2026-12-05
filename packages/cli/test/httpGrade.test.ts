@@ -1,11 +1,11 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HttpAcceptance } from '../src/acceptance.ts';
-import { attemptEnv, gradeHttpAttempt } from '../src/httpGrade.ts';
+import { gradeHttpAttempt } from '../src/httpGrade.ts';
 
 // A small server used as the "solution under test": GET / greets, POST /echo
 // mirrors the request body, anything else is 404. Run via `node solution.ts`
@@ -32,6 +32,26 @@ createServer((req, res) => {
   res.end();
 }).listen(port, '127.0.0.1');
 `;
+
+// A server for the case options: /env reports two variables, /json answers
+// with JSON spelled differently from the expected body, and /slow answers late.
+const OPTIONS_SERVER = [
+  "import { createServer } from 'node:http';",
+  '',
+  'createServer((req, res) => {',
+  "  if (req.url === '/env') {",
+  "    res.end(`${process.env.GREETING ?? '-'} ${process.env.TZ ?? '-'}`);",
+  "  } else if (req.url === '/json') {",
+  '    res.end(\'{ "b": [1.0], "a": 2 }\');',
+  "  } else if (req.url === '/slow') {",
+  '    setTimeout(() => res.end(), 2_000);',
+  '  } else {',
+  '    res.writeHead(404);',
+  '    res.end();',
+  '  }',
+  "}).listen(Number(process.env.PORT), '127.0.0.1');",
+  '',
+].join('\n');
 
 describe('gradeHttpAttempt', () => {
   let root: string;
@@ -197,33 +217,74 @@ describe('gradeHttpAttempt', () => {
     expect(report.cases[0]?.status).toBe('fail');
     expect(report.cases[0]?.detail).toContain('did not become ready');
   });
-});
 
-describe('attemptEnv', () => {
-  it('leaves non-perl environments unchanged', () => {
-    const base: NodeJS.ProcessEnv = { PORT: '1' };
-    expect(attemptEnv('typescript', '/nowhere', base)).toBe(base);
+  it('starts the server with the spec env and TZ=UTC', async () => {
+    const { solutionDir, fixturesDir } = await solution(OPTIONS_SERVER);
+    const report = await gradeHttpAttempt(
+      'typescript',
+      solutionDir,
+      fixturesDir,
+      {
+        env: { GREETING: 'hello' },
+        cases: [
+          {
+            name: 'env',
+            request: { path: '/env' },
+            expect: { body: 'hello UTC' },
+          },
+        ],
+      },
+    );
+    expect(report.cases).toEqual([{ name: 'env', status: 'pass' }]);
   });
 
-  it('leaves perl unchanged when no kata-local lib exists', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dojo-perlenv-'));
-    try {
-      const base: NodeJS.ProcessEnv = { PORT: '1' };
-      expect(attemptEnv('perl', dir, base)).toBe(base);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+  it('compares a JSON body as a value only when asked', async () => {
+    const { solutionDir, fixturesDir } = await solution(OPTIONS_SERVER);
+    const report = await gradeHttpAttempt(
+      'typescript',
+      solutionDir,
+      fixturesDir,
+      {
+        cases: [
+          {
+            name: 'as-json',
+            request: { path: '/json' },
+            expect: { body: '{"a":2,"b":[1]}', compare: 'json' },
+          },
+          {
+            name: 'as-bytes',
+            request: { path: '/json' },
+            expect: { body: '{"a":2,"b":[1]}' },
+          },
+        ],
+      },
+    );
+    expect(report.cases.map((entry) => entry.status)).toEqual(['pass', 'fail']);
   });
 
-  it('prepends a kata-local perl lib to PERL5LIB', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dojo-perlenv-'));
-    try {
-      const lib = join(dir, 'local', 'lib', 'perl5');
-      await mkdir(lib, { recursive: true });
-      const result = attemptEnv('perl', dir, { PERL5LIB: '/existing' });
-      expect(result.PERL5LIB).toBe(`${lib}${delimiter}/existing`);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+  it('stops a request at its case time limit', async () => {
+    const { solutionDir, fixturesDir } = await solution(OPTIONS_SERVER);
+    const report = await gradeHttpAttempt(
+      'typescript',
+      solutionDir,
+      fixturesDir,
+      {
+        cases: [
+          {
+            name: 'slow',
+            request: { path: '/slow' },
+            expect: {},
+            timeoutMs: 200,
+          },
+        ],
+      },
+    );
+    expect(report.cases).toEqual([
+      {
+        name: 'slow',
+        status: 'fail',
+        detail: 'request timed out after 200ms',
+      },
+    ]);
   });
 });
