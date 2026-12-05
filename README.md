@@ -195,8 +195,10 @@ codes, and error conditions, and `http`, which starts the solution as
 a server on an assigned port and checks each response's status,
 headers, and body. CI runs a lint-and-type-check lane per language
 plus a job that grades every committed solution. The first I/O katas
-are solved and promoted in all three languages, and the `http` chapter
-opens with a hello-server kata; more katas are next.
+are solved and promoted in all three languages. The command-line
+(`02-cli`) and text (`03-text`) chapters are open, and the HTTP server
+chapter (`11-serve`) starts with a hello-server kata; more katas are
+next.
 
 ## License
 

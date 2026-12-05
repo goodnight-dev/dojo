@@ -1,0 +1,2 @@
+GET /api/users 200 12ms
+POST /api/users 201 48ms

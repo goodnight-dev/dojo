@@ -1,0 +1,128 @@
+# Authoring katas
+
+These conventions keep the katas consistent with one another and fair
+to every language. The mechanics of adding a kata (its files,
+`dojo validate`, `dojo show`) are in
+[CONTRIBUTING](../CONTRIBUTING.md#authoring-a-kata).
+
+## What the katas are for
+
+The curriculum builds one skill: writing a quick command-line tool
+from memory in TypeScript, Python, or Perl, with only the standard
+library. Chapters follow how often a tool needs a skill: streams,
+arguments, text, structured data, the filesystem, processes,
+encodings, and the network. Each chapter is a run of short drills, one
+operation each, that ends in a small, complete tool.
+
+## Belts
+
+A kata's `belt` says how big it is. Its `estimate` is how long a solve
+in one language should take once the skill is familiar.
+
+| Belt   | Shape                                                     | Estimate |
+| ------ | --------------------------------------------------------- | -------- |
+| white  | one standard-library operation                            | 10–15m   |
+| yellow | an operation plus validation, error exits, or a few flags | 15–20m   |
+| orange | a small algorithm or format detail                        | 20–30m   |
+| green  | a complete small tool, usually a chapter's last kata      | 30–45m   |
+| blue   | a tool with one hard concern, such as atomic changes      | 45–60m   |
+| purple | a tool that draws on several chapters                     | 60–90m   |
+| brown  | a format or protocol built from its specification         | 60–120m  |
+| black  | a tool hardened against hostile input and resource limits | 90m+     |
+
+## Standard library first
+
+- Every kata is solvable with each language's standard library; for
+  Perl, that means its core modules.
+- A kata may sanction a third-party module only when a language has no
+  reasonable standard-library answer. It names the module in `kata.md`
+  and in the scaffolded manifest. `HTTP::Daemon` for Perl servers is
+  the current example.
+- No kata depends on symmetric encryption, which neither Python's
+  standard library nor Perl's core modules provide. Hashing, HMAC, and
+  key derivation are in scope.
+
+## Tool conventions
+
+From the `02-cli` chapter on, a kata's program behaves like a
+well-mannered command-line tool:
+
+- Results go to standard output; diagnostics and progress go to
+  standard error.
+- Exit `0` on success and `1` on failure (or, for a search, when
+  nothing matched). Exit `2` on a usage error: an unknown option, or a
+  missing or malformed argument.
+- `-h` and `--help` print usage to standard output and exit `0`.
+- `--` ends the options, and `-` stands for standard input. A tool
+  that reads input takes file names, or reads standard input when
+  given none.
+- A tool that changes files offers `-n`/`--dry-run`, which prints the
+  plan and changes nothing. It checks the whole plan before making the
+  first change.
+- Machine-readable output is canonical JSON (see below).
+
+Error cases assert the exit status and an empty standard output. The
+wording of error messages is up to the solver.
+
+## Determinism
+
+The grader compares bytes, so a kata's expected output has to be
+reachable from every language. The three languages differ in places
+that are easy to miss:
+
+- **Sorting.** Expected output sorts by byte order, which for UTF-8
+  text is code-point order. JavaScript's default `sort()` compares
+  UTF-16 code units instead, which puts characters beyond U+FFFF, such
+  as emoji, before characters such as U+FF5E. Keep sorted fixtures in
+  the Basic Multilingual Plane unless the difference is the point of
+  the kata.
+- **Rounding.** JavaScript's `toFixed` rounds an exact tie up (`0.125`
+  becomes `0.13`); Python and Perl round it to even (`0.12`). Prefer
+  integer arithmetic or rounding down, and keep exact ties out of
+  fixtures.
+- **JSON.** Canonical JSON has sorted keys, no whitespace, unescaped
+  UTF-8, and integers only. The defaults differ: Python escapes
+  non-ASCII text and writes `1.0` where JavaScript writes `1`, and
+  Perl's `JSON::PP` pretty printer indents by three spaces. A kata
+  states the exact format it expects. JavaScript objects also put
+  integer-like keys (`"9"`, `"10"`) first, in numeric order, so avoid
+  them unless the kata is about them.
+- **Regular expressions.** Patterns stay within the syntax the three
+  engines share: character classes, anchors, greedy and lazy
+  quantifiers, groups, alternation, and named groups. `\w`, `\d`,
+  `\b`, and case-insensitive matching treat non-ASCII text differently
+  from language to language, so fixtures stay ASCII wherever those
+  matter. Replacement syntax differs as well, so a kata that takes a
+  replacement defines its own.
+- **Text.** Output uses `\n` line endings, and every line of text
+  output ends with one.
+- **Time and paths.** Output never depends on the clock unless the
+  kata passes the time in. Paths print relative to the root the tool
+  was given, separated by `/`, and sorted.
+
+## Writing the kata
+
+- A drill covers one operation. Open the Problem with what the tool is
+  for.
+- Cases cover the main path, the edges (empty input, a missing final
+  newline, non-ASCII text, binary data where it applies), and each
+  error path.
+- References point at each language's standard-library documentation.
+  They help with the first solve; later solves should need none.
+- Stretch Goals are ungraded extensions, often the seed of a later
+  kata.
+- `topics` come from this list: `io`, `files`, `streams`, `cli`,
+  `text`, `regex`, `search`, `json`, `csv`, `config`, `rename`,
+  `process`, `signals`, `bytes`, `encoding`, `hashing`, `http`,
+  `clients`, `servers`, `concurrency`, `tcp`, `udp`, `sqlite`,
+  `tools`.
+- Chapter and kata numbers set the curriculum order. A number may be
+  skipped, which reserves the slot for a kata written later.
+
+## Checking a kata
+
+Before proposing a kata, solve it in every language it lists. Work in
+a scratch copy of the repository rather than in `mat/` or
+`solutions/`, grade the solutions with `dojo grade`, and then discard
+the copy. If a case can only be met in one of the languages through
+contortions, rewrite the case.

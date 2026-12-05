@@ -1,0 +1,75 @@
+{
+  "mode": "arg",
+  "cases": [
+    {
+      "name": "defaults",
+      "args": [],
+      "expect": "defaults.out"
+    },
+    {
+      "name": "one-name",
+      "args": ["Ana"],
+      "expect": "one-name.out"
+    },
+    {
+      "name": "several-names",
+      "args": ["Ana", "Bo", "Cy"],
+      "expect": "several-names.out"
+    },
+    {
+      "name": "long-option",
+      "args": ["--greeting", "Hi", "Ana"],
+      "expect": "long-option.out"
+    },
+    {
+      "name": "long-option-equals",
+      "args": ["--greeting=Howdy", "Ana"],
+      "expect": "long-option-equals.out"
+    },
+    {
+      "name": "short-option",
+      "args": ["-g", "Hey", "Ana"],
+      "expect": "short-option.out"
+    },
+    {
+      "name": "repeat",
+      "args": ["--repeat", "2", "Ana", "Bo"],
+      "expect": "repeat.out"
+    },
+    {
+      "name": "attached-short-value",
+      "args": ["-r3", "Ana"],
+      "expect": "attached-short-value.out"
+    },
+    {
+      "name": "shout",
+      "args": ["--shout", "Ana"],
+      "expect": "shout.out"
+    },
+    {
+      "name": "bundled-flags",
+      "args": ["-sr2", "Ana"],
+      "expect": "bundled-flags.out"
+    },
+    {
+      "name": "options-after-names",
+      "args": ["Ana", "Bo", "-s"],
+      "expect": "options-after-names.out"
+    },
+    {
+      "name": "double-dash",
+      "args": ["-s", "--", "-dash", "--repeat"],
+      "expect": "double-dash.out"
+    },
+    {
+      "name": "last-value-wins",
+      "args": ["-g", "Hi", "--greeting", "Yo", "-r", "5", "-r1", "Ana"],
+      "expect": "last-value-wins.out"
+    },
+    {
+      "name": "everything",
+      "args": ["-g", "Hey", "--repeat=2", "-s", "Ana", "Bo"],
+      "expect": "everything.out"
+    }
+  ]
+}

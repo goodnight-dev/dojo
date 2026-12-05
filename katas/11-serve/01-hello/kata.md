@@ -16,8 +16,8 @@ environment variable. Answer a `GET` request for `/` with status `200`
 and the body `Hello, Dojo!` followed by a newline. Answer every other
 request with status `404`.
 
-This is the foundation for the `http` chapter: bind the assigned port,
-route on method and path, and send a well-formed response.
+This is the foundation for the HTTP server chapter: bind the assigned
+port, route on method and path, and send a well-formed response.
 
 ## Constraints
 

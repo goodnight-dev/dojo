@@ -1,0 +1,2 @@
+8:GET /api/users 200 12ms
+10:GET /health 200 1ms

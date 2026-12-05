@@ -1,0 +1,97 @@
+{
+  "mode": "arg",
+  "cases": [
+    {
+      "name": "size",
+      "args": [
+        "size",
+        "0",
+        "512",
+        "1023",
+        "1024",
+        "1100",
+        "1536",
+        "1048575",
+        "1048576",
+        "1288490188",
+        "5368709120",
+        "1649267441664"
+      ],
+      "expect": "size.out"
+    },
+    {
+      "name": "size-si",
+      "args": [
+        "size",
+        "--si",
+        "999",
+        "1000",
+        "1500",
+        "2500000",
+        "123456789",
+        "1000000000000"
+      ],
+      "expect": "size-si.out"
+    },
+    {
+      "name": "bytes",
+      "args": [
+        "bytes",
+        "512",
+        "512B",
+        "1K",
+        "1.5K",
+        "1.1K",
+        "2M",
+        "0.5G",
+        "3T"
+      ],
+      "expect": "bytes.out"
+    },
+    {
+      "name": "duration",
+      "args": [
+        "duration",
+        "0",
+        "59",
+        "60",
+        "3600",
+        "3725",
+        "86400",
+        "90061",
+        "172805"
+      ],
+      "expect": "duration.out"
+    },
+    {
+      "name": "no-subcommand",
+      "args": [],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "unknown-subcommand",
+      "args": ["volume", "3"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "no-values",
+      "args": ["size"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "bad-number",
+      "args": ["size", "512", "12abc"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "bad-size",
+      "args": ["bytes", "1.5X"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

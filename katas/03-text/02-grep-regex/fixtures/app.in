@@ -1,0 +1,11 @@
+2026-12-01 09:00:01 INFO  service started on port 8080
+2026-12-01 09:00:05 WARN  disk usage at 81%
+2026-12-01 09:01:12 ERROR connection refused (db.internal:5432)
+# maintenance window starts 2026-12-02
+2026-12-01 09:01:13 Info  retrying with backoff 100ms 200ms 400ms
+2026-12-01 09:01:18 ERROR connection refused (db.internal:5432)
+2026-12-01 09:02:00 warn  cache miss ratio 0.25
+GET /api/users 200 12ms
+POST /api/users 201 48ms
+GET /health 200 1ms
+run with --verbose for details

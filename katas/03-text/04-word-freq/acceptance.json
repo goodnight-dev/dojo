@@ -1,0 +1,61 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "paragraph",
+      "input": "paragraph.in",
+      "args": [],
+      "expect": "paragraph.out"
+    },
+    {
+      "name": "top-three",
+      "input": "paragraph.in",
+      "args": ["-n", "3"],
+      "expect": "top-three.out"
+    },
+    {
+      "name": "ties",
+      "input": "ties.in",
+      "args": [],
+      "expect": "ties.out"
+    },
+    {
+      "name": "case-folding",
+      "input": "case.in",
+      "args": [],
+      "expect": "case-folding.out"
+    },
+    {
+      "name": "apostrophes",
+      "input": "apostrophes.in",
+      "args": [],
+      "expect": "apostrophes.out"
+    },
+    {
+      "name": "fewer-than-n",
+      "input": "ties.in",
+      "args": ["-n", "50"],
+      "expect": "fewer-than-n.out"
+    },
+    {
+      "name": "empty-input",
+      "input": "empty.in",
+      "args": [],
+      "expect": "empty.out"
+    },
+    {
+      "name": "bad-count",
+      "input": "ties.in",
+      "args": ["-n", "many"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "zero-count",
+      "input": "ties.in",
+      "args": ["-n", "0"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+id,email,role
+1,ana@example.com,admin
+2,,viewer
+3,cy@example.com,
+4
+no delimiter here

@@ -1,0 +1,4 @@
+The quick tool reads the input, counts the words, and prints the counts.
+A tool that counts words should not count punctuation; it counts words.
+Don't panic: the tool's job is small. It's 42 lines, maybe 43.
+"Quoted" words count too, and so do 'single-quoted' ones.

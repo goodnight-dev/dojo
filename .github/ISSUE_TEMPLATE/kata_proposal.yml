@@ -44,7 +44,7 @@ body:
     id: topics
     attributes:
       label: Topics
-      description: Comma-separated, for example "io, files, cli".
+      description: Comma-separated, from the list in docs/authoring.md, for example "text, regex".
     validations:
       required: false
   - type: textarea

@@ -1,0 +1,7 @@
+name proto
+web tcp
+dns udp
+ssh tcp
+ntp udp
+
+smtp

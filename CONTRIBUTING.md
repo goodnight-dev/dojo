@@ -39,12 +39,18 @@ for every language:
 - `kata.md` — front matter (`title`, `kind`, `belt`, `topics`,
   `languages`, ...) and the required sections: Problem, Constraints,
   Examples, Acceptance Criteria.
-- `acceptance.json` — the stdio grading spec (`mode` and `cases`).
+- `acceptance.json` — the grading spec for the kata's `kind`: a `mode`
+  and `cases` for `stdio`, request and response `cases` for `http`.
 - `fixtures/` — the input and golden-output files the cases reference.
 
 Validate it with `dojo validate <kata-id>` and preview it with
 `dojo show <kata-id>`. Numbering both the chapter and the kata keeps
 the tree in curriculum order.
+
+The [authoring guide](docs/authoring.md) holds the conventions every
+kata follows: belts, how a kata's program behaves as a command-line
+tool, and the rules that keep byte-exact grading fair across
+languages.
 
 ## Adding a solution
 
