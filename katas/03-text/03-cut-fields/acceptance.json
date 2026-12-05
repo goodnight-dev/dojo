@@ -1,0 +1,74 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "blanks",
+      "input": "table.in",
+      "args": ["-f", "1,3"],
+      "expect": "blanks.out"
+    },
+    {
+      "name": "blanks-open-range",
+      "input": "table.in",
+      "args": ["-f", "2-"],
+      "expect": "blanks-open-range.out"
+    },
+    {
+      "name": "one-field",
+      "input": "users.in",
+      "args": ["-d", ",", "-f", "2"],
+      "expect": "one-field.out"
+    },
+    {
+      "name": "list-and-range",
+      "input": "users.in",
+      "args": ["-d", ",", "-f", "1,3-4"],
+      "expect": "list-and-range.out"
+    },
+    {
+      "name": "open-ranges",
+      "input": "users.in",
+      "args": ["-d", ",", "-f", "5-,-2"],
+      "expect": "open-ranges.out"
+    },
+    {
+      "name": "list-order",
+      "input": "users.in",
+      "args": ["-d", ",", "-f", "3,1,3"],
+      "expect": "list-order.out"
+    },
+    {
+      "name": "trailing-empty-fields",
+      "input": "users.in",
+      "args": ["-d", ",", "-f", "4-5"],
+      "expect": "trailing-empty-fields.out"
+    },
+    {
+      "name": "pipe-delimiter",
+      "input": "hosts.in",
+      "args": ["-d", "|", "-f", "2"],
+      "expect": "pipe-delimiter.out"
+    },
+    {
+      "name": "missing-list",
+      "input": "users.in",
+      "args": ["-d", ","],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "zero-field",
+      "input": "table.in",
+      "args": ["-f", "0"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "backwards-range",
+      "input": "table.in",
+      "args": ["-f", "3-1"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

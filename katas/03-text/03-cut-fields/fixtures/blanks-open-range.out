@@ -1,0 +1,7 @@
+port proto state
+80 tcp open
+53 udp open
+22 tcp filtered
+123 udp open
+
+25

@@ -1,0 +1,105 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "basic",
+      "input": "app.in",
+      "args": ["ERROR"],
+      "expect": "basic.out"
+    },
+    {
+      "name": "anchored",
+      "input": "app.in",
+      "args": ["^\\d{4}-\\d{2}-\\d{2} "],
+      "expect": "anchored.out"
+    },
+    {
+      "name": "alternation",
+      "input": "app.in",
+      "args": ["^(GET|POST) /api/"],
+      "expect": "alternation.out"
+    },
+    {
+      "name": "ignore-case",
+      "input": "app.in",
+      "args": ["-i", "warn"],
+      "expect": "ignore-case.out"
+    },
+    {
+      "name": "invert",
+      "input": "app.in",
+      "args": ["-v", "^#"],
+      "expect": "invert.out"
+    },
+    {
+      "name": "count",
+      "input": "app.in",
+      "args": ["-c", "ERROR"],
+      "expect": "count.out"
+    },
+    {
+      "name": "count-zero",
+      "input": "app.in",
+      "args": ["-c", "FATAL"],
+      "expect": "count-zero.out",
+      "exit": 1
+    },
+    {
+      "name": "line-numbers",
+      "input": "app.in",
+      "args": ["-n", "ERROR"],
+      "expect": "line-numbers.out"
+    },
+    {
+      "name": "only-matching",
+      "input": "app.in",
+      "args": ["-o", "[0-9]+ms"],
+      "expect": "only-matching.out"
+    },
+    {
+      "name": "only-matching-numbered",
+      "input": "app.in",
+      "args": ["-on", "[0-9]+ms"],
+      "expect": "only-matching-numbered.out"
+    },
+    {
+      "name": "bundled-flags",
+      "input": "app.in",
+      "args": ["-in", "^get "],
+      "expect": "bundled-flags.out"
+    },
+    {
+      "name": "double-dash",
+      "input": "app.in",
+      "args": ["--", "--verbose"],
+      "expect": "double-dash.out"
+    },
+    {
+      "name": "no-match",
+      "input": "app.in",
+      "args": ["FATAL"],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "bad-pattern",
+      "input": "app.in",
+      "args": ["("],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "missing-pattern",
+      "args": [],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "unknown-option",
+      "input": "app.in",
+      "args": ["-x", "ERROR"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

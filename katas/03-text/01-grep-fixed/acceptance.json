@@ -1,0 +1,48 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "basic",
+      "input": "log.in",
+      "args": ["ERROR"],
+      "expect": "basic.out"
+    },
+    {
+      "name": "literal-dot",
+      "input": "log.in",
+      "args": ["1.2"],
+      "expect": "literal-dot.out"
+    },
+    {
+      "name": "non-ascii",
+      "input": "log.in",
+      "args": ["café"],
+      "expect": "non-ascii.out"
+    },
+    {
+      "name": "no-match",
+      "input": "log.in",
+      "args": ["timeout"],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "empty-string",
+      "input": "log.in",
+      "args": [""],
+      "expect": "empty-string.out"
+    },
+    {
+      "name": "no-final-newline",
+      "input": "no-final-newline.in",
+      "args": ["gam"],
+      "expect": "no-final-newline.out"
+    },
+    {
+      "name": "missing-string",
+      "args": [],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

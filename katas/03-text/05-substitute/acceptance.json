@@ -1,0 +1,98 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "first-only",
+      "input": "animals.in",
+      "args": ["cat", "dog"],
+      "expect": "first-only.out"
+    },
+    {
+      "name": "global",
+      "input": "animals.in",
+      "args": ["-g", "cat", "dog"],
+      "expect": "global.out"
+    },
+    {
+      "name": "swap-groups",
+      "input": "names.in",
+      "args": ["^(\\w+), (\\w+)$", "$2 $1"],
+      "expect": "swap-groups.out"
+    },
+    {
+      "name": "whole-match-and-dollar",
+      "input": "prices.in",
+      "args": ["-g", "[0-9]+", "$$$0"],
+      "expect": "whole-match-and-dollar.out"
+    },
+    {
+      "name": "literal-specials",
+      "input": "animals.in",
+      "args": ["-g", "cat", "\\1$&$x\\n"],
+      "expect": "literal-specials.out"
+    },
+    {
+      "name": "ignore-case",
+      "input": "greetings.in",
+      "args": ["-i", "-g", "hello", "hi"],
+      "expect": "ignore-case.out"
+    },
+    {
+      "name": "literal-mode",
+      "input": "dotted.in",
+      "args": ["--literal", "-g", "a.b", "$1"],
+      "expect": "literal-mode.out"
+    },
+    {
+      "name": "start-anchor",
+      "input": "lines.in",
+      "args": ["^", "> "],
+      "expect": "start-anchor.out"
+    },
+    {
+      "name": "end-anchor",
+      "input": "lines.in",
+      "args": ["-g", "$", ";"],
+      "expect": "end-anchor.out"
+    },
+    {
+      "name": "no-final-newline",
+      "input": "no-final-newline.in",
+      "args": ["-g", "cat", "dog"],
+      "expect": "no-final-newline.out"
+    },
+    {
+      "name": "unmatched-group",
+      "input": "ab.in",
+      "args": ["-g", "(a)|(b)", "[$1|$2]"],
+      "expect": "unmatched-group.out"
+    },
+    {
+      "name": "single-digit-groups",
+      "input": "ab.in",
+      "args": ["(a)(b)", "$10"],
+      "expect": "single-digit-groups.out"
+    },
+    {
+      "name": "bad-pattern",
+      "input": "animals.in",
+      "args": ["(", "x"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "missing-replacement",
+      "input": "animals.in",
+      "args": ["cat"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "unknown-option",
+      "input": "animals.in",
+      "args": ["-x", "a", "b"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

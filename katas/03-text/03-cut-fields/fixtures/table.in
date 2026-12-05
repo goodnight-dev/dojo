@@ -1,0 +1,7 @@
+name      port  proto  state
+web       80    tcp    open
+dns       53    udp    open   
+ssh       22    tcp    filtered
+	ntp	123	udp	open
+
+smtp 25

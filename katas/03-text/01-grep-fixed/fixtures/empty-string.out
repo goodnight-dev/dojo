@@ -1,0 +1,9 @@
+2026-12-01 09:00:01 INFO  service started
+2026-12-01 09:00:05 WARN  disk usage at 81%
+2026-12-01 09:01:12 ERROR connection refused (db.internal:5432)
+2026-12-01 09:01:13 INFO  retrying in 5s
+2026-12-01 09:01:18 ERROR connection refused (db.internal:5432)
+2026-12-01 09:02:00 INFO  cache warmed with 1.2k entries
+2026-12-01 09:02:30 INFO  build 1x2 deployed
+2026-12-01 09:03:30 INFO  user café signed in
+2026-12-01 09:04:00 INFO  error budget at 99.9%
