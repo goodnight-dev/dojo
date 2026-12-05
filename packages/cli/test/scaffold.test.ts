@@ -19,7 +19,7 @@ const CONTEXT: ScaffoldContext = {
   kind: 'stdio',
 };
 const HTTP_CONTEXT: ScaffoldContext = {
-  id: '02-http/01-hello',
+  id: '11-serve/01-hello',
   title: 'Hello Server',
   kind: 'http',
 };
