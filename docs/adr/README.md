@@ -34,5 +34,6 @@ so the history stays honest.
 - [0003. A mise-pinned, zero-dependency CLI](0003-mise-pinned-zero-dependency-cli.md)
 - [0004. Pin TypeScript to what typescript-eslint supports](0004-pin-typescript-to-typescript-eslint.md)
 - [0005. The http kata kind](0005-http-kata-kind.md)
+- [0006. Per-case grading options](0006-per-case-grading-options.md)
 
 [MADR]: https://adr.github.io/madr/
