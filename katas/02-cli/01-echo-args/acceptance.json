@@ -1,0 +1,35 @@
+{
+  "mode": "arg",
+  "cases": [
+    {
+      "name": "simple",
+      "args": ["alpha", "beta", "gamma"],
+      "expect": "simple.out"
+    },
+    {
+      "name": "no-arguments",
+      "args": [],
+      "expect": "empty.out"
+    },
+    {
+      "name": "empty-and-spaces",
+      "args": ["", "two words", "  padded  "],
+      "expect": "empty-and-spaces.out"
+    },
+    {
+      "name": "embedded-newline",
+      "args": ["line one\nline two"],
+      "expect": "embedded-newline.out"
+    },
+    {
+      "name": "option-like",
+      "args": ["-n", "--name=Ana", "--", "-"],
+      "expect": "option-like.out"
+    },
+    {
+      "name": "non-ascii",
+      "args": ["café", "日本語", "😀"],
+      "expect": "non-ascii.out"
+    }
+  ]
+}
