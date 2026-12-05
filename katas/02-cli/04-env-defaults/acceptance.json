@@ -1,0 +1,110 @@
+{
+  "mode": "arg",
+  "env": {
+    "SERVE_HOST": null,
+    "SERVE_PORT": null,
+    "SERVE_VERBOSE": null
+  },
+  "cases": [
+    {
+      "name": "defaults",
+      "args": [],
+      "expect": "defaults.out"
+    },
+    {
+      "name": "environment",
+      "args": [],
+      "env": {
+        "SERVE_HOST": "0.0.0.0",
+        "SERVE_PORT": "9000",
+        "SERVE_VERBOSE": "1"
+      },
+      "expect": "environment.out"
+    },
+    {
+      "name": "options",
+      "args": ["--host", "example.test", "--port", "8443", "--verbose"],
+      "expect": "options.out"
+    },
+    {
+      "name": "option-over-environment",
+      "args": ["--port=7000"],
+      "env": { "SERVE_HOST": "0.0.0.0", "SERVE_PORT": "9000" },
+      "expect": "option-over-environment.out"
+    },
+    {
+      "name": "negated-flag",
+      "args": ["--no-verbose"],
+      "env": { "SERVE_VERBOSE": "true" },
+      "expect": "negated-flag.out"
+    },
+    {
+      "name": "last-flag-wins",
+      "args": ["--verbose", "--no-verbose"],
+      "expect": "last-flag-wins.out"
+    },
+    {
+      "name": "false-word",
+      "args": [],
+      "env": { "SERVE_VERBOSE": "false" },
+      "expect": "false-word.out"
+    },
+    {
+      "name": "empty-variables",
+      "args": [],
+      "env": { "SERVE_HOST": "", "SERVE_PORT": "", "SERVE_VERBOSE": "" },
+      "expect": "defaults.out"
+    },
+    {
+      "name": "unused-bad-variable",
+      "args": ["--port", "9000"],
+      "env": { "SERVE_PORT": "eighty" },
+      "expect": "unused-bad-variable.out"
+    },
+    {
+      "name": "bad-port-option",
+      "args": ["--port", "http"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "bad-port-variable",
+      "args": [],
+      "env": { "SERVE_PORT": "eighty" },
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "port-out-of-range",
+      "args": ["--port", "65536"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "port-zero",
+      "args": [],
+      "env": { "SERVE_PORT": "0" },
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "bad-boolean",
+      "args": [],
+      "env": { "SERVE_VERBOSE": "maybe" },
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "empty-option-value",
+      "args": ["--host="],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "unknown-option",
+      "args": ["--debug"],
+      "exit": 2,
+      "expect": "empty.out"
+    }
+  ]
+}

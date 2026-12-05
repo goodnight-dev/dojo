@@ -1,0 +1,118 @@
+{
+  "mode": "arg",
+  "cases": [
+    {
+      "name": "defaults",
+      "args": ["3"],
+      "expect": "defaults.out"
+    },
+    {
+      "name": "first-and-step",
+      "args": ["-f", "2", "-s", "3", "11"],
+      "expect": "first-and-step.out"
+    },
+    {
+      "name": "long-options",
+      "args": ["--first=0", "--step", "5", "12"],
+      "expect": "long-options.out"
+    },
+    {
+      "name": "last-not-reached",
+      "args": ["-s", "4", "10"],
+      "expect": "last-not-reached.out"
+    },
+    {
+      "name": "first-past-last",
+      "args": ["-f", "5", "3"],
+      "expect": "empty.out"
+    },
+    {
+      "name": "help-short",
+      "args": ["-h"],
+      "stdoutContains": ["usage: count", "--first", "--step", "--help"]
+    },
+    {
+      "name": "help-long",
+      "args": ["--help"],
+      "stdoutContains": ["usage: count", "--first", "--step", "--help"]
+    },
+    {
+      "name": "missing-last",
+      "args": [],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "extra-argument",
+      "args": ["3", "4"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "missing-value",
+      "args": ["5", "--step"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "unknown-short",
+      "args": ["-x", "3"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "unknown-long",
+      "args": ["--last", "3"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "not-a-number",
+      "args": ["-s", "two", "5"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "trailing-junk",
+      "args": ["12abc"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "exponent",
+      "args": ["1e3"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "underscore",
+      "args": ["1_000"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "plus-sign",
+      "args": ["-f", "+5", "9"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "negative",
+      "args": ["-5"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "empty-value",
+      "args": ["--first=", "5"],
+      "exit": 2,
+      "expect": "empty.out"
+    },
+    {
+      "name": "zero-step",
+      "args": ["-s", "0", "5"],
+      "exit": 2,
+      "expect": "empty.out"
+    }
+  ]
+}

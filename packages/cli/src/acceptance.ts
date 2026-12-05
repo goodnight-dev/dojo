@@ -8,17 +8,35 @@ import type { Kind } from './kata.ts';
 export const MODES = ['stdin', 'arg', 'fixed'] as const;
 export type Mode = (typeof MODES)[number];
 
+/** How expected output is compared with actual output. */
+export const COMPARES = ['bytes', 'json'] as const;
+export type Compare = (typeof COMPARES)[number];
+
+/** The longest time limit a case may set, in milliseconds. */
+export const MAX_TIMEOUT_MS = 60_000;
+
+/**
+ * Changes to a graded process's environment: a string sets a variable, and
+ * null removes it.
+ */
+export type EnvChanges = Readonly<Record<string, string | null>>;
+
 export interface AcceptanceCase {
   readonly name: string;
   readonly input?: string;
   readonly args?: readonly string[];
+  readonly env?: EnvChanges;
   readonly expect?: string;
+  readonly compare?: Compare;
+  readonly stdoutContains?: readonly string[];
   readonly exit?: number | 'nonzero';
-  readonly stderr?: string;
+  readonly stderr?: readonly string[];
+  readonly timeoutMs?: number;
 }
 
 export interface Acceptance {
   readonly mode: Mode;
+  readonly env?: EnvChanges;
   readonly cases: readonly AcceptanceCase[];
 }
 
@@ -32,6 +50,7 @@ export interface HttpCase {
   readonly name: string;
   readonly request: HttpRequest;
   readonly expect: HttpExpect;
+  readonly timeoutMs?: number;
 }
 
 export interface HttpRequest {
@@ -47,10 +66,12 @@ export interface HttpExpect {
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly bodyFixture?: string;
+  readonly compare?: Compare;
 }
 
 export interface HttpAcceptance {
   readonly cases: readonly HttpCase[];
+  readonly env?: EnvChanges;
   readonly readyTimeoutMs?: number;
 }
 
@@ -69,6 +90,42 @@ export interface LoadedAcceptanceResult {
   readonly errors: readonly string[];
 }
 
+// The keys each part of a spec may use. Anything else is an error, so a
+// misspelled option fails validation instead of silently checking nothing.
+const SPEC_KEYS = ['mode', 'env', 'cases'];
+const CASE_KEYS = [
+  'name',
+  'input',
+  'args',
+  'env',
+  'expect',
+  'compare',
+  'stdoutContains',
+  'exit',
+  'stderr',
+  'timeoutMs',
+];
+const HTTP_SPEC_KEYS = ['cases', 'env', 'readyTimeoutMs'];
+const HTTP_CASE_KEYS = ['name', 'request', 'expect', 'timeoutMs'];
+const HTTP_REQUEST_KEYS = ['method', 'path', 'headers', 'body', 'bodyFixture'];
+const HTTP_EXPECT_KEYS = [
+  'status',
+  'headers',
+  'body',
+  'bodyFixture',
+  'compare',
+];
+
+/** The grader sets these itself, so a spec may not. */
+const HTTP_RESERVED_ENV = ['PORT'];
+
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** An optional field's parsed value; the parsers return null when invalid. */
+interface Optional<T> {
+  readonly value: T | undefined;
+}
+
 /**
  * Parse a stdio kata's acceptance.json. Returns the parsed spec (null when
  * its structure is invalid) alongside any error messages, including cases
@@ -77,44 +134,32 @@ export interface LoadedAcceptanceResult {
 export async function loadAcceptance(
   kataDir: string,
 ): Promise<AcceptanceResult> {
-  const raw = await readFileOrNull(join(kataDir, 'acceptance.json'));
-  if (raw === null) {
-    return { acceptance: null, errors: ['missing acceptance.json'] };
+  const { spec, errors } = await readSpec(kataDir);
+  if (spec === null) {
+    return { acceptance: null, errors };
   }
 
-  const parsed = parseJsonSafely(raw);
-  if (parsed.error !== undefined) {
-    return {
-      acceptance: null,
-      errors: [`acceptance.json is not valid JSON: ${parsed.error}`],
-    };
-  }
-  if (!isRecord(parsed.value)) {
-    return {
-      acceptance: null,
-      errors: ['acceptance.json must be a JSON object'],
-    };
-  }
-
-  const spec = parsed.value;
-  const errors: string[] = [];
+  const known = hasOnlyKeys(spec, SPEC_KEYS, 'acceptance.json', errors);
   const mode = readMode(spec.mode, errors);
+  const env = readEnv(spec.env, '"env"', errors);
   const cases = readCases(spec.cases, errors);
 
   if (cases !== null) {
     for (const entry of cases) {
-      const fixtures = [entry.input, entry.expect].filter(
-        (file): file is string => file !== undefined,
-      );
-      for (const file of fixtures) {
-        if (!(await fileExists(join(kataDir, 'fixtures', file)))) {
-          errors.push(`case "${entry.name}": missing fixture "${file}"`);
-        }
+      if (entry.input !== undefined) {
+        await checkFixture(kataDir, entry.name, entry.input, false, errors);
+      }
+      if (entry.expect !== undefined) {
+        const json = entry.compare === 'json';
+        await checkFixture(kataDir, entry.name, entry.expect, json, errors);
       }
     }
   }
 
-  const acceptance = mode !== null && cases !== null ? { mode, cases } : null;
+  const acceptance =
+    known && mode !== null && env !== null && cases !== null
+      ? { mode, ...(env.value !== undefined ? { env: env.value } : {}), cases }
+      : null;
   return { acceptance, errors };
 }
 
@@ -154,35 +199,20 @@ export async function loadAcceptanceByKind(
 }
 
 /**
- * Parse an http kata's acceptance.json: a list of request/response cases and an
- * optional readiness timeout. Returns the parsed spec (null when its structure
- * is invalid) alongside any error messages, including cases whose referenced
- * body fixtures are missing.
+ * Parse an http kata's acceptance.json: a list of request/response cases, the
+ * server's environment, and an optional readiness timeout. Returns the parsed
+ * spec (null when its structure is invalid) alongside any error messages,
+ * including cases whose referenced body fixtures are missing.
  */
 export async function loadHttpAcceptance(
   kataDir: string,
 ): Promise<HttpAcceptanceResult> {
-  const raw = await readFileOrNull(join(kataDir, 'acceptance.json'));
-  if (raw === null) {
-    return { acceptance: null, errors: ['missing acceptance.json'] };
+  const { spec, errors } = await readSpec(kataDir);
+  if (spec === null) {
+    return { acceptance: null, errors };
   }
 
-  const parsed = parseJsonSafely(raw);
-  if (parsed.error !== undefined) {
-    return {
-      acceptance: null,
-      errors: [`acceptance.json is not valid JSON: ${parsed.error}`],
-    };
-  }
-  if (!isRecord(parsed.value)) {
-    return {
-      acceptance: null,
-      errors: ['acceptance.json must be a JSON object'],
-    };
-  }
-
-  const spec = parsed.value;
-  const errors: string[] = [];
+  const known = hasOnlyKeys(spec, HTTP_SPEC_KEYS, 'acceptance.json', errors);
 
   let readyTimeoutMs: number | undefined;
   if (spec.readyTimeoutMs !== undefined) {
@@ -193,26 +223,90 @@ export async function loadHttpAcceptance(
     }
   }
 
+  const env = readEnv(spec.env, '"env"', errors, HTTP_RESERVED_ENV);
   const cases = readHttpCases(spec.cases, errors);
   if (cases !== null) {
     for (const entry of cases) {
-      const fixtures = [
-        entry.request.bodyFixture,
-        entry.expect.bodyFixture,
-      ].filter((file): file is string => file !== undefined);
-      for (const file of fixtures) {
-        if (!(await fileExists(join(kataDir, 'fixtures', file)))) {
-          errors.push(`case "${entry.name}": missing fixture "${file}"`);
-        }
+      const { request, expect } = entry;
+      if (request.bodyFixture !== undefined) {
+        await checkFixture(
+          kataDir,
+          entry.name,
+          request.bodyFixture,
+          false,
+          errors,
+        );
+      }
+      if (expect.bodyFixture !== undefined) {
+        const json = expect.compare === 'json';
+        await checkFixture(
+          kataDir,
+          entry.name,
+          expect.bodyFixture,
+          json,
+          errors,
+        );
       }
     }
   }
 
   const acceptance =
-    cases !== null
-      ? { cases, ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}) }
+    known && env !== null && cases !== null
+      ? {
+          cases,
+          ...(env.value !== undefined ? { env: env.value } : {}),
+          ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}),
+        }
       : null;
   return { acceptance, errors };
+}
+
+interface SpecRead {
+  readonly spec: Readonly<Record<string, unknown>> | null;
+  readonly errors: string[];
+}
+
+/** Read acceptance.json and check that it holds a JSON object. */
+async function readSpec(kataDir: string): Promise<SpecRead> {
+  const raw = await readFileOrNull(join(kataDir, 'acceptance.json'));
+  if (raw === null) {
+    return { spec: null, errors: ['missing acceptance.json'] };
+  }
+  const parsed = parseJsonSafely(raw);
+  if (parsed.error !== undefined) {
+    return {
+      spec: null,
+      errors: [`acceptance.json is not valid JSON: ${parsed.error}`],
+    };
+  }
+  if (!isRecord(parsed.value)) {
+    return { spec: null, errors: ['acceptance.json must be a JSON object'] };
+  }
+  return { spec: parsed.value, errors: [] };
+}
+
+/** Confirm a case's fixture exists and, when compared as JSON, parses. */
+async function checkFixture(
+  kataDir: string,
+  caseName: string,
+  file: string,
+  json: boolean,
+  errors: string[],
+): Promise<void> {
+  const path = join(kataDir, 'fixtures', file);
+  if (!(await fileExists(path))) {
+    errors.push(`case "${caseName}": missing fixture "${file}"`);
+    return;
+  }
+  if (!json) {
+    return;
+  }
+  const parsed = parseJsonSafely(await readFile(path, 'utf8'));
+  if (parsed.error !== undefined) {
+    errors.push(
+      `case "${caseName}": fixture "${file}" is not valid JSON: ${parsed.error}`,
+    );
+  }
 }
 
 function readMode(value: unknown, errors: string[]): Mode | null {
@@ -254,7 +348,7 @@ function readCase(
     errors.push(`case ${String(index)} must be an object`);
     return null;
   }
-  const { name, input, args, expect, exit, stderr } = value;
+  const { name, input, args, expect, exit } = value;
   const label =
     typeof name === 'string' ? `case "${name}"` : `case ${String(index)}`;
 
@@ -262,12 +356,11 @@ function readCase(
     errors.push(`${label} must have a non-empty string "name"`);
     return null;
   }
-  if (
-    !isOptionalString(input) ||
-    !isOptionalString(expect) ||
-    !isOptionalString(stderr)
-  ) {
-    errors.push(`${label} "input", "expect", and "stderr" must be strings`);
+  if (!hasOnlyKeys(value, CASE_KEYS, label, errors)) {
+    return null;
+  }
+  if (!isOptionalString(input) || !isOptionalString(expect)) {
+    errors.push(`${label} "input" and "expect" must be strings`);
     return null;
   }
   if (args !== undefined && !isStringArray(args)) {
@@ -278,13 +371,45 @@ function readCase(
     errors.push(`${label} "exit" must be a number or "nonzero"`);
     return null;
   }
+  const env = readEnv(value.env, `${label} "env"`, errors);
+  const compare = readCompare(value.compare, `${label} "compare"`, errors);
+  const stdoutContains = readTexts(
+    value.stdoutContains,
+    `${label} "stdoutContains"`,
+    errors,
+  );
+  const stderr = readTexts(value.stderr, `${label} "stderr"`, errors);
+  const timeoutMs = readTimeout(
+    value.timeoutMs,
+    `${label} "timeoutMs"`,
+    errors,
+  );
+  if (
+    env === null ||
+    compare === null ||
+    stdoutContains === null ||
+    stderr === null ||
+    timeoutMs === null
+  ) {
+    return null;
+  }
+  if (compare.value !== undefined && expect === undefined) {
+    errors.push(`${label} "compare" needs an "expect" fixture`);
+    return null;
+  }
   return {
     name,
     ...(input !== undefined ? { input } : {}),
     ...(args !== undefined ? { args } : {}),
+    ...(env.value !== undefined ? { env: env.value } : {}),
     ...(expect !== undefined ? { expect } : {}),
+    ...(compare.value !== undefined ? { compare: compare.value } : {}),
+    ...(stdoutContains.value !== undefined
+      ? { stdoutContains: stdoutContains.value }
+      : {}),
     ...(exit !== undefined ? { exit } : {}),
-    ...(stderr !== undefined ? { stderr } : {}),
+    ...(stderr.value !== undefined ? { stderr: stderr.value } : {}),
+    ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
   };
 }
 
@@ -327,12 +452,25 @@ function readHttpCase(
     errors.push(`${label} must have a non-empty string "name"`);
     return null;
   }
-  const parsedRequest = readHttpRequest(request, label, errors);
-  const parsedExpect = readHttpExpect(expect, label, errors);
-  if (parsedRequest === null || parsedExpect === null) {
+  if (!hasOnlyKeys(value, HTTP_CASE_KEYS, label, errors)) {
     return null;
   }
-  return { name, request: parsedRequest, expect: parsedExpect };
+  const parsedRequest = readHttpRequest(request, label, errors);
+  const parsedExpect = readHttpExpect(expect, label, errors);
+  const timeoutMs = readTimeout(
+    value.timeoutMs,
+    `${label} "timeoutMs"`,
+    errors,
+  );
+  if (parsedRequest === null || parsedExpect === null || timeoutMs === null) {
+    return null;
+  }
+  return {
+    name,
+    request: parsedRequest,
+    expect: parsedExpect,
+    ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
+  };
 }
 
 function readHttpRequest(
@@ -342,6 +480,9 @@ function readHttpRequest(
 ): HttpRequest | null {
   if (!isRecord(value)) {
     errors.push(`${label} must have an object "request"`);
+    return null;
+  }
+  if (!hasOnlyKeys(value, HTTP_REQUEST_KEYS, `${label} "request"`, errors)) {
     return null;
   }
   const { method, path, headers, body, bodyFixture } = value;
@@ -391,6 +532,9 @@ function readHttpExpect(
     errors.push(`${label} must have an object "expect"`);
     return null;
   }
+  if (!hasOnlyKeys(value, HTTP_EXPECT_KEYS, `${label} "expect"`, errors)) {
+    return null;
+  }
   const { status, headers, body, bodyFixture } = value;
   if (
     status !== undefined &&
@@ -417,6 +561,31 @@ function readHttpExpect(
     errors.push(`${label} "expect" cannot set both "body" and "bodyFixture"`);
     return null;
   }
+  const compare = readCompare(
+    value.compare,
+    `${label} "expect.compare"`,
+    errors,
+  );
+  if (compare === null) {
+    return null;
+  }
+  if (compare.value !== undefined) {
+    if (body === undefined && bodyFixture === undefined) {
+      errors.push(
+        `${label} "expect.compare" needs a "body" or a "bodyFixture"`,
+      );
+      return null;
+    }
+    if (compare.value === 'json' && body !== undefined) {
+      const parsed = parseJsonSafely(body);
+      if (parsed.error !== undefined) {
+        errors.push(
+          `${label} "expect.body" is not valid JSON: ${parsed.error}`,
+        );
+        return null;
+      }
+    }
+  }
   return {
     ...(status !== undefined ? { status } : {}),
     ...(parsedHeaders.value !== undefined
@@ -424,11 +593,119 @@ function readHttpExpect(
       : {}),
     ...(body !== undefined ? { body } : {}),
     ...(bodyFixture !== undefined ? { bodyFixture } : {}),
+    ...(compare.value !== undefined ? { compare: compare.value } : {}),
   };
 }
 
-interface HeadersParse {
-  readonly value: Readonly<Record<string, string>> | undefined;
+/** Report each key of `value` that is not in `allowed`; true when none. */
+function hasOnlyKeys(
+  value: Readonly<Record<string, unknown>>,
+  allowed: readonly string[],
+  what: string,
+  errors: string[],
+): boolean {
+  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
+  for (const key of unknown) {
+    errors.push(`${what} has an unknown key "${key}"`);
+  }
+  return unknown.length === 0;
+}
+
+/**
+ * Parse an optional `env`: an object of variable names, each mapped to a
+ * string to set it or null to remove it. Names in `reserved` are refused.
+ */
+function readEnv(
+  value: unknown,
+  what: string,
+  errors: string[],
+  reserved: readonly string[] = [],
+): Optional<EnvChanges> | null {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  if (!isRecord(value)) {
+    errors.push(`${what} must be an object`);
+    return null;
+  }
+  const env: Record<string, string | null> = {};
+  let valid = true;
+  for (const [key, entry] of Object.entries(value)) {
+    if (!ENV_NAME.test(key)) {
+      errors.push(
+        `${what} has an invalid variable name ${JSON.stringify(key)}`,
+      );
+      valid = false;
+    } else if (reserved.includes(key)) {
+      errors.push(`${what} cannot set ${key}, which the grader sets`);
+      valid = false;
+    } else if (typeof entry === 'string' || entry === null) {
+      env[key] = entry;
+    } else {
+      errors.push(`${what} must map ${key} to a string, or to null`);
+      valid = false;
+    }
+  }
+  return valid ? { value: env } : null;
+}
+
+/** Parse an optional time limit: whole milliseconds, 1 to MAX_TIMEOUT_MS. */
+function readTimeout(
+  value: unknown,
+  what: string,
+  errors: string[],
+): Optional<number> | null {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    value <= MAX_TIMEOUT_MS
+  ) {
+    return { value };
+  }
+  errors.push(
+    `${what} must be a whole number of milliseconds from 1 to ${String(MAX_TIMEOUT_MS)}`,
+  );
+  return null;
+}
+
+/** Parse optional required text: one non-empty string or a list of them. */
+function readTexts(
+  value: unknown,
+  what: string,
+  errors: string[],
+): Optional<readonly string[]> | null {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  const texts = typeof value === 'string' ? [value] : value;
+  if (
+    isStringArray(texts) &&
+    texts.length > 0 &&
+    texts.every((text) => text !== '')
+  ) {
+    return { value: texts };
+  }
+  errors.push(`${what} must be a non-empty string or a list of them`);
+  return null;
+}
+
+function readCompare(
+  value: unknown,
+  what: string,
+  errors: string[],
+): Optional<Compare> | null {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  if (typeof value === 'string' && isCompare(value)) {
+    return { value };
+  }
+  errors.push(`${what} must be one of: ${COMPARES.join(', ')}`);
+  return null;
 }
 
 /** Parse an optional string→string headers object. null signals invalid. */
@@ -436,7 +713,7 @@ function readHeaders(
   value: unknown,
   label: string,
   errors: string[],
-): HeadersParse | null {
+): Optional<Readonly<Record<string, string>>> | null {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -471,6 +748,10 @@ function isExit(value: unknown): value is number | 'nonzero' {
 
 function isMode(value: string): value is Mode {
   return (MODES as readonly string[]).includes(value);
+}
+
+function isCompare(value: string): value is Compare {
+  return (COMPARES as readonly string[]).includes(value);
 }
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {

@@ -104,5 +104,25 @@ jobs:
       - uses: pnpm/action-setup@v6
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # A promoted Perl solution may require CPAN modules in its own cpanfile (a
+      # server needs HTTP::Daemon). Install them into that solution's local/,
+      # which the grader puts on PERL5LIB; skip the step when none requires any.
+      - name: Install Perl solution dependencies
+        run: |
+          dirs=()
+          while IFS= read -r -d '' cpanfile; do
+            if grep -qE '^[[:space:]]*requires[^[:alnum:]_]' "$cpanfile"; then
+              dirs+=("$(dirname "$cpanfile")")
+            fi
+          done < <(find solutions -path '*/perl/cpanfile' -print0)
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo 'No promoted Perl solution requires a CPAN module.'
+            exit 0
+          fi
+          cpanm --notest App::cpm
+          for dir in "${dirs[@]}"; do
+            echo "cpm install in $dir"
+            (cd "$dir" && cpm install --show-build-log-on-failure)
+          done
       - name: Grade canonical solutions
         run: node packages/cli/src/cli.ts grade --solutions

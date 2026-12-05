@@ -61,8 +61,10 @@ well-mannered command-line tool:
   first change.
 - Machine-readable output is canonical JSON (see below).
 
-Error cases assert the exit status and an empty standard output. The
-wording of error messages is up to the solver.
+Error cases assert the exit status and an empty standard output, and
+help cases the pieces of text the kata names (see
+[Acceptance specs](#acceptance-specs)). The wording of error messages
+is up to the solver.
 
 ## Determinism
 
@@ -97,8 +99,51 @@ that are easy to miss:
 - **Text.** Output uses `\n` line endings, and every line of text
   output ends with one.
 - **Time and paths.** Output never depends on the clock unless the
-  kata passes the time in. Paths print relative to the root the tool
-  was given, separated by `/`, and sorted.
+  kata passes the time in, and every graded process runs with
+  `TZ=UTC`. Paths print relative to the root the tool was given,
+  separated by `/`, and sorted.
+
+## Acceptance specs
+
+`acceptance.json` tells the grader how to run a kata and what to
+check. A `stdio` spec names a `mode` (`stdin`, `arg`, or `fixed`), its
+`cases`, and optionally an `env` for every case. A case can set:
+
+| Key              | What it does                                                       |
+| ---------------- | ------------------------------------------------------------------ |
+| `name`           | Names the case in grade reports.                                   |
+| `input`          | A fixture, passed in the way the `mode` says.                      |
+| `args`           | The exact arguments, instead of the mode's default.                |
+| `env`            | Variables to set, or `null` to remove one, over the spec's `env`.  |
+| `expect`         | A fixture that standard output must equal.                         |
+| `compare`        | `"json"` compares `expect` as a JSON value instead of as bytes.    |
+| `stdoutContains` | Text, or a list of texts, that standard output must contain.       |
+| `exit`           | The exit status: a number, or `"nonzero"`. The default is `0`.     |
+| `stderr`         | Text, or a list of texts, that standard error must contain.        |
+| `timeoutMs`      | The case's time limit, at most `60000`. The default is 10 seconds. |
+
+An `http` spec lists `cases`, each a `request` and an `expect`, and
+can set an `env` for the server and a `readyTimeoutMs` for its
+start-up. A case's `timeoutMs` limits its request (5 seconds by
+default), and its `expect` can set `compare: "json"` for the body.
+
+The grader rejects a key it does not know, so a misspelled option
+fails `dojo validate` rather than checking nothing.
+
+Byte-exact output is the default, and most cases need nothing else.
+Use the other checks only where comparing bytes would be unfair to one
+of the languages:
+
+- `stdoutContains` for help and usage text, which each language's
+  option parser formats differently. Check for the pieces the kata
+  asks for, such as the usage line and each long option.
+- `compare: "json"` where serializers legitimately differ, as they do
+  for floating-point numbers. Otherwise ask for canonical JSON.
+- `env` with `null` for each variable a kata reads, in any case that
+  expects it unset, so the grader's own environment cannot leak in.
+- `timeoutMs` below the default only when time is the point, as when a
+  kata checks that work runs in parallel. Leave room for a slow
+  machine.
 
 ## Writing the kata
 

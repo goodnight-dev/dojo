@@ -49,8 +49,8 @@ the tree in curriculum order.
 
 The [authoring guide](docs/authoring.md) holds the conventions every
 kata follows: belts, how a kata's program behaves as a command-line
-tool, and the rules that keep byte-exact grading fair across
-languages.
+tool, the rules that keep byte-exact grading fair across languages,
+and every option an acceptance spec can set.
 
 ## Adding a solution
 
