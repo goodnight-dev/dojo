@@ -113,6 +113,13 @@ passes. Use `dojo next --skip` to scaffold the next untouched kata
 without first finishing the current one, and `dojo promote <kata-id>`
 to capture a passing attempt as the canonical solution.
 
+To practice closed-book, `dojo show <kata-id> --closed` prints a kata
+without its References and Stretch Goals, and
+`dojo new <kata-id> --bare` gives each entrypoint only its header
+comment, leaving the rest to memory, an http kata's server included.
+`dojo new` never overwrites an attempt, so to redo a kata you have
+passed, clear it first with `dojo clean <kata-id>`.
+
 Grade results are cached under `.dojo/` (git-ignored), keyed on each
 attempt's file times, so `dojo next` re-grades only attempts you have
 changed. `dojo clean [kata-id]` removes mat attempts (one kata, or
