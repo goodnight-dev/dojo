@@ -1,0 +1,138 @@
+{
+  "tree": "photos",
+  "cases": [
+    {
+      "name": "rename-all",
+      "args": ["jpeg", "jpg", "."],
+      "expect": "renamed.out",
+      "expectTree": "renamed"
+    },
+    {
+      "name": "dry-run",
+      "args": ["--dry-run", "jpeg", "jpg", "."],
+      "expect": "renamed.out",
+      "expectTree": "photos"
+    },
+    {
+      "name": "dry-run-short",
+      "args": ["-n", "jpeg", "jpg", "."],
+      "expect": "renamed.out",
+      "expectTree": "photos"
+    },
+    {
+      "name": "other-directory",
+      "tree": {
+        "album/back.jpeg": "back\n",
+        "album/cover.JPEG": "cover\n",
+        "top.jpeg": "top\n"
+      },
+      "args": ["JPEG", "jpg", "album"],
+      "expect": "album.out",
+      "expectTree": {
+        "album/back.jpg": "back\n",
+        "album/cover.jpg": "cover\n",
+        "top.jpeg": "top\n"
+      }
+    },
+    {
+      "name": "nothing-to-rename",
+      "args": ["png", "webp", "."],
+      "expect": "empty.out",
+      "expectTree": "photos"
+    },
+    {
+      "name": "name-taken",
+      "tree": {
+        "a.jpeg": "a\n",
+        "b.jpeg": "new b\n",
+        "b.jpg": "old b\n",
+        "c.jpeg": "c\n"
+      },
+      "args": ["jpeg", "jpg", "."],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": {
+        "a.jpeg": "a\n",
+        "b.jpeg": "new b\n",
+        "b.jpg": "old b\n",
+        "c.jpeg": "c\n"
+      }
+    },
+    {
+      "name": "name-taken-dry-run",
+      "tree": {
+        "a.jpeg": "a\n",
+        "b.jpeg": "new b\n",
+        "b.jpg": "old b\n",
+        "c.jpeg": "c\n"
+      },
+      "args": ["-n", "jpeg", "jpg", "."],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": {
+        "a.jpeg": "a\n",
+        "b.jpeg": "new b\n",
+        "b.jpg": "old b\n",
+        "c.jpeg": "c\n"
+      }
+    },
+    {
+      "name": "name-taken-by-directory",
+      "tree": {
+        "a.jpeg": "a\n",
+        "d.jpeg": "d\n",
+        "d.jpg/": {}
+      },
+      "args": ["jpeg", "jpg", "."],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": {
+        "a.jpeg": "a\n",
+        "d.jpeg": "d\n",
+        "d.jpg/": {}
+      }
+    },
+    {
+      "name": "missing-directory",
+      "args": ["jpeg", "jpg", "nope"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "photos"
+    },
+    {
+      "name": "directory-is-a-file",
+      "args": ["jpeg", "jpg", "notes.txt"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "photos"
+    },
+    {
+      "name": "extension-with-dot",
+      "args": [".jpeg", "jpg", "."],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "photos"
+    },
+    {
+      "name": "empty-extension",
+      "args": ["jpeg", "", "."],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "photos"
+    },
+    {
+      "name": "unknown-option",
+      "args": ["--force", "jpeg", "jpg", "."],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "photos"
+    },
+    {
+      "name": "missing-operand",
+      "args": ["jpeg", "jpg"],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "photos"
+    }
+  ]
+}

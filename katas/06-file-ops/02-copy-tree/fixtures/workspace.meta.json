@@ -1,0 +1,16 @@
+{
+  "project/bin/build.sh": {
+    "contents": "#!/bin/sh\necho building\n",
+    "mode": "755"
+  },
+  "project/cache/": {},
+  "project/docs/index.md": {
+    "symlink": "guide.md"
+  },
+  "project/latest": {
+    "symlink": "docs"
+  },
+  "project/private.txt": {
+    "mode": "600"
+  }
+}

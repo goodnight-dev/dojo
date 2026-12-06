@@ -1,0 +1,12 @@
+{
+  "IMG_0001.jpg": {
+    "mtime": "2024-06-01T10:00:00Z"
+  },
+  "IMG_0002.jpg": {
+    "mtime": "2024-06-02T11:30:00Z"
+  },
+  "link.jpeg": {
+    "symlink": "IMG_0002.jpeg"
+  },
+  "photo.jpeg.bak": "backup\n"
+}

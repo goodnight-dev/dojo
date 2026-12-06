@@ -1,0 +1,79 @@
+{
+  "tree": "workspace",
+  "cases": [
+    {
+      "name": "copy-whole-tree",
+      "args": ["project", "backup"],
+      "expect": "empty.out",
+      "expectTree": "backed-up"
+    },
+    {
+      "name": "spelled-differently",
+      "args": ["project/", "./backup"],
+      "expect": "empty.out",
+      "expectTree": "backed-up"
+    },
+    {
+      "name": "copy-subdirectory",
+      "args": ["project/docs", "project/docs-old"],
+      "expect": "empty.out",
+      "expectTree": "docs-old"
+    },
+    {
+      "name": "into-itself",
+      "args": ["project", "project/backup"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "into-itself-spelled-differently",
+      "args": ["./project/", "project/docs/backup"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "current-directory-into-itself",
+      "args": [".", "backup"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "destination-exists",
+      "args": ["project", "old"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "missing-source",
+      "args": ["nope", "backup"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "source-is-a-file",
+      "args": ["project/README.md", "backup"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "one-argument",
+      "args": ["project"],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "workspace"
+    },
+    {
+      "name": "three-arguments",
+      "args": ["project", "backup", "extra"],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": "workspace"
+    }
+  ]
+}
