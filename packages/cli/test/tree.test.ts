@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readFile,
   readlink,
+  rename,
   stat,
   symlink,
   utimes,
@@ -465,6 +466,22 @@ describe('trees on disk', () => {
       await write(dest, { 'locked/inner/a.txt': 'a' });
       await chmod(join(dest, 'locked/inner'), 0o000);
       await chmod(join(dest, 'locked'), 0o500);
+      await removeTree(dest);
+      await expect(lstat(dest)).rejects.toThrow();
+    });
+
+    it('removes a tree nested past the system path limit', async () => {
+      const dest = await newDir('case');
+      const name = 'd'.repeat(200);
+      await write(dest, { [`${name}/bottom.txt`]: 'b' });
+      // Nest the tree one level deeper each time by renaming at the top, so
+      // that no call here needs a long path. It ends up over 6000 bytes deep.
+      for (let level = 0; level < 30; level += 1) {
+        await mkdir(join(dest, 'next'));
+        await rename(join(dest, name), join(dest, 'next', name));
+        await rename(join(dest, 'next'), join(dest, name));
+      }
+      await chmod(join(dest, name, name), 0o500);
       await removeTree(dest);
       await expect(lstat(dest)).rejects.toThrow();
     });

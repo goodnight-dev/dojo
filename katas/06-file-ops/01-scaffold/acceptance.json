@@ -1,0 +1,131 @@
+{
+  "mode": "stdin",
+  "cases": [
+    {
+      "name": "new-project",
+      "input": "layout.txt",
+      "args": ["demo"],
+      "expect": "empty.out",
+      "expectTree": {
+        "demo/README.md": "",
+        "demo/docs/guide/": {},
+        "demo/src/lib/util.txt": "",
+        "demo/tests/": {}
+      }
+    },
+    {
+      "name": "existing-files-kept",
+      "tree": {
+        "demo/README.md": {
+          "contents": "# Demo\n",
+          "mtime": "2024-01-15T09:00:00Z"
+        },
+        "demo/src/main.txt": {
+          "contents": "print hello\n",
+          "mtime": "2024-01-15T09:00:00Z"
+        },
+        "demo/tests/": {}
+      },
+      "input": "layout.txt",
+      "args": ["demo"],
+      "expect": "empty.out",
+      "expectTree": {
+        "demo/README.md": {
+          "contents": "# Demo\n",
+          "mtime": "2024-01-15T09:00:00Z"
+        },
+        "demo/docs/guide/": {},
+        "demo/src/lib/util.txt": "",
+        "demo/src/main.txt": {
+          "contents": "print hello\n",
+          "mtime": "2024-01-15T09:00:00Z"
+        },
+        "demo/tests/": {}
+      }
+    },
+    {
+      "name": "run-twice",
+      "steps": [
+        {
+          "input": "layout.txt",
+          "args": ["demo"],
+          "expect": "empty.out",
+          "expectTree": {
+            "demo/README.md": "",
+            "demo/docs/guide/": {},
+            "demo/src/lib/util.txt": "",
+            "demo/tests/": {}
+          }
+        },
+        {
+          "input": "layout.txt",
+          "args": ["demo"],
+          "expect": "empty.out",
+          "expectTree": {
+            "demo/README.md": "",
+            "demo/docs/guide/": {},
+            "demo/src/lib/util.txt": "",
+            "demo/tests/": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "loose-input",
+      "input": "loose.txt",
+      "args": ["."],
+      "expect": "empty.out",
+      "expectTree": {
+        "café/menu.txt": "",
+        "notes/": {},
+        "release notes.md": ""
+      }
+    },
+    {
+      "name": "empty-list",
+      "input": "no-paths.txt",
+      "args": ["work/demo"],
+      "expect": "empty.out",
+      "expectTree": {
+        "work/demo/": {}
+      }
+    },
+    {
+      "name": "path-leaves-root",
+      "tree": {
+        "demo/README.md": "# Demo\n"
+      },
+      "input": "escape.txt",
+      "args": ["demo"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": {
+        "demo/README.md": "# Demo\n"
+      }
+    },
+    {
+      "name": "absolute-path",
+      "input": "absolute.txt",
+      "args": ["demo"],
+      "expect": "empty.out",
+      "exit": 1,
+      "expectTree": {}
+    },
+    {
+      "name": "no-root",
+      "input": "layout.txt",
+      "args": [],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": {}
+    },
+    {
+      "name": "two-roots",
+      "input": "layout.txt",
+      "args": ["demo", "other"],
+      "expect": "empty.out",
+      "exit": 2,
+      "expectTree": {}
+    }
+  ]
+}

@@ -1,4 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
@@ -7,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Acceptance, Mode } from '../src/acceptance.ts';
 import {
   RUNNERS,
+  cleanUpCase,
   evaluate,
   gradeAttempt,
   resolveCommand,
@@ -592,4 +601,69 @@ describe('gradeAttempt trees and steps (typescript)', () => {
     });
     expect(report.cases).toEqual([{ name: 'stat', status: 'pass' }]);
   });
+
+  it('removes a case directory nested past the system path limit', async () => {
+    // A copy that runs into itself through relative paths leaves a tree like
+    // this: deeper than any absolute path to it can reach.
+    const { solutionDir, fixturesDir } = await attempt([
+      "import { mkdirSync, renameSync, writeFileSync } from 'node:fs';",
+      "const name = 'd'.repeat(200);",
+      'mkdirSync(name);',
+      'for (let level = 0; level < 30; level += 1) {',
+      "  mkdirSync('next');",
+      '  renameSync(name, `next/${name}`);',
+      "  renameSync('next', name);",
+      '}',
+      "writeFileSync(process.env['MARKER'] ?? '', process.cwd());",
+    ]);
+    const marker = join(root, 'cwd.txt');
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      env: { MARKER: marker },
+      cases: [{ name: 'deep', args: [] }],
+    });
+    expect(report.cases).toEqual([{ name: 'deep', status: 'pass' }]);
+    await expect(lstat(await readFile(marker, 'utf8'))).rejects.toThrow();
+  });
+});
+
+describe('cleanUpCase', () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'dojo-cleanup-'));
+  });
+
+  afterEach(async () => {
+    await chmod(join(root, 'parent'), 0o700).catch(() => undefined);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('keeps the result once the directory is gone', async () => {
+    const dir = join(root, 'case');
+    await mkdir(join(dir, 'sub'), { recursive: true });
+    expect(await cleanUpCase({ name: 'a', status: 'pass' }, dir)).toEqual({
+      name: 'a',
+      status: 'pass',
+    });
+    await expect(lstat(dir)).rejects.toThrow();
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'fails the case, naming the directory it could not remove',
+    async () => {
+      const parent = join(root, 'parent');
+      const dir = join(parent, 'case');
+      await mkdir(dir, { recursive: true });
+      await chmod(parent, 0o500);
+      const result = await cleanUpCase(
+        { name: 'a', status: 'fail', detail: 'expected exit 0, got 1' },
+        dir,
+      );
+      expect(result.status).toBe('fail');
+      expect(result.detail).toContain(
+        `expected exit 0, got 1\ncould not remove ${dir}: `,
+      );
+      await expect(lstat(dir)).resolves.toBeDefined();
+    },
+  );
 });
