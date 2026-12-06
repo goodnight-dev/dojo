@@ -3,7 +3,9 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', 'coverage/**'] },
+  // .claude/ holds local tool state, including git worktrees that are full
+  // checkouts of this repository.
+  { ignores: ['**/dist/**', 'coverage/**', '.claude/'] },
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',

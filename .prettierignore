@@ -2,5 +2,6 @@ dist/
 node_modules/
 pnpm-lock.yaml
 mat/
+.claude/
 **/test/fixtures/**
 katas/**/fixtures/**
