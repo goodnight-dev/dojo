@@ -101,17 +101,22 @@ that are easy to miss:
 - **Time and paths.** Output never depends on the clock unless the
   kata passes the time in, and every graded process runs with
   `TZ=UTC`. Paths print relative to the root the tool was given,
-  separated by `/`, and sorted.
+  separated by `/`, and sorted, since the order of a directory listing
+  differs between filesystems. A fixture tree's modification times are
+  fixed (see [Trees](#trees)).
 
 ## Acceptance specs
 
 `acceptance.json` tells the grader how to run a kata and what to
-check. A `stdio` spec names a `mode` (`stdin`, `arg`, or `fixed`), its
-`cases`, and optionally an `env` for every case. A case can set:
+check. A `stdio` spec lists its `cases`. It can also set a `mode`
+(`stdin`, `arg`, or `fixed`), which says how a case's `input` reaches
+the solution and is required once any case has one, an `env` for every
+case, and a `tree` for every case. A case can set:
 
 | Key              | What it does                                                       |
 | ---------------- | ------------------------------------------------------------------ |
 | `name`           | Names the case in grade reports.                                   |
+| `tree`           | The tree the case starts in, instead of the spec's.                |
 | `input`          | A fixture, passed in the way the `mode` says.                      |
 | `args`           | The exact arguments, instead of the mode's default.                |
 | `env`            | Variables to set, or `null` to remove one, over the spec's `env`.  |
@@ -121,11 +126,16 @@ check. A `stdio` spec names a `mode` (`stdin`, `arg`, or `fixed`), its
 | `exit`           | The exit status: a number, or `"nonzero"`. The default is `0`.     |
 | `stderr`         | Text, or a list of texts, that standard error must contain.        |
 | `timeoutMs`      | The case's time limit, at most `60000`. The default is 10 seconds. |
+| `expectTree`     | The tree the run must leave behind in its directory.               |
+| `ignore`         | Glob patterns of paths for `expectTree` to leave out.              |
+| `steps`          | Runs made one after another in the same directory.                 |
 
 An `http` spec lists `cases`, each a `request` and an `expect`, and
-can set an `env` for the server and a `readyTimeoutMs` for its
-start-up. A case's `timeoutMs` limits its request (5 seconds by
-default), and its `expect` can set `compare: "json"` for the body.
+can set an `env` for the server, a `tree` for its working directory,
+and a `readyTimeoutMs` for its start-up. A case's `timeoutMs` limits
+its request (5 seconds by default), its `expect` can set
+`compare: "json"` for the body, and its `expectTree` checks the
+server's directory after the response.
 
 The grader rejects a key it does not know, so a misspelled option
 fails `dojo validate` rather than checking nothing.
@@ -144,6 +154,65 @@ of the languages:
 - `timeoutMs` below the default only when time is the point, as when a
   kata checks that work runs in parallel. Leave room for a slow
   machine.
+- `ignore` only for paths whose contents legitimately vary, such as a
+  cache stamped with the time. Anything else a tool leaves behind is
+  part of what it does.
+
+### Trees
+
+A case runs in a new, empty directory unless it has a tree. A `tree`
+names a directory under `fixtures/`, which the grader copies into the
+case's directory before the run, or is an inline manifest. The
+solution gets relative paths into it, such as `.` or `docs/`, never
+absolute ones.
+
+Git cannot hold empty directories or modification times, keeps only
+the executable bit of a mode, and a committed symbolic link trips any
+tool that walks the repository. The repository also ignores some
+names, such as `dist/`. A manifest beside the directory,
+`fixtures/<dir>.meta.json`, adds all of these:
+
+```json
+{
+  "tmp/": {},
+  "old.log": { "mtime": "2024-01-15T00:00:00Z" },
+  "bin/run.sh": { "contents": "#!/bin/sh\n", "mode": "755" },
+  "latest.log": { "symlink": "old.log" }
+}
+```
+
+A path that ends in `/` is a directory, created if the tree lacks it.
+A string is a file's text, and an object can give a file's `contents`,
+a link's `symlink` target, a `mode` as three octal digits, and an
+`mtime` in UTC. An entry with only a `mode` or an `mtime` changes a
+file already in the directory. A link's target is relative and stays
+inside the tree, and a fixture directory that holds a committed link
+is invalid. An inline `tree` in `acceptance.json` is a manifest that
+stands alone.
+
+Every copied tree is the same on every machine: files get mode `644`,
+directories `755`, and every path the time 2000-01-01T00:00:00Z,
+unless the manifest says otherwise. A kata about times declares the
+times its cases depend on.
+
+`expectTree` takes a tree in the same forms and compares the case's
+directory with it after the run: the same paths, the same type at each
+path, the same bytes in each file, and the same target for each link.
+A mode or a time is checked only where the expected tree's manifest
+declares one, so declare a mode only for a file whose mode the
+solution copies or sets. In `ignore` patterns, `*` and `?` match
+within a path segment and `**` matches across segments.
+
+`steps` runs the solution several times in one directory, for a tool
+that keeps state between runs. Each step takes the keys of a single
+run, `expectTree` and `ignore` among them, while the case keeps only
+`name`, `tree`, `env`, and `steps`. The case fails at its first
+failing step.
+
+A tree holds data. Prettier skips `katas/**/fixtures/`, but the
+language linters check every source file in the repository, so a tree
+that needs Python, TypeScript, or Perl source declares those files in
+its manifest instead of committing them.
 
 ## Writing the kata
 
