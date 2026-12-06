@@ -78,8 +78,9 @@ Every language is held to a strict, modern bar, enforced on commit by
 - **Perl** — perlcritic and perltidy.
 
 Run `dojo lint` and `dojo format` yourself, or `pnpm run check` for
-the TypeScript lint, typecheck, and tests. The scratch area is held to
-the same bar as committed code.
+the Prettier check and the TypeScript lint, typecheck, and tests;
+lefthook also runs `pnpm run check` before every push. The scratch
+area is held to the same bar as committed code.
 
 ## Commits
 

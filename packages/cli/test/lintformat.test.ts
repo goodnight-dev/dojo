@@ -23,6 +23,20 @@ describe('buildTasks', () => {
     ]);
   });
 
+  it('lint runs eslint with no warnings allowed', () => {
+    const eslint = buildTasks('lint', empty).find(
+      (task) => task.label === 'eslint',
+    );
+    expect(eslint?.command).toBe('pnpm');
+    expect(eslint?.args).toEqual([
+      'exec',
+      'eslint',
+      '--max-warnings',
+      '0',
+      '.',
+    ]);
+  });
+
   it('lint adds a tsc task per project and a mypy task per file', () => {
     const tasks = buildTasks('lint', {
       perlFiles: [],

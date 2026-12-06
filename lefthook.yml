@@ -1,24 +1,39 @@
+# Globs use doublestar matching, so `**/*.ts` matches TypeScript files at any
+# depth, the repository root included.
+glob_matcher: doublestar
+
+# Pre-commit jobs run one at a time, in order, and stop at the first failure,
+# so no two jobs rewrite and re-stage the same file at once. ESLint fixes come
+# before Prettier, which has the last word on layout.
 pre-commit:
-  parallel: true
-  commands:
-    format:
-      glob: '*.{ts,js,json,md,yml,yaml}'
+  piped: true
+  jobs:
+    - name: lint
+      glob: '**/*.{ts,js,mjs,cjs}'
+      run: pnpm exec eslint --max-warnings 0 --no-warn-ignored --fix {staged_files}
+      stage_fixed: true
+    - name: format
+      glob: '**/*.{ts,js,mjs,cjs,json,md,yml,yaml}'
+      exclude:
+        - pnpm-lock.yaml
       run: pnpm exec prettier --write {staged_files}
       stage_fixed: true
-    lint:
-      glob: '*.ts'
-      run: pnpm exec eslint --fix {staged_files}
-      stage_fixed: true
-    python:
-      glob: '*.py'
+    - name: python
+      glob: '**/*.py'
       run: uv run ruff check --fix {staged_files} && uv run ruff format {staged_files}
       stage_fixed: true
-    perl:
-      glob: '*.{pl,pm,t,psgi}'
+    - name: perl
+      glob: '**/*.{pl,pm,t,psgi}'
       run: mise exec -- carton exec -- perltidy -b -bext=/ {staged_files} && mise exec -- carton exec -- perlcritic --profile .perlcriticrc {staged_files}
       stage_fixed: true
 
+# The same checks as the typescript CI job, short of the build.
+pre-push:
+  jobs:
+    - name: check
+      run: pnpm run check
+
 commit-msg:
-  commands:
-    commitlint:
+  jobs:
+    - name: commitlint
       run: pnpm exec commitlint --edit {1}

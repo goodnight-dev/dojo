@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Language } from '../src/kata.ts';
 import {
@@ -52,18 +52,14 @@ describe('resolveLanguages', () => {
 
   it('rejects an unknown language', () => {
     const result = resolveLanguages(ALL, ['go']);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toContain('unknown language "go"');
-    }
+    assert(!result.ok, 'expected "go" to be rejected');
+    expect(result.error).toContain('unknown language "go"');
   });
 
   it('rejects a language the kata does not declare', () => {
     const result = resolveLanguages(['typescript'], ['python']);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toContain('does not list language "python"');
-    }
+    assert(!result.ok, 'expected "python" to be rejected');
+    expect(result.error).toContain('does not list language "python"');
   });
 });
 
