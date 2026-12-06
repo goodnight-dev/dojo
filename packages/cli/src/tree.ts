@@ -4,9 +4,11 @@ import {
   lstat,
   lutimes,
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
   readlink,
+  rename,
   rm,
   symlink,
   utimes,
@@ -25,6 +27,12 @@ const DEFAULT_FILE_MODE = 0o644;
 const DEFAULT_DIR_MODE = 0o755;
 /** How many paths a tree mismatch lists before it stops. */
 const MAX_LISTED = 10;
+/**
+ * The longest directory path, in bytes, that clearing a tree descends into.
+ * With a name of up to 255 bytes added, every path it touches stays under the
+ * smallest system limit, macOS's 1024 bytes.
+ */
+const MAX_CLEARED_PATH = 512;
 
 interface EntryBase {
   /** Relative and "/"-separated, without a trailing "/". */
@@ -798,26 +806,44 @@ export function describeTreeDifferences(
 }
 
 /**
- * Delete a directory tree. If a directory's mode keeps its owner out, as a
- * manifest or a solution may set, restore the owner's access and try again.
+ * Delete a directory tree. If that fails, because a directory's mode keeps its
+ * owner out, as a manifest or a solution may set, or because the tree is
+ * nested past the system's path limit, as a copy that runs into itself leaves
+ * it, clear the way (see `clearTree`) and try again.
  */
 export async function removeTree(path: string): Promise<void> {
   try {
     await rm(path, { recursive: true, force: true });
   } catch {
-    await restoreAccess(path);
+    await clearTree(path);
     await rm(path, { recursive: true, force: true });
   }
 }
 
-async function restoreAccess(path: string): Promise<void> {
-  const stats = await lstat(path).catch(() => null);
-  if (stats?.isDirectory() !== true) {
-    return;
-  }
-  await chmod(path, 0o700);
-  for (const name of await readdir(path)) {
-    await restoreAccess(join(path, name));
+/**
+ * Restore the owner's access to every directory under `root`, and move each
+ * directory nested past MAX_CLEARED_PATH up into a new directory at the top,
+ * so that no path left to delete is too long for the system.
+ */
+async function clearTree(root: string): Promise<void> {
+  const pending = [root];
+  let dir = pending.pop();
+  while (dir !== undefined) {
+    await chmod(dir, 0o700);
+    for (const name of await readdir(dir)) {
+      const path = join(dir, name);
+      if (!(await lstat(path)).isDirectory()) {
+        continue;
+      }
+      if (Buffer.byteLength(path) <= MAX_CLEARED_PATH) {
+        pending.push(path);
+      } else {
+        const moved = join(await mkdtemp(join(root, 'deep-')), name);
+        await rename(path, moved);
+        pending.push(moved);
+      }
+    }
+    dir = pending.pop();
   }
 }
 

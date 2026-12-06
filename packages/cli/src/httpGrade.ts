@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
 import { compareOutput } from './compare.ts';
 import { attemptEnv, gradingEnv, withEnv } from './env.ts';
-import { runnerCommand, stderrTail } from './grade.ts';
+import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import type { Language } from './kata.ts';
 import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
@@ -58,7 +58,7 @@ export async function gradeHttpAttempt(
     try {
       await materializeTree(await loadTree(fixturesDir, acceptance.tree), cwd);
     } catch (error) {
-      await removeTree(cwd);
+      await removeTree(cwd).catch(() => undefined);
       throw error;
     }
   }
@@ -84,31 +84,52 @@ export async function gradeHttpAttempt(
     });
   });
 
+  let cases: readonly CaseResult[];
   try {
     const ready = await waitForReady(port, readyTimeoutMs, () => exited);
-    if (!ready) {
-      return allFail(
+    if (ready) {
+      const results: CaseResult[] = [];
+      for (const testCase of acceptance.cases) {
+        results.push(
+          await runHttpCase(
+            port,
+            testCase,
+            { fixturesDir, cwd },
+            testCase.timeoutMs ?? requestTimeoutMs,
+          ),
+        );
+      }
+      cases = results;
+    } else {
+      cases = allFail(
         language,
         acceptance.cases,
         bootFailure(spawnError, exited, readyTimeoutMs, stderr.read()),
-      );
+      ).cases;
     }
-    const cases: CaseResult[] = [];
-    for (const testCase of acceptance.cases) {
-      cases.push(
-        await runHttpCase(
-          port,
-          testCase,
-          { fixturesDir, cwd },
-          testCase.timeoutMs ?? requestTimeoutMs,
-        ),
-      );
-    }
-    return { language, cases };
-  } finally {
+  } catch (error) {
     await shutdown(child, exit);
-    await removeTree(cwd);
+    await removeTree(cwd).catch(() => undefined);
+    throw error;
   }
+  await shutdown(child, exit);
+  return { language, cases: await cleanUpServer(cases, cwd) };
+}
+
+/**
+ * Remove the server's directory. If it cannot be removed, the last case fails
+ * with the reason, as `cleanUpCase` reports it for a stdio case.
+ */
+async function cleanUpServer(
+  cases: readonly CaseResult[],
+  cwd: string,
+): Promise<CaseResult[]> {
+  const last = cases.at(-1);
+  if (last === undefined) {
+    await removeTree(cwd);
+    return [];
+  }
+  return [...cases.slice(0, -1), await cleanUpCase(last, cwd)];
 }
 
 /** Where a case's fixtures are, and the server's working directory. */

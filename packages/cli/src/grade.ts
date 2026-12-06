@@ -161,39 +161,75 @@ interface CaseContext {
   readonly timeoutMs: number;
 }
 
-/**
- * Run one case in a new directory: copy in its tree, then run it once or run
- * each of its steps, stopping at the first that fails.
- */
+/** Run one case in a new directory, then remove the directory. */
 async function gradeCase(
   testCase: AcceptanceCase,
   tree: TreeSource | undefined,
   context: CaseContext,
 ): Promise<CaseResult> {
-  const { name } = testCase;
   const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
+  let result: CaseResult;
   try {
-    if (tree !== undefined) {
-      await materializeTree(await loadTree(context.fixturesDir, tree), cwd);
+    result = await runCase(testCase, tree, cwd, context);
+  } catch (error) {
+    await removeTree(cwd).catch(() => undefined);
+    throw error;
+  }
+  return cleanUpCase(result, cwd);
+}
+
+/**
+ * Copy a case's tree into `cwd`, then run the case once or run each of its
+ * steps, stopping at the first that fails.
+ */
+async function runCase(
+  testCase: AcceptanceCase,
+  tree: TreeSource | undefined,
+  cwd: string,
+  context: CaseContext,
+): Promise<CaseResult> {
+  const { name } = testCase;
+  if (tree !== undefined) {
+    await materializeTree(await loadTree(context.fixturesDir, tree), cwd);
+  }
+  if (testCase.steps === undefined) {
+    return runStep(name, testCase, cwd, context.env, context);
+  }
+  const caseEnv = withEnv(context.env, testCase.env);
+  for (const [index, step] of testCase.steps.entries()) {
+    const result = await runStep(name, step, cwd, caseEnv, context);
+    if (result.status === 'fail') {
+      const detail = result.detail ?? 'failed';
+      return {
+        name,
+        status: 'fail',
+        detail: `step ${String(index + 1)}: ${detail}`,
+      };
     }
-    if (testCase.steps === undefined) {
-      return await runStep(name, testCase, cwd, context.env, context);
-    }
-    const caseEnv = withEnv(context.env, testCase.env);
-    for (const [index, step] of testCase.steps.entries()) {
-      const result = await runStep(name, step, cwd, caseEnv, context);
-      if (result.status === 'fail') {
-        const detail = result.detail ?? 'failed';
-        return {
-          name,
-          status: 'fail',
-          detail: `step ${String(index + 1)}: ${detail}`,
-        };
-      }
-    }
-    return { name, status: 'pass' };
-  } finally {
-    await removeTree(cwd);
+  }
+  return { name, status: 'pass' };
+}
+
+/**
+ * Remove the directory a case ran in. If it cannot be removed, the case fails
+ * with the reason, naming the directory left behind, and grading goes on.
+ */
+export async function cleanUpCase(
+  result: CaseResult,
+  dir: string,
+): Promise<CaseResult> {
+  try {
+    await removeTree(dir);
+    return result;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const problem = `could not remove ${dir}: ${reason}`;
+    return {
+      name: result.name,
+      status: 'fail',
+      detail:
+        result.detail === undefined ? problem : `${result.detail}\n${problem}`,
+    };
   }
 }
 
