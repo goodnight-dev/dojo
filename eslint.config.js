@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import vitest from '@vitest/eslint-plugin';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
@@ -36,6 +37,22 @@ export default tseslint.config(
   {
     files: ['**/*.js'],
     extends: [js.configs.recommended],
+  },
+  {
+    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
+    extends: [vitest.configs.recommended],
+    rules: {
+      'vitest/consistent-test-it': [
+        'error',
+        { fn: 'it', withinDescribe: 'it' },
+      ],
+      'vitest/expect-expect': [
+        'error',
+        { assertFunctionNames: ['assert', 'expect', 'expectTypeOf'] },
+      ],
+      'vitest/no-disabled-tests': 'error',
+      'vitest/no-focused-tests': 'error',
+    },
   },
   prettier,
 );
