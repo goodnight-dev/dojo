@@ -1,0 +1,8 @@
+.hidden-dir/.keep
+app.log
+app.log.1
+boundary.log
+debug.log
+empty.log
+old-empty.log
+recent.log

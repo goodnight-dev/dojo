@@ -35,5 +35,6 @@ so the history stays honest.
 - [0004. Pin TypeScript to what typescript-eslint supports](0004-pin-typescript-to-typescript-eslint.md)
 - [0005. The http kata kind](0005-http-kata-kind.md)
 - [0006. Per-case grading options](0006-per-case-grading-options.md)
+- [0007. Tree fixtures and multi-step cases](0007-tree-fixtures-and-steps.md)
 
 [MADR]: https://adr.github.io/madr/

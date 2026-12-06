@@ -1,0 +1,64 @@
+{
+  "tree": "project",
+  "cases": [
+    {
+      "name": "whole-tree",
+      "args": ["."],
+      "expect": "whole-tree.out"
+    },
+    {
+      "name": "subdirectory",
+      "args": ["docs"],
+      "expect": "docs.out"
+    },
+    {
+      "name": "trailing-slash",
+      "args": ["docs/"],
+      "expect": "docs.out"
+    },
+    {
+      "name": "dot-prefix",
+      "args": ["./docs"],
+      "expect": "docs.out"
+    },
+    {
+      "name": "nested-root",
+      "args": ["docs/2024"],
+      "expect": "deep.out"
+    },
+    {
+      "name": "hidden-root",
+      "args": [".config"],
+      "expect": "hidden-root.out"
+    },
+    {
+      "name": "empty-directory",
+      "args": ["tmp"],
+      "expect": "empty.out"
+    },
+    {
+      "name": "missing-root",
+      "args": ["nope"],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "file-root",
+      "args": ["README.md"],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "no-argument",
+      "args": [],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "two-arguments",
+      "args": [".", "docs"],
+      "expect": "empty.out",
+      "exit": 2
+    }
+  ]
+}

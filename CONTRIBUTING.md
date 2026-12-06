@@ -39,9 +39,11 @@ for every language:
 - `kata.md` — front matter (`title`, `kind`, `belt`, `topics`,
   `languages`, ...) and the required sections: Problem, Constraints,
   Examples, Acceptance Criteria.
-- `acceptance.json` — the grading spec for the kata's `kind`: a `mode`
-  and `cases` for `stdio`, request and response `cases` for `http`.
-- `fixtures/` — the input and golden-output files the cases reference.
+- `acceptance.json` — the grading spec for the kata's `kind`: `cases`
+  for `stdio`, with a `mode` when they take an input, and request and
+  response `cases` for `http`.
+- `fixtures/` — the input and golden-output files the cases reference,
+  and the directory trees they start from or expect.
 
 Validate it with `dojo validate <kata-id>` and preview it with
 `dojo show <kata-id>`. Numbering both the chapter and the kata keeps

@@ -1,14 +1,16 @@
 import { accessSync, constants, statSync } from 'node:fs';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-import type { Acceptance, AcceptanceCase, Mode } from './acceptance.ts';
+import type { Acceptance, AcceptanceCase, Mode, Step } from './acceptance.ts';
 import { compareOutput } from './compare.ts';
 import { attemptEnv, gradingEnv, withEnv } from './env.ts';
 import type { Language } from './kata.ts';
 import { runProcess } from './process.ts';
 import type { RunOutcome } from './process.ts';
+import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
+import type { TreeSource } from './tree.ts';
 
 /** A stdio case's time limit unless it sets its own `timeoutMs`. */
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -115,8 +117,10 @@ export interface AttemptReport {
 
 /**
  * Grade every case of one attempt directory against the acceptance spec. Each
- * case runs in the grading environment (see `gradingEnv`), changed first by
- * the spec's `env` and then by its own, for its own `timeoutMs` or the default.
+ * case runs in a new directory holding its tree, if it has one, and in the
+ * grading environment (see `gradingEnv`), changed by the spec's `env`, the
+ * case's, and a step's, in that order. A run's limit is its own `timeoutMs`
+ * or the default.
  */
 export async function gradeAttempt(
   language: Language,
@@ -127,32 +131,108 @@ export async function gradeAttempt(
   env?: NodeJS.ProcessEnv,
 ): Promise<AttemptReport> {
   const { command, file } = runnerCommand(language, env);
-  const solutionPath = join(solutionDir, file);
-  const specEnv = withEnv(
-    attemptEnv(language, solutionDir, gradingEnv(env)),
-    acceptance.env,
-  );
+  const context: CaseContext = {
+    command,
+    solutionPath: join(solutionDir, file),
+    fixturesDir,
+    mode: acceptance.mode,
+    env: withEnv(
+      attemptEnv(language, solutionDir, gradingEnv(env)),
+      acceptance.env,
+    ),
+    timeoutMs,
+  };
   const cases: CaseResult[] = [];
   for (const testCase of acceptance.cases) {
-    const expected =
-      testCase.expect !== undefined
-        ? await readFile(join(fixturesDir, testCase.expect))
-        : undefined;
-    const inputPath =
-      testCase.input !== undefined
-        ? join(fixturesDir, testCase.input)
-        : undefined;
-    const limit = testCase.timeoutMs ?? timeoutMs;
-    const outcome = await runCase(
-      command,
-      solutionPath,
-      { mode: acceptance.mode, inputPath, args: testCase.args },
-      limit,
-      withEnv(specEnv, testCase.env),
+    cases.push(
+      await gradeCase(testCase, testCase.tree ?? acceptance.tree, context),
     );
-    cases.push(evaluate(testCase, expected, outcome, limit));
   }
   return { language, cases };
+}
+
+/** What every case of one attempt shares. */
+interface CaseContext {
+  readonly command: string;
+  readonly solutionPath: string;
+  readonly fixturesDir: string;
+  readonly mode: Mode | undefined;
+  readonly env: NodeJS.ProcessEnv;
+  readonly timeoutMs: number;
+}
+
+/**
+ * Run one case in a new directory: copy in its tree, then run it once or run
+ * each of its steps, stopping at the first that fails.
+ */
+async function gradeCase(
+  testCase: AcceptanceCase,
+  tree: TreeSource | undefined,
+  context: CaseContext,
+): Promise<CaseResult> {
+  const { name } = testCase;
+  const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
+  try {
+    if (tree !== undefined) {
+      await materializeTree(await loadTree(context.fixturesDir, tree), cwd);
+    }
+    if (testCase.steps === undefined) {
+      return await runStep(name, testCase, cwd, context.env, context);
+    }
+    const caseEnv = withEnv(context.env, testCase.env);
+    for (const [index, step] of testCase.steps.entries()) {
+      const result = await runStep(name, step, cwd, caseEnv, context);
+      if (result.status === 'fail') {
+        const detail = result.detail ?? 'failed';
+        return {
+          name,
+          status: 'fail',
+          detail: `step ${String(index + 1)}: ${detail}`,
+        };
+      }
+    }
+    return { name, status: 'pass' };
+  } finally {
+    await removeTree(cwd);
+  }
+}
+
+/** Run the solution once in `cwd`, then check the run and the tree it left. */
+async function runStep(
+  name: string,
+  step: Step,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  context: CaseContext,
+): Promise<CaseResult> {
+  const { fixturesDir } = context;
+  const expected =
+    step.expect !== undefined
+      ? await readFile(join(fixturesDir, step.expect))
+      : undefined;
+  const inputPath =
+    step.input !== undefined ? join(fixturesDir, step.input) : undefined;
+  const limit = step.timeoutMs ?? context.timeoutMs;
+  const outcome = await runInvocation(
+    context.command,
+    context.solutionPath,
+    { mode: context.mode, inputPath, args: step.args },
+    cwd,
+    limit,
+    withEnv(env, step.env),
+  );
+  const result = evaluate({ ...step, name }, expected, outcome, limit);
+  if (result.status === 'fail' || step.expectTree === undefined) {
+    return result;
+  }
+  const mismatch = await compareTree(
+    cwd,
+    await loadTree(fixturesDir, step.expectTree),
+    step.ignore,
+  );
+  return mismatch === null
+    ? result
+    : { name, status: 'fail', detail: mismatch };
 }
 
 /**
@@ -254,40 +334,40 @@ function describeExit(
   return `expected ${want}, got ${String(code)}`;
 }
 
-interface CaseInvocation {
-  readonly mode: Mode;
+interface Invocation {
+  readonly mode: Mode | undefined;
   readonly inputPath: string | undefined;
   readonly args: readonly string[] | undefined;
 }
 
-async function runCase(
+/**
+ * Run the solution once in `cwd`. Its input reaches it as the mode says: as
+ * the last argument, piped to standard input, or copied to `input.txt`.
+ */
+async function runInvocation(
   command: string,
   solutionPath: string,
-  invocation: CaseInvocation,
+  invocation: Invocation,
+  cwd: string,
   timeoutMs: number,
-  env: NodeJS.ProcessEnv | undefined,
+  env: NodeJS.ProcessEnv,
 ): Promise<RunOutcome> {
   const { mode, inputPath, args: explicitArgs } = invocation;
-  const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
-  try {
-    const args: string[] = [solutionPath];
-    if (explicitArgs !== undefined) {
-      args.push(...explicitArgs);
-    } else if (mode === 'arg' && inputPath !== undefined) {
-      args.push(inputPath);
-    }
-    let input: Buffer | undefined;
-    if (inputPath !== undefined) {
-      if (mode === 'fixed') {
-        await copyFile(inputPath, join(cwd, 'input.txt'));
-      } else if (mode === 'stdin') {
-        input = await readFile(inputPath);
-      }
-    }
-    return await runProcess(command, args, { cwd, input, timeoutMs, env });
-  } finally {
-    await rm(cwd, { recursive: true, force: true });
+  const args: string[] = [solutionPath];
+  if (explicitArgs !== undefined) {
+    args.push(...explicitArgs);
+  } else if (mode === 'arg' && inputPath !== undefined) {
+    args.push(inputPath);
   }
+  let input: Buffer | undefined;
+  if (inputPath !== undefined) {
+    if (mode === 'fixed') {
+      await copyFile(inputPath, join(cwd, 'input.txt'));
+    } else if (mode === 'stdin') {
+      input = await readFile(inputPath);
+    }
+  }
+  return runProcess(command, args, { cwd, input, timeoutMs, env });
 }
 
 /** The end of a process's standard error, indented under a failure. */

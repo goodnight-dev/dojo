@@ -1,0 +1,107 @@
+{
+  "tree": "logs",
+  "cases": [
+    {
+      "name": "min-size-1k",
+      "args": ["--min-size", "1K", "."],
+      "expect": "min-size-1k.out"
+    },
+    {
+      "name": "min-size-bytes",
+      "args": ["--min-size", "1000", "."],
+      "expect": "min-size-bytes.out"
+    },
+    {
+      "name": "newer-than",
+      "args": ["--newer-than", "2024-03-01", "."],
+      "expect": "newer-than.out"
+    },
+    {
+      "name": "newer-than-elsewhere",
+      "args": ["--newer-than", "2024-03-01", "."],
+      "env": {
+        "TZ": "America/New_York"
+      },
+      "expect": "newer-than.out"
+    },
+    {
+      "name": "empty",
+      "args": ["--empty", "."],
+      "expect": "empty-paths.out"
+    },
+    {
+      "name": "empty-and-newer",
+      "args": ["--empty", "--newer-than", "2024-03-01", "."],
+      "expect": "empty-and-newer.out"
+    },
+    {
+      "name": "size-and-date",
+      "args": ["--min-size", "1K", "--newer-than", "2024-02-01", "."],
+      "expect": "size-and-date.out"
+    },
+    {
+      "name": "no-tests",
+      "args": ["."],
+      "expect": "all-files.out"
+    },
+    {
+      "name": "subdirectory",
+      "args": ["--empty", "archive"],
+      "expect": "empty-in-archive.out"
+    },
+    {
+      "name": "no-match",
+      "args": ["--min-size", "4K", "."],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "size-suffix",
+      "args": ["--min-size", "1KB", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "size-fraction",
+      "args": ["--min-size", "1.5K", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "date-format",
+      "args": ["--newer-than", "2024-3-1", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "impossible-date",
+      "args": ["--newer-than", "2024-02-30", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "missing-root",
+      "args": ["--empty"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "unknown-option",
+      "args": ["--max-size", "1K", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "missing-value",
+      "args": [".", "--min-size"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "root-not-found",
+      "args": ["--empty", "nope"],
+      "expect": "empty.out",
+      "exit": 1
+    }
+  ]
+}

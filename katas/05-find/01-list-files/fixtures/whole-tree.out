@@ -1,0 +1,11 @@
+.config/app.conf
+.hidden
+README.md
+café.txt
+docs-old.txt
+docs.txt
+docs/2024/01/15.md
+docs/guide.md
+docs/release notes.md
+empty.txt
+src/main.txt

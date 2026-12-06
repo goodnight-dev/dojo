@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -13,6 +13,8 @@ import {
   runnerCommand,
 } from '../src/grade.ts';
 import type { RunOutcome } from '../src/process.ts';
+import { parseManifest } from '../src/tree.ts';
+import type { TreeSource } from '../src/tree.ts';
 
 function outcome(partial: Partial<RunOutcome>): RunOutcome {
   return {
@@ -402,5 +404,192 @@ describe('gradeAttempt case options (typescript)', () => {
     expect(report.cases).toEqual([
       { name: 'slow', status: 'fail', detail: 'timed out after 300ms' },
     ]);
+  });
+});
+
+describe('gradeAttempt trees and steps (typescript)', () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'dojo-grade-trees-'));
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function attempt(
+    lines: readonly string[],
+    fixtures: Readonly<Record<string, string>> = {},
+  ): Promise<{ solutionDir: string; fixturesDir: string }> {
+    const solutionDir = join(root, 'typescript');
+    const fixturesDir = join(root, 'fixtures');
+    await mkdir(solutionDir, { recursive: true });
+    await mkdir(fixturesDir, { recursive: true });
+    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
+    await writeFile(join(solutionDir, 'solution.ts'), lines.join('\n'));
+    for (const [name, contents] of Object.entries(fixtures)) {
+      await mkdir(dirname(join(fixturesDir, name)), { recursive: true });
+      await writeFile(join(fixturesDir, name), contents, 'utf8');
+    }
+    return { solutionDir, fixturesDir };
+  }
+
+  /** An inline tree from a manifest. */
+  function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
+    const errors: string[] = [];
+    const parsed = parseManifest(manifest, 'tree', errors, false);
+    expect(errors).toEqual([]);
+    return { inline: parsed ?? [] };
+  }
+
+  it('starts each case from a fresh copy of its tree', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      [
+        "import { readdirSync, rmSync, statSync } from 'node:fs';",
+        "const paths = readdirSync('.', { recursive: true, encoding: 'utf8' });",
+        'const files = paths.filter((p) => statSync(p).isFile()).sort();',
+        "process.stdout.write(files.map((p) => `${p}\\n`).join(''));",
+        "for (const p of readdirSync('.')) rmSync(p, { recursive: true });",
+      ],
+      {
+        'project/a.txt': 'a\n',
+        'project/docs/b.md': 'b\n',
+        'project.meta.json': '{"empty/": {}}',
+        'list.out': 'a.txt\ndocs/b.md\n',
+        'empty.out': '',
+      },
+    );
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      tree: { fixture: 'project' },
+      cases: [
+        {
+          name: 'first',
+          args: [],
+          expect: 'list.out',
+          expectTree: tree({}),
+        },
+        { name: 'again', args: [], expect: 'list.out' },
+        { name: 'own-tree', tree: tree({}), args: [], expect: 'empty.out' },
+      ],
+    });
+    expect(report.cases).toEqual([
+      { name: 'first', status: 'pass' },
+      { name: 'again', status: 'pass' },
+      { name: 'own-tree', status: 'pass' },
+    ]);
+  });
+
+  it('checks the tree a run leaves behind', async () => {
+    const { solutionDir, fixturesDir } = await attempt([
+      "import { renameSync } from 'node:fs';",
+      "renameSync('a.txt', 'b.txt');",
+    ]);
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      tree: tree({ 'a.txt': 'alpha\n' }),
+      cases: [
+        {
+          name: 'renamed',
+          args: [],
+          expectTree: tree({ 'b.txt': 'alpha\n' }),
+        },
+        {
+          name: 'wrong',
+          args: [],
+          expectTree: tree({ 'c.txt': 'alpha\n' }),
+        },
+        {
+          name: 'ignored',
+          args: [],
+          expectTree: tree({}),
+          ignore: ['*.txt'],
+        },
+      ],
+    });
+    expect(report.cases).toEqual([
+      { name: 'renamed', status: 'pass' },
+      {
+        name: 'wrong',
+        status: 'fail',
+        detail: [
+          'tree does not match (1 missing, 1 extra)',
+          '  missing  c.txt',
+          '  extra    b.txt',
+        ].join('\n'),
+      },
+      { name: 'ignored', status: 'pass' },
+    ]);
+  });
+
+  it('runs steps in one directory and names the step that fails', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      [
+        "import { existsSync, readFileSync, writeFileSync } from 'node:fs';",
+        "const before = existsSync('count.txt')",
+        "  ? Number(readFileSync('count.txt', 'utf8'))",
+        '  : 0;',
+        "writeFileSync('count.txt', `${String(before + 1)}\\n`);",
+        "process.stdout.write(`${String(before + 1)} ${process.env.WHO ?? '-'}\\n`);",
+      ],
+      { 'one.out': '1 case\n', 'two.out': '2 step\n' },
+    );
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      cases: [
+        {
+          name: 'counts',
+          env: { WHO: 'case' },
+          steps: [
+            { args: [], expect: 'one.out' },
+            {
+              args: [],
+              env: { WHO: 'step' },
+              expect: 'two.out',
+              expectTree: tree({ 'count.txt': '2\n' }),
+            },
+          ],
+        },
+        {
+          name: 'repeats',
+          env: { WHO: 'case' },
+          steps: [
+            { args: [], expect: 'one.out' },
+            { args: [], expect: 'one.out' },
+          ],
+        },
+      ],
+    });
+    expect(report.cases[0]).toEqual({ name: 'counts', status: 'pass' });
+    expect(report.cases[1]?.status).toBe('fail');
+    expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/);
+  });
+
+  it('gives every tree the same modes and times on any machine', async () => {
+    const { solutionDir, fixturesDir } = await attempt(
+      [
+        "import { statSync } from 'node:fs';",
+        "for (const name of ['a.txt', 'old.txt', 'dir']) {",
+        '  const { mode, mtimeMs } = statSync(name);',
+        '  const bits = (mode & 0o777).toString(8);',
+        '  process.stdout.write(`${name} ${bits} ${String(mtimeMs / 1000)}\\n`);',
+        '}',
+      ],
+      {
+        'stat.out':
+          'a.txt 644 946684800\nold.txt 600 1577836800\ndir 755 946684800\n',
+      },
+    );
+    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
+      tree: tree({
+        'a.txt': 'a',
+        'old.txt': {
+          contents: 'o',
+          mode: '600',
+          mtime: '2020-01-01T00:00:00Z',
+        },
+        'dir/': {},
+      }),
+      cases: [{ name: 'stat', args: [], expect: 'stat.out' }],
+    });
+    expect(report.cases).toEqual([{ name: 'stat', status: 'pass' }]);
   });
 });
