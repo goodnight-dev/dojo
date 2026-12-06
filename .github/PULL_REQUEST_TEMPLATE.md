@@ -12,7 +12,7 @@
 
 ## Checklist
 
-- [ ] `pnpm run check` passes (lint, typecheck, test)
+- [ ] `pnpm run check` passes (format, lint, typecheck, test)
 - [ ] Cross-language checks pass where relevant (`ruff`, `mypy`,
       `perlcritic`, `perltidy`)
 - [ ] For a solution: `dojo grade <kata-id>` passes
