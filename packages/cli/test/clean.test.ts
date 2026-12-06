@@ -1,8 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   cleanAttempt,
@@ -11,8 +17,18 @@ import {
   listAttempts,
 } from '../src/clean.ts';
 
+/** The mats `fakeMat` has made, removed after each test. */
+const mats: string[] = [];
+
+afterEach(() => {
+  for (const mat of mats.splice(0)) {
+    rmSync(mat, { recursive: true, force: true });
+  }
+});
+
 function fakeMat(): string {
   const mat = mkdtempSync(join(tmpdir(), 'dojo-mat-'));
+  mats.push(mat);
   writeFileSync(join(mat, '.gitkeep'), '');
   mkdirSync(join(mat, '01-io', '01-a', 'ts'), { recursive: true });
   writeFileSync(join(mat, '01-io', '01-a', 'ts', 'solution.ts'), 'x');
