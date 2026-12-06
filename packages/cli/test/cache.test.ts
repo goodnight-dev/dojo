@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -125,14 +125,18 @@ describe('parseCache', () => {
 describe('stampDir', () => {
   it('stamps every file with a path relative to the attempt dir', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dojo-stamp-'));
-    mkdirSync(join(dir, 'ts'));
-    writeFileSync(join(dir, 'ts', 'solution.ts'), 'x');
-    writeFileSync(join(dir, 'cpanfile'), 'y');
-    expect(
-      stampDir(dir)
-        .map((stamp) => stamp.path)
-        .sort(),
-    ).toEqual(['cpanfile', 'ts/solution.ts']);
+    try {
+      mkdirSync(join(dir, 'ts'));
+      writeFileSync(join(dir, 'ts', 'solution.ts'), 'x');
+      writeFileSync(join(dir, 'cpanfile'), 'y');
+      expect(
+        stampDir(dir)
+          .map((stamp) => stamp.path)
+          .sort(),
+      ).toEqual(['cpanfile', 'ts/solution.ts']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('returns nothing for a missing directory', () => {
