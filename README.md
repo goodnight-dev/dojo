@@ -200,8 +200,9 @@ leaves behind, and run a tool several times in the same directory. CI
 runs a lint-and-type-check lane per language plus a job that grades
 every committed solution. The first I/O katas are solved and promoted
 in all three languages. The command-line (`02-cli`), text (`03-text`),
-and find (`05-find`) chapters are open, and the HTTP server chapter
-(`11-serve`) starts with a hello-server kata; more katas are next.
+find (`05-find`), and file operations (`06-file-ops`) chapters are
+open, and the HTTP server chapter (`11-serve`) starts with a
+hello-server kata; more katas are next.
 
 ## License
 

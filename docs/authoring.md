@@ -102,8 +102,14 @@ that are easy to miss:
   kata passes the time in, and every graded process runs with
   `TZ=UTC`. Paths print relative to the root the tool was given,
   separated by `/`, and sorted, since the order of a directory listing
-  differs between filesystems. A fixture tree's modification times are
-  fixed (see [Trees](#trees)).
+  differs between filesystems. macOS lists a directory in byte order,
+  so a solution that forgets to sort can pass on a Mac and fail on
+  Linux. A fixture tree's modification times are fixed (see
+  [Trees](#trees)).
+- **Letter case in names.** macOS and Windows treat names that differ
+  only in case, such as `a.jpeg` and `a.JPEG`, as the same name by
+  default. A fixture tree never holds two such names, and no case asks
+  a tool to create one beside the other.
 
 ## Acceptance specs
 
