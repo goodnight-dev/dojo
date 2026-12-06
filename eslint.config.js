@@ -5,6 +5,12 @@ import prettier from 'eslint-config-prettier';
 export default tseslint.config(
   { ignores: ['**/dist/**', 'coverage/**'] },
   {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+      reportUnusedInlineConfigs: 'error',
+    },
+  },
+  {
     files: ['**/*.ts'],
     extends: [
       js.configs.recommended,

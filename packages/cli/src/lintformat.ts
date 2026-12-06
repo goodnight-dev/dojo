@@ -63,7 +63,11 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
     ];
   }
   return [
-    { label: 'eslint', command: 'pnpm', args: ['exec', 'eslint', '.'] },
+    {
+      label: 'eslint',
+      command: 'pnpm',
+      args: ['exec', 'eslint', '--max-warnings', '0', '.'],
+    },
     ...targets.tsProjects.map(tscTask),
     { label: 'ruff check', command: 'uv', args: ['run', 'ruff', 'check', '.'] },
     ...targets.pyFiles.map(mypyTask),
