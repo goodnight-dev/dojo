@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -331,5 +331,223 @@ describe('case options', () => {
     expect(text).toContain(
       'case "typo" "request" has an unknown key "bodyFixtures"',
     );
+  });
+});
+
+describe('trees and steps', () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'dojo-acceptance-trees-'));
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  /** Write a kata holding this spec and these fixture files, which may be in directories. */
+  async function kata(
+    spec: unknown,
+    fixtures: Readonly<Record<string, string>> = {},
+  ): Promise<string> {
+    await mkdir(join(root, 'fixtures'), { recursive: true });
+    await writeFile(join(root, 'acceptance.json'), JSON.stringify(spec));
+    for (const [name, contents] of Object.entries(fixtures)) {
+      await mkdir(dirname(join(root, 'fixtures', name)), { recursive: true });
+      await writeFile(join(root, 'fixtures', name), contents);
+    }
+    return root;
+  }
+
+  it('parses trees, expected trees, ignore patterns, and steps without a mode', async () => {
+    const { acceptance, errors } = await loadAcceptance(
+      await kata(
+        {
+          tree: 'project',
+          cases: [
+            { name: 'list', args: ['.'], expect: 'list.out' },
+            {
+              name: 'inline',
+              tree: { 'a.txt': 'alpha\n', 'empty/': {} },
+              args: ['.'],
+              expectTree: 'project',
+              ignore: '*.log',
+            },
+            {
+              name: 'undo',
+              env: { UNDO_LOG: '.undo' },
+              steps: [
+                { args: ['--rename'] },
+                { args: ['--undo'], expectTree: 'project', exit: 0 },
+              ],
+            },
+          ],
+        },
+        { 'project/a.txt': 'alpha\n', 'list.out': 'a.txt\n' },
+      ),
+    );
+    expect(errors).toEqual([]);
+    expect(acceptance).toEqual({
+      tree: { fixture: 'project' },
+      cases: [
+        { name: 'list', args: ['.'], expect: 'list.out' },
+        {
+          name: 'inline',
+          tree: {
+            inline: [
+              { kind: 'file', path: 'a.txt', contents: 'alpha\n' },
+              { kind: 'dir', path: 'empty' },
+            ],
+          },
+          args: ['.'],
+          expectTree: { fixture: 'project' },
+          ignore: ['*.log'],
+        },
+        {
+          name: 'undo',
+          env: { UNDO_LOG: '.undo' },
+          steps: [
+            { args: ['--rename'] },
+            { args: ['--undo'], expectTree: { fixture: 'project' }, exit: 0 },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('needs a mode only when a case or a step has an input', async () => {
+    const errors = await validateAcceptance(
+      await kata(
+        {
+          cases: [
+            { name: 'a', args: [] },
+            { name: 'b', steps: [{ args: [] }, { input: 'b.in' }] },
+          ],
+        },
+        { 'b.in': 'b\n' },
+      ),
+    );
+    expect(errors).toEqual([
+      'a case has an "input", so "mode" must be one of: stdin, arg, fixed',
+    ]);
+  });
+
+  it('reports a missing fixture tree once, however many cases name it', async () => {
+    const errors = await validateAcceptance(
+      await kata({
+        tree: 'project',
+        cases: [
+          { name: 'a', args: [], expectTree: 'project' },
+          { name: 'b', args: [], expectTree: 'after' },
+        ],
+      }),
+    );
+    expect(errors).toEqual([
+      'missing fixture tree "project"',
+      'missing fixture tree "after"',
+    ]);
+  });
+
+  it('checks the manifest beside a fixture tree', async () => {
+    const errors = await validateAcceptance(
+      await kata(
+        { tree: 'project', cases: [{ name: 'a', args: [] }] },
+        {
+          'project/a.txt': 'alpha\n',
+          'project.meta.json': '{"b.txt": {"mtime": "yesterday"}}',
+        },
+      ),
+    );
+    expect(errors).toEqual([
+      'project.meta.json "b.txt" "mtime" must be a UTC time such as "2024-03-01T12:00:00Z"',
+    ]);
+  });
+
+  it.each([
+    [
+      { name: 'a', args: [], steps: [{ args: [] }] },
+      'case "a" has "steps", so "args" belongs in a step',
+    ],
+    [{ name: 'a', steps: [] }, 'case "a" "steps" must be a non-empty array'],
+    [{ name: 'a', steps: [3] }, 'case "a" step 1 must be an object'],
+    [
+      { name: 'a', steps: [{ args: [] }, { name: 'two' }] },
+      'case "a" step 2 has an unknown key "name"',
+    ],
+    [
+      { name: 'a', steps: [{ args: [], timeoutMs: 0 }] },
+      'case "a" step 1 "timeoutMs" must be a whole number',
+    ],
+    [
+      { name: 'a', args: [], ignore: ['*.log'] },
+      'case "a" "ignore" needs an "expectTree"',
+    ],
+    [
+      { name: 'a', args: [], expectTree: { '../x': 'y' } },
+      'case "a" "expectTree" has an invalid path "../x"',
+    ],
+    [
+      { name: 'a', tree: 7, args: [] },
+      'case "a" "tree" must name a fixture directory or map paths to entries',
+    ],
+  ])('rejects the case %j', async (testCase, message) => {
+    const errors = await validateAcceptance(await kata({ cases: [testCase] }));
+    expect(errors.join('\n')).toContain(message);
+  });
+
+  it('parses an http spec tree and a case that checks the server tree', async () => {
+    const { acceptance, errors } = await loadHttpAcceptance(
+      await kata(
+        {
+          tree: 'site',
+          cases: [
+            {
+              name: 'upload',
+              request: { method: 'PUT', path: '/files/a.txt', body: 'a' },
+              expect: { status: 201 },
+              expectTree: { 'a.txt': 'a' },
+              ignore: ['*.tmp'],
+            },
+          ],
+        },
+        { 'site/index.html': '<p>hi</p>\n' },
+      ),
+    );
+    expect(errors).toEqual([]);
+    expect(acceptance).toEqual({
+      tree: { fixture: 'site' },
+      cases: [
+        {
+          name: 'upload',
+          request: { method: 'PUT', path: '/files/a.txt', body: 'a' },
+          expect: { status: 201 },
+          expectTree: {
+            inline: [{ kind: 'file', path: 'a.txt', contents: 'a' }],
+          },
+          ignore: ['*.tmp'],
+        },
+      ],
+    });
+  });
+
+  it('checks http tree fixtures and ignore patterns', async () => {
+    const errors = await validateAcceptance(
+      await kata({
+        tree: 'site',
+        cases: [
+          {
+            name: 'a',
+            request: { path: '/' },
+            expect: {},
+            ignore: '*.tmp',
+          },
+        ],
+      }),
+      'http',
+    );
+    expect(errors).toEqual([
+      'case "a" "ignore" needs an "expectTree"',
+      'missing fixture tree "site"',
+    ]);
   });
 });

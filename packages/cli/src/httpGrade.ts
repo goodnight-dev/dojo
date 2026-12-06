@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import { attemptEnv, gradingEnv, withEnv } from './env.ts';
 import { runnerCommand, stderrTail } from './grade.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import type { Language } from './kata.ts';
+import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
 
 const DEFAULT_READY_TIMEOUT_MS = 5_000;
 const READY_POLL_INTERVAL_MS = 100;
@@ -29,7 +30,8 @@ export interface HttpGradeOptions {
  * Grade one http attempt: start the solution as a server on a free `$PORT`,
  * wait for it to accept connections, run each request/response case against it,
  * then tear it down. Every case shares one server instance, which runs in the
- * grading environment (see `gradingEnv`) changed by the spec's `env`.
+ * grading environment (see `gradingEnv`) changed by the spec's `env`, in a
+ * directory holding the spec's `tree`, if it has one.
  */
 export async function gradeHttpAttempt(
   language: Language,
@@ -52,6 +54,14 @@ export async function gradeHttpAttempt(
 
   const port = await allocatePort();
   const cwd = await mkdtemp(join(tmpdir(), 'dojo-http-'));
+  if (acceptance.tree !== undefined) {
+    try {
+      await materializeTree(await loadTree(fixturesDir, acceptance.tree), cwd);
+    } catch (error) {
+      await removeTree(cwd);
+      throw error;
+    }
+  }
   const base = withEnv(gradingEnv(options.env), acceptance.env);
   const child = spawn(command, [solutionPath], {
     cwd,
@@ -89,7 +99,7 @@ export async function gradeHttpAttempt(
         await runHttpCase(
           port,
           testCase,
-          fixturesDir,
+          { fixturesDir, cwd },
           testCase.timeoutMs ?? requestTimeoutMs,
         ),
       );
@@ -97,15 +107,24 @@ export async function gradeHttpAttempt(
     return { language, cases };
   } finally {
     await shutdown(child, exit);
-    await rm(cwd, { recursive: true, force: true });
+    await removeTree(cwd);
   }
 }
 
-/** Grade one request/response case against the running server. */
+/** Where a case's fixtures are, and the server's working directory. */
+interface HttpCaseDirs {
+  readonly fixturesDir: string;
+  readonly cwd: string;
+}
+
+/**
+ * Grade one request/response case against the running server, then, if the
+ * case has an `expectTree`, the server's working directory.
+ */
 async function runHttpCase(
   port: number,
   testCase: HttpCase,
-  fixturesDir: string,
+  { fixturesDir, cwd }: HttpCaseDirs,
   timeoutMs: number,
 ): Promise<CaseResult> {
   const { name, request, expect } = testCase;
@@ -131,7 +150,24 @@ async function runHttpCase(
       signal: controller.signal,
     });
     const actual = Buffer.from(await response.arrayBuffer());
-    return await evaluateHttp(name, expect, response, actual, fixturesDir);
+    const result = await evaluateHttp(
+      name,
+      expect,
+      response,
+      actual,
+      fixturesDir,
+    );
+    if (result.status === 'fail' || testCase.expectTree === undefined) {
+      return result;
+    }
+    const mismatch = await compareTree(
+      cwd,
+      await loadTree(fixturesDir, testCase.expectTree),
+      testCase.ignore,
+    );
+    return mismatch === null
+      ? result
+      : { name, status: 'fail', detail: mismatch };
   } catch (error) {
     const detail = controller.signal.aborted
       ? `request timed out after ${String(timeoutMs)}ms`

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { isRecord } from '@goodnight-dev/predicate';
 
 import type { Kind } from './kata.ts';
+import { checkFixtureTree, readIgnore, readTreeSource } from './tree.ts';
+import type { TreeSource } from './tree.ts';
 
 export const MODES = ['stdin', 'arg', 'fixed'] as const;
 export type Mode = (typeof MODES)[number];
@@ -21,8 +23,8 @@ export const MAX_TIMEOUT_MS = 60_000;
  */
 export type EnvChanges = Readonly<Record<string, string | null>>;
 
-export interface AcceptanceCase {
-  readonly name: string;
+/** One run of a solution: how it is invoked and what it must do. */
+export interface Step {
   readonly input?: string;
   readonly args?: readonly string[];
   readonly env?: EnvChanges;
@@ -32,11 +34,24 @@ export interface AcceptanceCase {
   readonly exit?: number | 'nonzero';
   readonly stderr?: readonly string[];
   readonly timeoutMs?: number;
+  readonly expectTree?: TreeSource;
+  readonly ignore?: readonly string[];
+}
+
+/**
+ * A graded case: one run, set by its own keys, or `steps` run one after
+ * another in the same directory. A case's `tree` replaces the spec's.
+ */
+export interface AcceptanceCase extends Step {
+  readonly name: string;
+  readonly tree?: TreeSource;
+  readonly steps?: readonly Step[];
 }
 
 export interface Acceptance {
-  readonly mode: Mode;
+  readonly mode?: Mode;
   readonly env?: EnvChanges;
+  readonly tree?: TreeSource;
   readonly cases: readonly AcceptanceCase[];
 }
 
@@ -51,6 +66,8 @@ export interface HttpCase {
   readonly request: HttpRequest;
   readonly expect: HttpExpect;
   readonly timeoutMs?: number;
+  readonly expectTree?: TreeSource;
+  readonly ignore?: readonly string[];
 }
 
 export interface HttpRequest {
@@ -72,6 +89,7 @@ export interface HttpExpect {
 export interface HttpAcceptance {
   readonly cases: readonly HttpCase[];
   readonly env?: EnvChanges;
+  readonly tree?: TreeSource;
   readonly readyTimeoutMs?: number;
 }
 
@@ -92,9 +110,8 @@ export interface LoadedAcceptanceResult {
 
 // The keys each part of a spec may use. Anything else is an error, so a
 // misspelled option fails validation instead of silently checking nothing.
-const SPEC_KEYS = ['mode', 'env', 'cases'];
-const CASE_KEYS = [
-  'name',
+const SPEC_KEYS = ['mode', 'env', 'tree', 'cases'];
+const STEP_KEYS = [
   'input',
   'args',
   'env',
@@ -104,9 +121,21 @@ const CASE_KEYS = [
   'exit',
   'stderr',
   'timeoutMs',
+  'expectTree',
+  'ignore',
 ];
-const HTTP_SPEC_KEYS = ['cases', 'env', 'readyTimeoutMs'];
-const HTTP_CASE_KEYS = ['name', 'request', 'expect', 'timeoutMs'];
+const CASE_KEYS = ['name', 'tree', 'steps', ...STEP_KEYS];
+/** The keys a case that lists `steps` keeps; the rest belong in its steps. */
+const STEPS_CASE_KEYS = ['name', 'tree', 'env', 'steps'];
+const HTTP_SPEC_KEYS = ['cases', 'env', 'tree', 'readyTimeoutMs'];
+const HTTP_CASE_KEYS = [
+  'name',
+  'request',
+  'expect',
+  'timeoutMs',
+  'expectTree',
+  'ignore',
+];
 const HTTP_REQUEST_KEYS = ['method', 'path', 'headers', 'body', 'bodyFixture'];
 const HTTP_EXPECT_KEYS = [
   'status',
@@ -142,25 +171,82 @@ export async function loadAcceptance(
   const known = hasOnlyKeys(spec, SPEC_KEYS, 'acceptance.json', errors);
   const mode = readMode(spec.mode, errors);
   const env = readEnv(spec.env, '"env"', errors);
+  const tree = readTreeSource(spec.tree, '"tree"', errors);
   const cases = readCases(spec.cases, errors);
 
-  if (cases !== null) {
-    for (const entry of cases) {
-      if (entry.input !== undefined) {
-        await checkFixture(kataDir, entry.name, entry.input, false, errors);
-      }
-      if (entry.expect !== undefined) {
-        const json = entry.compare === 'json';
-        await checkFixture(kataDir, entry.name, entry.expect, json, errors);
-      }
-    }
+  // A mode says how a case's input reaches the solution, so only a spec with
+  // an input needs one.
+  const modeMissing =
+    mode !== null && mode.value === undefined && (cases ?? []).some(hasInput);
+  if (modeMissing) {
+    errors.push(
+      `a case has an "input", so "mode" must be one of: ${MODES.join(', ')}`,
+    );
   }
+  await checkCaseFixtures(kataDir, tree?.value, cases ?? [], errors);
 
   const acceptance =
-    known && mode !== null && env !== null && cases !== null
-      ? { mode, ...(env.value !== undefined ? { env: env.value } : {}), cases }
+    known &&
+    !modeMissing &&
+    mode !== null &&
+    env !== null &&
+    tree !== null &&
+    cases !== null
+      ? {
+          ...(mode.value !== undefined ? { mode: mode.value } : {}),
+          ...(env.value !== undefined ? { env: env.value } : {}),
+          ...(tree.value !== undefined ? { tree: tree.value } : {}),
+          cases,
+        }
       : null;
   return { acceptance, errors };
+}
+
+function hasInput(entry: AcceptanceCase): boolean {
+  return (entry.steps ?? [entry]).some((step) => step.input !== undefined);
+}
+
+/**
+ * Confirm that every fixture the cases name exists: inputs, expected output,
+ * and fixture trees, each tree checked once.
+ */
+async function checkCaseFixtures(
+  kataDir: string,
+  specTree: TreeSource | undefined,
+  cases: readonly AcceptanceCase[],
+  errors: string[],
+): Promise<void> {
+  const trees = new Set<string>();
+  const noteTree = (source: TreeSource | undefined): void => {
+    if (source !== undefined && 'fixture' in source) {
+      trees.add(source.fixture);
+    }
+  };
+  noteTree(specTree);
+  for (const entry of cases) {
+    noteTree(entry.tree);
+    for (const step of entry.steps ?? [entry]) {
+      if (step.input !== undefined) {
+        await checkFixture(kataDir, entry.name, step.input, false, errors);
+      }
+      if (step.expect !== undefined) {
+        const json = step.compare === 'json';
+        await checkFixture(kataDir, entry.name, step.expect, json, errors);
+      }
+      noteTree(step.expectTree);
+    }
+  }
+  await checkTrees(kataDir, trees, errors);
+}
+
+async function checkTrees(
+  kataDir: string,
+  trees: ReadonlySet<string>,
+  errors: string[],
+): Promise<void> {
+  for (const name of trees) {
+    await checkFixtureTree(join(kataDir, 'fixtures'), name, errors);
+  }
 }
 
 /**
@@ -224,7 +310,15 @@ export async function loadHttpAcceptance(
   }
 
   const env = readEnv(spec.env, '"env"', errors, HTTP_RESERVED_ENV);
+  const tree = readTreeSource(spec.tree, '"tree"', errors);
   const cases = readHttpCases(spec.cases, errors);
+  const trees = new Set<string>();
+  for (const source of [tree?.value, ...(cases ?? []).map(caseTree)]) {
+    if (source !== undefined && 'fixture' in source) {
+      trees.add(source.fixture);
+    }
+  }
+  await checkTrees(kataDir, trees, errors);
   if (cases !== null) {
     for (const entry of cases) {
       const { request, expect } = entry;
@@ -251,14 +345,19 @@ export async function loadHttpAcceptance(
   }
 
   const acceptance =
-    known && env !== null && cases !== null
+    known && env !== null && tree !== null && cases !== null
       ? {
           cases,
           ...(env.value !== undefined ? { env: env.value } : {}),
+          ...(tree.value !== undefined ? { tree: tree.value } : {}),
           ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}),
         }
       : null;
   return { acceptance, errors };
+}
+
+function caseTree(entry: HttpCase): TreeSource | undefined {
+  return entry.expectTree;
 }
 
 interface SpecRead {
@@ -309,12 +408,15 @@ async function checkFixture(
   }
 }
 
-function readMode(value: unknown, errors: string[]): Mode | null {
-  if (typeof value !== 'string' || !isMode(value)) {
-    errors.push(`"mode" must be one of: ${MODES.join(', ')}`);
-    return null;
+function readMode(value: unknown, errors: string[]): Optional<Mode> | null {
+  if (value === undefined) {
+    return { value: undefined };
   }
-  return value;
+  if (typeof value === 'string' && isMode(value)) {
+    return { value };
+  }
+  errors.push(`"mode" must be one of: ${MODES.join(', ')}`);
+  return null;
 }
 
 function readCases(
@@ -348,7 +450,7 @@ function readCase(
     errors.push(`case ${String(index)} must be an object`);
     return null;
   }
-  const { name, input, args, expect, exit } = value;
+  const { name } = value;
   const label =
     typeof name === 'string' ? `case "${name}"` : `case ${String(index)}`;
 
@@ -359,6 +461,71 @@ function readCase(
   if (!hasOnlyKeys(value, CASE_KEYS, label, errors)) {
     return null;
   }
+  const tree = readTreeSource(value.tree, `${label} "tree"`, errors);
+  if (value.steps === undefined) {
+    const run = readStep(value, label, errors);
+    if (tree === null || run === null) {
+      return null;
+    }
+    return {
+      name,
+      ...(tree.value !== undefined ? { tree: tree.value } : {}),
+      ...run,
+    };
+  }
+  const stray = Object.keys(value).filter(
+    (key) => !STEPS_CASE_KEYS.includes(key),
+  );
+  for (const key of stray) {
+    errors.push(`${label} has "steps", so "${key}" belongs in a step`);
+  }
+  const env = readEnv(value.env, `${label} "env"`, errors);
+  const steps = readSteps(value.steps, label, errors);
+  if (stray.length > 0 || tree === null || env === null || steps === null) {
+    return null;
+  }
+  return {
+    name,
+    ...(tree.value !== undefined ? { tree: tree.value } : {}),
+    ...(env.value !== undefined ? { env: env.value } : {}),
+    steps,
+  };
+}
+
+function readSteps(
+  value: unknown,
+  label: string,
+  errors: string[],
+): readonly Step[] | null {
+  if (!isUnknownArray(value) || value.length === 0) {
+    errors.push(`${label} "steps" must be a non-empty array`);
+    return null;
+  }
+  const steps: Step[] = [];
+  for (const [index, raw] of value.entries()) {
+    const stepLabel = `${label} step ${String(index + 1)}`;
+    if (!isRecord(raw)) {
+      errors.push(`${stepLabel} must be an object`);
+      continue;
+    }
+    if (!hasOnlyKeys(raw, STEP_KEYS, stepLabel, errors)) {
+      continue;
+    }
+    const step = readStep(raw, stepLabel, errors);
+    if (step !== null) {
+      steps.push(step);
+    }
+  }
+  return steps.length === value.length ? steps : null;
+}
+
+/** Parse the keys of one run: how the solution is invoked and what it must do. */
+function readStep(
+  value: Readonly<Record<string, unknown>>,
+  label: string,
+  errors: string[],
+): Step | null {
+  const { input, args, expect, exit } = value;
   if (!isOptionalString(input) || !isOptionalString(expect)) {
     errors.push(`${label} "input" and "expect" must be strings`);
     return null;
@@ -384,12 +551,20 @@ function readCase(
     `${label} "timeoutMs"`,
     errors,
   );
+  const expectTree = readTreeSource(
+    value.expectTree,
+    `${label} "expectTree"`,
+    errors,
+  );
+  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
   if (
     env === null ||
     compare === null ||
     stdoutContains === null ||
     stderr === null ||
-    timeoutMs === null
+    timeoutMs === null ||
+    expectTree === null ||
+    ignore === null
   ) {
     return null;
   }
@@ -397,8 +572,11 @@ function readCase(
     errors.push(`${label} "compare" needs an "expect" fixture`);
     return null;
   }
+  if (ignore.value !== undefined && expectTree.value === undefined) {
+    errors.push(`${label} "ignore" needs an "expectTree"`);
+    return null;
+  }
   return {
-    name,
     ...(input !== undefined ? { input } : {}),
     ...(args !== undefined ? { args } : {}),
     ...(env.value !== undefined ? { env: env.value } : {}),
@@ -410,6 +588,8 @@ function readCase(
     ...(exit !== undefined ? { exit } : {}),
     ...(stderr.value !== undefined ? { stderr: stderr.value } : {}),
     ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
+    ...(expectTree.value !== undefined ? { expectTree: expectTree.value } : {}),
+    ...(ignore.value !== undefined ? { ignore: ignore.value } : {}),
   };
 }
 
@@ -462,7 +642,23 @@ function readHttpCase(
     `${label} "timeoutMs"`,
     errors,
   );
-  if (parsedRequest === null || parsedExpect === null || timeoutMs === null) {
+  const expectTree = readTreeSource(
+    value.expectTree,
+    `${label} "expectTree"`,
+    errors,
+  );
+  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
+  if (
+    parsedRequest === null ||
+    parsedExpect === null ||
+    timeoutMs === null ||
+    expectTree === null ||
+    ignore === null
+  ) {
+    return null;
+  }
+  if (ignore.value !== undefined && expectTree.value === undefined) {
+    errors.push(`${label} "ignore" needs an "expectTree"`);
     return null;
   }
   return {
@@ -470,6 +666,8 @@ function readHttpCase(
     request: parsedRequest,
     expect: parsedExpect,
     ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
+    ...(expectTree.value !== undefined ? { expectTree: expectTree.value } : {}),
+    ...(ignore.value !== undefined ? { ignore: ignore.value } : {}),
   };
 }
 

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HttpAcceptance } from '../src/acceptance.ts';
 import { gradeHttpAttempt } from '../src/httpGrade.ts';
+import { parseManifest } from '../src/tree.ts';
+import type { TreeSource } from '../src/tree.ts';
 
 // A small server used as the "solution under test": GET / greets, POST /echo
 // mirrors the request body, anything else is 404. Run via `node solution.ts`
@@ -52,6 +54,35 @@ const OPTIONS_SERVER = [
   "}).listen(Number(process.env.PORT), '127.0.0.1');",
   '',
 ].join('\n');
+
+const TREE_SERVER = [
+  "import { readFileSync, writeFileSync } from 'node:fs';",
+  "import { createServer } from 'node:http';",
+  '',
+  'createServer((req, res) => {',
+  "  if (req.method === 'PUT') {",
+  '    const chunks = [];',
+  "    req.on('data', (chunk) => chunks.push(chunk));",
+  "    req.on('end', () => {",
+  '      writeFileSync(`uploads${req.url}`, Buffer.concat(chunks));',
+  '      res.writeHead(201);',
+  '      res.end();',
+  '    });',
+  '    return;',
+  '  }',
+  '  res.end(readFileSync(`public${req.url}`));',
+  "}).listen(Number(process.env.PORT), '127.0.0.1');",
+  '',
+].join('\n');
+
+/** An inline tree from a manifest. */
+function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
+  const parsed = parseManifest(manifest, 'tree', [], false);
+  if (parsed === null) {
+    throw new Error('invalid test manifest');
+  }
+  return { inline: parsed };
+}
 
 describe('gradeHttpAttempt', () => {
   let root: string;
@@ -284,6 +315,46 @@ describe('gradeHttpAttempt', () => {
         name: 'slow',
         status: 'fail',
         detail: 'request timed out after 200ms',
+      },
+    ]);
+  });
+  it('serves from the spec tree and checks the tree a request leaves', async () => {
+    const { solutionDir, fixturesDir } = await solution(TREE_SERVER);
+    const site = { 'public/index.txt': 'hello\n', 'uploads/': {} };
+    const report = await gradeHttpAttempt(
+      'typescript',
+      solutionDir,
+      fixturesDir,
+      {
+        tree: tree(site),
+        cases: [
+          {
+            name: 'serves',
+            request: { path: '/index.txt' },
+            expect: { body: 'hello\n' },
+          },
+          {
+            name: 'stores',
+            request: { method: 'PUT', path: '/a.txt', body: 'a' },
+            expect: { status: 201 },
+            expectTree: tree({ ...site, 'uploads/a.txt': 'a' }),
+          },
+          {
+            name: 'checks',
+            request: { method: 'PUT', path: '/b.txt', body: 'b' },
+            expect: { status: 201 },
+            expectTree: tree({ ...site, 'uploads/a.txt': 'a' }),
+          },
+        ],
+      },
+    );
+    expect(report.cases).toEqual([
+      { name: 'serves', status: 'pass' },
+      { name: 'stores', status: 'pass' },
+      {
+        name: 'checks',
+        status: 'fail',
+        detail: 'tree does not match (1 extra)\n  extra    uploads/b.txt',
       },
     ]);
   });
