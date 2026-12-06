@@ -1,0 +1,120 @@
+{
+  "tree": "project",
+  "cases": [
+    {
+      "name": "name-star",
+      "args": ["--name", "*.txt", "."],
+      "expect": "name-star.out"
+    },
+    {
+      "name": "name-question",
+      "args": ["--name", "?.txt", "."],
+      "expect": "name-question.out"
+    },
+    {
+      "name": "name-set",
+      "args": ["--name", "c[0-9].log", "."],
+      "expect": "name-set.out"
+    },
+    {
+      "name": "name-negated-set",
+      "args": ["--name", "c[!1].log", "."],
+      "expect": "name-negated-set.out"
+    },
+    {
+      "name": "iname",
+      "args": ["--iname", "*.TXT", "."],
+      "expect": "iname.out"
+    },
+    {
+      "name": "type-d",
+      "args": ["--type", "d", "."],
+      "expect": "type-d.out"
+    },
+    {
+      "name": "files-at-depth-1",
+      "args": ["--type", "f", "--max-depth", "1", "."],
+      "expect": "files-depth-1.out"
+    },
+    {
+      "name": "name-matches-directory",
+      "args": ["--name", "txt", "."],
+      "expect": "name-directory.out"
+    },
+    {
+      "name": "depth-2",
+      "args": ["--name", "*.md", "--max-depth", "2", "."],
+      "expect": "depth-2.out"
+    },
+    {
+      "name": "subdirectory",
+      "args": ["--name", "*.txt", "docs"],
+      "expect": "subdirectory.out"
+    },
+    {
+      "name": "everything",
+      "args": ["."],
+      "expect": "everything.out"
+    },
+    {
+      "name": "no-match",
+      "args": ["--name", "*.pdf", "."],
+      "expect": "empty.out",
+      "exit": 1
+    },
+    {
+      "name": "missing-root",
+      "args": ["--name", "*.txt"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "extra-argument",
+      "args": [".", "docs"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "unknown-option",
+      "args": ["--size", "1", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "missing-value",
+      "args": [".", "--name"],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "name-and-iname",
+      "args": ["--name", "a*", "--iname", "b*", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "bad-type",
+      "args": ["--type", "l", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "zero-depth",
+      "args": ["--max-depth", "0", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "bad-depth",
+      "args": ["--max-depth", "1x", "."],
+      "expect": "empty.out",
+      "exit": 2
+    },
+    {
+      "name": "root-not-found",
+      "args": ["--name", "*", "nope"],
+      "expect": "empty.out",
+      "exit": 1
+    }
+  ]
+}

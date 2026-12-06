@@ -1,0 +1,28 @@
+{
+  "app.log": {
+    "mtime": "2024-02-28T12:00:00Z"
+  },
+  "app.log.1": {
+    "mtime": "2024-01-15T00:00:00Z"
+  },
+  "boundary.log": {
+    "mtime": "2024-03-01T00:00:00Z"
+  },
+  "debug.log": {
+    "mtime": "2024-03-01T02:00:00Z"
+  },
+  "empty.log": {
+    "mtime": "2024-03-02T00:00:00Z"
+  },
+  "recent.log": {
+    "mtime": "2024-03-05T09:30:00Z"
+  },
+  "archive/2023/": {},
+  "cache/": {
+    "mtime": "2024-03-03T00:00:00Z"
+  },
+  "tmp/": {},
+  "link.log": {
+    "symlink": "debug.log"
+  }
+}

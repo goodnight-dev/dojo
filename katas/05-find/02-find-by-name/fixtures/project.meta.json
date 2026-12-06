@@ -1,0 +1,9 @@
+{
+  "empty/": {},
+  "link-a.txt": {
+    "symlink": "a.txt"
+  },
+  "link-docs": {
+    "symlink": "docs"
+  }
+}
