@@ -10,7 +10,7 @@ import {
   scaffoldFiles,
   scaffoldKata,
 } from '../src/scaffold.ts';
-import type { ScaffoldContext } from '../src/scaffold.ts';
+import type { ScaffoldContext, ScaffoldFile } from '../src/scaffold.ts';
 
 const ALL: readonly Language[] = ['typescript', 'python', 'perl'];
 const CONTEXT: ScaffoldContext = {
@@ -162,6 +162,59 @@ describe('scaffoldFiles (http)', () => {
   });
 });
 
+describe('scaffoldFiles (bare)', () => {
+  function entrypoint(context: ScaffoldContext, language: Language): string {
+    const file = scaffoldFiles(context, language, { bare: true }).find(
+      (candidate) => candidate.name.startsWith('solution.'),
+    );
+    if (file === undefined) {
+      throw new Error(`no entrypoint for ${language}`);
+    }
+    return file.contents;
+  }
+
+  function header(prefix: string, run: string): string {
+    return [
+      `${prefix} 01-io/01-read-a-file: Read a File`,
+      `${prefix} Prompt: katas/01-io/01-read-a-file/kata.md`,
+      `${prefix} Run: ${run}`,
+      '',
+    ].join('\n');
+  }
+
+  it('leaves only the header comment in each entrypoint', () => {
+    expect(entrypoint(CONTEXT, 'typescript')).toBe(
+      header('//', 'node solution.ts'),
+    );
+    expect(entrypoint(CONTEXT, 'python')).toBe(
+      header('#', 'python solution.py'),
+    );
+    expect(entrypoint(CONTEXT, 'perl')).toBe(
+      `#!/usr/bin/env perl\n${header('#', 'perl solution.pl')}`,
+    );
+  });
+
+  it('writes no server for an http kata, but says how to run one', () => {
+    for (const language of ALL) {
+      const contents = entrypoint(HTTP_CONTEXT, language);
+      expect(contents).toContain('Run: PORT=8080 ');
+      expect(contents).not.toMatch(/createServer|HTTPServer|HTTP::Daemon/);
+    }
+  });
+
+  it('keeps every manifest as a full scaffold writes it', () => {
+    for (const context of [CONTEXT, HTTP_CONTEXT]) {
+      for (const language of ALL) {
+        const manifests = (bare: boolean): readonly ScaffoldFile[] =>
+          scaffoldFiles(context, language, { bare }).filter(
+            (file) => !file.name.startsWith('solution.'),
+          );
+        expect(manifests(true)).toEqual(manifests(false));
+      }
+    }
+  });
+});
+
 describe('scaffoldKata', () => {
   let dest: string;
 
@@ -179,6 +232,22 @@ describe('scaffoldKata', () => {
     expect(result.skipped).toEqual([]);
     const solution = await readFile(join(dest, 'perl', 'solution.pl'), 'utf8');
     expect(solution).toContain('use v5.42;');
+  });
+
+  it('writes bare entrypoints when asked', async () => {
+    await scaffoldKata(CONTEXT, ['python'], dest, { bare: true });
+    const solution = await readFile(
+      join(dest, 'python', 'solution.py'),
+      'utf8',
+    );
+    expect(solution).toBe(
+      [
+        '# 01-io/01-read-a-file: Read a File',
+        '# Prompt: katas/01-io/01-read-a-file/kata.md',
+        '# Run: python solution.py',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('skips an existing language directory without clobbering it', async () => {

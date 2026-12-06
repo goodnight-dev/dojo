@@ -12,6 +12,14 @@ export interface ScaffoldContext {
   readonly kind: Kind;
 }
 
+export interface ScaffoldOptions {
+  /**
+   * Give each entrypoint only its header comment, for a closed-book solve:
+   * the `main` skeleton, or an http kata's server, is left to memory.
+   */
+  readonly bare?: boolean;
+}
+
 export interface ScaffoldFile {
   readonly name: string;
   readonly contents: string;
@@ -70,14 +78,16 @@ export function resolveLanguages(
 export function scaffoldFiles(
   context: ScaffoldContext,
   language: Language,
+  options: ScaffoldOptions = {},
 ): readonly ScaffoldFile[] {
+  const bare = options.bare ?? false;
   switch (language) {
     case 'typescript':
-      return typescriptFiles(context);
+      return typescriptFiles(context, bare);
     case 'python':
-      return pythonFiles(context);
+      return pythonFiles(context, bare);
     case 'perl':
-      return perlFiles(context);
+      return perlFiles(context, bare);
   }
 }
 
@@ -90,6 +100,7 @@ export async function scaffoldKata(
   context: ScaffoldContext,
   languages: readonly Language[],
   destDir: string,
+  options: ScaffoldOptions = {},
 ): Promise<ScaffoldResult> {
   const created: ScaffoldEntry[] = [];
   const skipped: ScaffoldEntry[] = [];
@@ -100,7 +111,7 @@ export async function scaffoldKata(
       continue;
     }
     await mkdir(dir, { recursive: true });
-    for (const file of scaffoldFiles(context, language)) {
+    for (const file of scaffoldFiles(context, language, options)) {
       await writeFile(join(dir, file.name), file.contents, 'utf8');
     }
     created.push({ language, dir });
@@ -108,11 +119,18 @@ export async function scaffoldKata(
   return { created, skipped };
 }
 
-function typescriptFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  const solution =
-    context.kind === 'http'
-      ? typescriptHttpSolution(context)
-      : typescriptStdioSolution(context);
+function typescriptFiles(
+  context: ScaffoldContext,
+  bare: boolean,
+): readonly ScaffoldFile[] {
+  let solution: string;
+  if (bare) {
+    solution = `${comment(context, '//', runLine(context, 'node solution.ts'))}\n`;
+  } else if (context.kind === 'http') {
+    solution = typescriptHttpSolution(context);
+  } else {
+    solution = typescriptStdioSolution(context);
+  }
   const manifest = `{
   "name": "${packageName(context.id)}",
   "version": "0.0.0",
@@ -167,11 +185,18 @@ server.listen(port, '127.0.0.1');
 `;
 }
 
-function pythonFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  const solution =
-    context.kind === 'http'
-      ? pythonHttpSolution(context)
-      : pythonStdioSolution(context);
+function pythonFiles(
+  context: ScaffoldContext,
+  bare: boolean,
+): readonly ScaffoldFile[] {
+  let solution: string;
+  if (bare) {
+    solution = `${comment(context, '#', runLine(context, 'python solution.py'))}\n`;
+  } else if (context.kind === 'http') {
+    solution = pythonHttpSolution(context);
+  } else {
+    solution = pythonStdioSolution(context);
+  }
   const manifest = `[project]
 name = "${packageName(context.id)}"
 version = "0.0.0"
@@ -223,16 +248,25 @@ if __name__ == "__main__":
 `;
 }
 
-function perlFiles(context: ScaffoldContext): readonly ScaffoldFile[] {
-  if (context.kind === 'http') {
-    return [
-      { name: 'cpanfile', contents: PERL_HTTP_CPANFILE },
-      { name: 'solution.pl', contents: perlHttpSolution(context) },
-    ];
+function perlFiles(
+  context: ScaffoldContext,
+  bare: boolean,
+): readonly ScaffoldFile[] {
+  const http = context.kind === 'http';
+  let solution: string;
+  if (bare) {
+    solution = `#!/usr/bin/env perl\n${comment(context, '#', runLine(context, 'perl solution.pl'))}\n`;
+  } else if (http) {
+    solution = perlHttpSolution(context);
+  } else {
+    solution = perlStdioSolution(context);
   }
   return [
-    { name: 'cpanfile', contents: PERL_STDIO_CPANFILE },
-    { name: 'solution.pl', contents: perlStdioSolution(context) },
+    {
+      name: 'cpanfile',
+      contents: http ? PERL_HTTP_CPANFILE : PERL_STDIO_CPANFILE,
+    },
+    { name: 'solution.pl', contents: solution },
   ];
 }
 
@@ -299,6 +333,11 @@ function comment(
   ]
     .map((line) => `${prefix} ${line}`)
     .join('\n');
+}
+
+/** The command that runs an entrypoint by hand; a server needs a port. */
+function runLine(context: ScaffoldContext, command: string): string {
+  return context.kind === 'http' ? `PORT=8080 ${command}` : command;
 }
 
 function packageName(id: string): string {

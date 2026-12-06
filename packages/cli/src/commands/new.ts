@@ -10,13 +10,16 @@ export async function create(argv: readonly string[]): Promise<number> {
     args: [...argv],
     options: {
       language: { type: 'string', short: 'l', multiple: true },
+      bare: { type: 'boolean' },
     },
     allowPositionals: true,
   });
 
   const id = positionals[0];
   if (id === undefined) {
-    process.stderr.write('usage: dojo new <kata-id> [--language <lang>]\n');
+    process.stderr.write(
+      'usage: dojo new <kata-id> [--language <lang>] [--bare]\n',
+    );
     return 2;
   }
 
@@ -46,6 +49,7 @@ export async function create(argv: readonly string[]): Promise<number> {
     { id: kata.id, title: kata.meta.title, kind: kata.meta.kind },
     selection.languages,
     destDir,
+    { bare: values.bare ?? false },
   );
 
   for (const entry of created) {

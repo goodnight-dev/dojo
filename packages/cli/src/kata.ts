@@ -163,6 +163,40 @@ export function parseSections(body: string): readonly string[] {
   return sections;
 }
 
+/**
+ * A kata body without the named sections, each running from its `## `
+ * heading to the next one or the end. A `## ` line inside a fenced code
+ * block is not a heading. Everything else is kept as it was.
+ */
+export function omitSections(body: string, names: readonly string[]): string {
+  const omitted = new Set(names);
+  const kept: string[] = [];
+  let fence: string | null = null;
+  let skipping = false;
+  for (const line of body.split('\n')) {
+    if (fence === null) {
+      const heading = /^##\s+(.+?)\s*$/.exec(line)?.[1];
+      if (heading !== undefined) {
+        skipping = omitted.has(heading);
+      }
+      fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? null;
+    } else if (closesFence(line, fence)) {
+      fence = null;
+    }
+    if (!skipping) {
+      kept.push(line);
+    }
+  }
+  return kept.join('\n');
+}
+
+/** Whether `line` closes a code block opened by `fence`, such as "```". */
+function closesFence(line: string, fence: string): boolean {
+  const marker = fence.charAt(0);
+  const run = /^ {0,3}(`+|~+)\s*$/.exec(line)?.[1];
+  return run?.startsWith(marker) === true && run.length >= fence.length;
+}
+
 function parseOrError(source: string): Frontmatter | string {
   try {
     return parseFrontmatter(source);
