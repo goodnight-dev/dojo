@@ -1,16 +1,22 @@
 import { parseArgs } from 'node:util';
 
-import { loadKata } from '../kata.ts';
+import { loadKata, omitSections } from '../kata.ts';
 import { katasDir } from '../paths.ts';
 
+/** The sections a closed-book solve goes without. */
+const CLOSED_BOOK_HIDDEN = ['Stretch Goals', 'References'] as const;
+
 export async function show(argv: readonly string[]): Promise<number> {
-  const { positionals } = parseArgs({
+  const { values, positionals } = parseArgs({
     args: [...argv],
+    options: {
+      closed: { type: 'boolean' },
+    },
     allowPositionals: true,
   });
   const id = positionals[0];
   if (id === undefined) {
-    process.stderr.write('usage: dojo show <kata-id>\n');
+    process.stderr.write('usage: dojo show <kata-id> [--closed]\n');
     return 2;
   }
 
@@ -38,6 +44,8 @@ export async function show(argv: readonly string[]): Promise<number> {
   if (meta.services.length > 0) {
     out.write(`services:  ${meta.services.join(', ')}\n`);
   }
-  out.write(`\n${body}\n`);
+  const text =
+    values.closed === true ? omitSections(body, CLOSED_BOOK_HIDDEN) : body;
+  out.write(`\n${text}\n`);
   return 0;
 }

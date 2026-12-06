@@ -41,10 +41,10 @@ Commands:
   grade [kata-id] [--language <lang>] [--solutions]
   lint
   list [--kind <k>] [--belt <b>] [--topic <t>] [--lang <l>] [--ids]
-  new <kata-id> [--language <lang>]
+  new <kata-id> [--language <lang>] [--bare]
   next [--skip]
   promote <kata-id> [--language <lang>] [--force]
-  show <kata-id>
+  show <kata-id> [--closed]
   validate [kata-id]
 `;
 
