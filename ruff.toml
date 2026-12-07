@@ -3,6 +3,11 @@
 target-version = "py314"
 line-length = 80
 respect-gitignore = false
+# With respect-gitignore off, Ruff would also walk these local directories:
+# .claude/ holds tool state, including git worktrees that are full checkouts
+# of this repository, .planning/ holds planning notes, and .tmp/ holds
+# temporary output.
+extend-exclude = [".claude", ".planning", ".tmp"]
 
 [lint]
 # "As strict as possible": enable every rule, then opt out of the handful
