@@ -36,6 +36,9 @@ mat/*
 # Temporary output
 .tmp/
 
+# Agent worktrees and local settings
+.claude/
+
 # OS / editor
 .DS_Store
 *.swp
