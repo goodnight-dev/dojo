@@ -22,6 +22,8 @@ const EXCLUDED_DIRS = new Set([
   // Local tool state, including git worktrees that are full checkouts of this
   // repository.
   '.claude',
+  // Local planning notes, which git ignores.
+  '.planning',
 ]);
 
 export type Mode = 'lint' | 'format';

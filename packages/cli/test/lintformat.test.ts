@@ -130,11 +130,12 @@ function writeSources(dir: string): void {
 }
 
 describe('findTargets', () => {
-  it('skips .claude/ but still walks mat/', async () => {
+  it('skips .claude/ and .planning/ but still walks mat/', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dojo-targets-'));
     try {
       writeSources(root);
       writeSources(join(root, '.claude', 'worktrees', 'x'));
+      writeSources(join(root, '.planning'));
       expect(await findTargets(root)).toEqual({
         perlFiles: ['mat/solution.pl'],
         tsProjects: ['mat/tsconfig.json'],
