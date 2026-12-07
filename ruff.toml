@@ -3,6 +3,9 @@
 target-version = "py314"
 line-length = 80
 respect-gitignore = false
+# .claude/ holds local tool state, including git worktrees that are full
+# checkouts of this repository; with respect-gitignore off, Ruff walks it.
+extend-exclude = [".claude"]
 
 [lint]
 # "As strict as possible": enable every rule, then opt out of the handful
