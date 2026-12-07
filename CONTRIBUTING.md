@@ -96,3 +96,14 @@ lane per language plus a grading job (see the
 [README](README.md#continuous-integration)); keep it green. The pull
 request template lists the checks to confirm before you ask for
 review.
+
+Pull requests merge with a merge commit, the only method this
+repository allows, so every commit on the branch lands on `main` as it
+is: keep each one clean. A ruleset on `main` enforces the rest, with
+no bypass:
+
+- Every commit is signed, and GitHub shows it as **Verified** (see
+  [Signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)).
+- The four CI jobs, `typescript`, `python`, `perl`, and `grade`, pass
+  on a branch that is up to date with `main`.
+- Every review thread is resolved.
