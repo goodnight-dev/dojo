@@ -19,6 +19,9 @@ const EXCLUDED_DIRS = new Set([
   '.ruff_cache',
   '.mypy_cache',
   '.pnpm-store',
+  // Local tool state, including git worktrees that are full checkouts of this
+  // repository.
+  '.claude',
 ]);
 
 export type Mode = 'lint' | 'format';

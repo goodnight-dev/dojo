@@ -1,7 +1,11 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { Targets, Task } from '../src/lintformat.ts';
-import { buildTasks, runTasks } from '../src/lintformat.ts';
+import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
 import type { RunOutcome } from '../src/process.ts';
 
 function outcome(code: number | null): RunOutcome {
@@ -113,5 +117,31 @@ describe('runTasks', () => {
     );
     expect(code).toBe(1);
     expect(out).toContain('FAIL b');
+  });
+});
+
+/** Write a TypeScript project, a Python file, and a Perl file in `dir/mat`. */
+function writeSources(dir: string): void {
+  const mat = join(dir, 'mat');
+  mkdirSync(mat, { recursive: true });
+  writeFileSync(join(mat, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(mat, 'solution.py'), '');
+  writeFileSync(join(mat, 'solution.pl'), '');
+}
+
+describe('findTargets', () => {
+  it('skips .claude/ but still walks mat/', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dojo-targets-'));
+    try {
+      writeSources(root);
+      writeSources(join(root, '.claude', 'worktrees', 'x'));
+      expect(await findTargets(root)).toEqual({
+        perlFiles: ['mat/solution.pl'],
+        tsProjects: ['mat/tsconfig.json'],
+        pyFiles: ['mat/solution.py'],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
