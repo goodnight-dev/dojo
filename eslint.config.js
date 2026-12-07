@@ -6,8 +6,8 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   // .claude/ holds local tool state, including git worktrees that are full
-  // checkouts of this repository.
-  { ignores: ['**/dist/**', 'coverage/**', '.claude/'] },
+  // checkouts of this repository, and .planning/ holds local planning notes.
+  { ignores: ['**/dist/**', 'coverage/**', '.claude/', '.planning/'] },
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
