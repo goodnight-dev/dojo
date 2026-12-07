@@ -4,5 +4,6 @@ pnpm-lock.yaml
 mat/
 .claude/
 .planning/
+.tmp/
 **/test/fixtures/**
 katas/**/fixtures/**

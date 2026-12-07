@@ -33,6 +33,9 @@ mat/*
 # Local planning / cross-session context
 .planning/
 
+# Temporary output
+.tmp/
+
 # OS / editor
 .DS_Store
 *.swp

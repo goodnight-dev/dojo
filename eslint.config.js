@@ -5,9 +5,10 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  // .claude/ holds local tool state, including git worktrees that are full
-  // checkouts of this repository, and .planning/ holds local planning notes.
-  { ignores: ['**/dist/**', 'coverage/**', '.claude/', '.planning/'] },
+  // Local directories, not repository content: .claude/ holds tool state,
+  // including git worktrees that are full checkouts of this repository;
+  // .planning/ holds planning notes; .tmp/ holds temporary output.
+  { ignores: ['**/dist/**', 'coverage/**', '.claude/', '.planning/', '.tmp/'] },
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',

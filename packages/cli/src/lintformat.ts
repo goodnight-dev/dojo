@@ -24,6 +24,8 @@ const EXCLUDED_DIRS = new Set([
   '.claude',
   // Local planning notes, which git ignores.
   '.planning',
+  // Temporary output, which git ignores.
+  '.tmp',
 ]);
 
 export type Mode = 'lint' | 'format';
