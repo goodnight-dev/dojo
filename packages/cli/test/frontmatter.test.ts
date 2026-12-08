@@ -4,7 +4,7 @@ import { FrontmatterError, parseFrontmatter } from '../src/frontmatter.ts';
 
 describe('parseFrontmatter', () => {
   it('parses scalars, arrays, and null', () => {
-    const { data, body } = parseFrontmatter(
+    const { body, data } = parseFrontmatter(
       [
         '---',
         'title: Read a File',
@@ -31,6 +31,6 @@ describe('parseFrontmatter', () => {
   it('throws on a malformed line', () => {
     expect(() =>
       parseFrontmatter(['---', 'not-a-pair', '---'].join('\n')),
-    ).toThrow(/key: value/);
+    ).toThrow(/key: value/u);
   });
 });

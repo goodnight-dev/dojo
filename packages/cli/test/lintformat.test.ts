@@ -1,24 +1,24 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import type { Targets, Task } from '../src/lintformat.ts';
-import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
 import type { RunOutcome } from '../src/process.ts';
 
-function outcome(code: number | null): RunOutcome {
+import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
+
+function outcome(code: null | number): RunOutcome {
   return {
     code,
-    stdout: Buffer.alloc(0),
     stderr: Buffer.alloc(0),
+    stdout: Buffer.alloc(0),
     timedOut: false,
   };
 }
 
 describe('buildTasks', () => {
-  const empty: Targets = { perlFiles: [], tsProjects: [], pyFiles: [] };
+  const empty: Targets = { perlFiles: [], pyFiles: [], tsProjects: [] };
 
   it('lint runs just eslint and ruff when there are no typed sources', () => {
     expect(buildTasks('lint', empty).map((task) => task.label)).toEqual([
@@ -44,8 +44,8 @@ describe('buildTasks', () => {
   it('lint adds a tsc task per project and a mypy task per file', () => {
     const tasks = buildTasks('lint', {
       perlFiles: [],
-      tsProjects: ['packages/cli/tsconfig.json'],
       pyFiles: ['solutions/x/python/solution.py'],
+      tsProjects: ['packages/cli/tsconfig.json'],
     });
     const labels = tasks.map((task) => task.label);
     expect(labels).toContain('tsc packages/cli/tsconfig.json');
@@ -88,8 +88,8 @@ describe('buildTasks', () => {
 
 describe('runTasks', () => {
   const tasks: readonly Task[] = [
-    { label: 'a', command: 'x', args: [] },
-    { label: 'b', command: 'y', args: [] },
+    { args: [], command: 'x', label: 'a' },
+    { args: [], command: 'y', label: 'b' },
   ];
 
   it('passes when every task exits zero', async () => {
@@ -139,11 +139,11 @@ describe('findTargets', () => {
       writeSources(join(root, '.tmp'));
       expect(await findTargets(root)).toEqual({
         perlFiles: ['mat/solution.pl'],
-        tsProjects: ['mat/tsconfig.json'],
         pyFiles: ['mat/solution.py'],
+        tsProjects: ['mat/tsconfig.json'],
       });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 });

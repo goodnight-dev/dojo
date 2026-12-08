@@ -1,15 +1,29 @@
+import { kebabCase } from '@goodnight-dev/string';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { kebabCase } from '@goodnight-dev/string';
+import type { Kind, Language } from './kata.ts';
 
 import { LANGUAGES } from './kata.ts';
-import type { Kind, Language } from './kata.ts';
+
+export type LanguageSelection =
+  | { readonly error: string; readonly ok: false }
+  | { readonly languages: readonly Language[]; readonly ok: true };
 
 export interface ScaffoldContext {
   readonly id: string;
-  readonly title: string;
   readonly kind: Kind;
+  readonly title: string;
+}
+
+export interface ScaffoldEntry {
+  readonly dir: string;
+  readonly language: Language;
+}
+
+export interface ScaffoldFile {
+  readonly contents: string;
+  readonly name: string;
 }
 
 export interface ScaffoldOptions {
@@ -20,24 +34,10 @@ export interface ScaffoldOptions {
   readonly bare?: boolean;
 }
 
-export interface ScaffoldFile {
-  readonly name: string;
-  readonly contents: string;
-}
-
-export interface ScaffoldEntry {
-  readonly language: Language;
-  readonly dir: string;
-}
-
 export interface ScaffoldResult {
   readonly created: readonly ScaffoldEntry[];
   readonly skipped: readonly ScaffoldEntry[];
 }
-
-export type LanguageSelection =
-  | { readonly ok: true; readonly languages: readonly Language[] }
-  | { readonly ok: false; readonly error: string };
 
 /**
  * Decide which languages to scaffold. With no explicit request, scaffold
@@ -50,27 +50,27 @@ export function resolveLanguages(
   requested: readonly string[],
 ): LanguageSelection {
   if (requested.length === 0) {
-    return { ok: true, languages: declared };
+    return { languages: declared, ok: true };
   }
   const declaredSet = new Set<string>(declared);
   for (const name of requested) {
     if (!isLanguage(name)) {
       return {
-        ok: false,
         error: `unknown language "${name}"; known: ${LANGUAGES.join(', ')}`,
+        ok: false,
       };
     }
     if (!declaredSet.has(name)) {
       return {
-        ok: false,
         error: `kata does not list language "${name}"; declared: ${declared.join(', ')}`,
+        ok: false,
       };
     }
   }
   const requestedSet = new Set<string>(requested);
   return {
-    ok: true,
     languages: declared.filter((lang) => requestedSet.has(lang)),
+    ok: true,
   };
 }
 
@@ -80,15 +80,12 @@ export function scaffoldFiles(
   language: Language,
   options: ScaffoldOptions = {},
 ): readonly ScaffoldFile[] {
-  const bare = options.bare ?? false;
-  switch (language) {
-    case 'typescript':
-      return typescriptFiles(context, bare);
-    case 'python':
-      return pythonFiles(context, bare);
-    case 'perl':
-      return perlFiles(context, bare);
-  }
+  const files = {
+    perl: perlFiles,
+    python: pythonFiles,
+    typescript: typescriptFiles,
+  };
+  return files[language](context, options.bare ?? false);
 }
 
 /**
@@ -107,145 +104,16 @@ export async function scaffoldKata(
   for (const language of languages) {
     const dir = join(destDir, language);
     if (await pathExists(dir)) {
-      skipped.push({ language, dir });
+      skipped.push({ dir, language });
       continue;
     }
     await mkdir(dir, { recursive: true });
     for (const file of scaffoldFiles(context, language, options)) {
       await writeFile(join(dir, file.name), file.contents, 'utf8');
     }
-    created.push({ language, dir });
+    created.push({ dir, language });
   }
   return { created, skipped };
-}
-
-function typescriptFiles(
-  context: ScaffoldContext,
-  bare: boolean,
-): readonly ScaffoldFile[] {
-  let solution: string;
-  if (bare) {
-    solution = `${comment(context, '//', runLine(context, 'node solution.ts'))}\n`;
-  } else if (context.kind === 'http') {
-    solution = typescriptHttpSolution(context);
-  } else {
-    solution = typescriptStdioSolution(context);
-  }
-  const manifest = `{
-  "name": "${packageName(context.id)}",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module"
-}
-`;
-  const tsconfig = `{
-  "extends": "../../../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"]
-  },
-  "include": ["solution.ts"]
-}
-`;
-  return [
-    { name: 'package.json', contents: manifest },
-    { name: 'tsconfig.json', contents: tsconfig },
-    { name: 'solution.ts', contents: solution },
-  ];
-}
-
-function typescriptStdioSolution(context: ScaffoldContext): string {
-  return `${comment(context, '//', 'node solution.ts')}
-
-async function main(): Promise<void> {
-  // TODO: solve the kata
-}
-
-await main();
-`;
-}
-
-function typescriptHttpSolution(context: ScaffoldContext): string {
-  return `${comment(context, '//', 'PORT=8080 node solution.ts')}
-import { createServer } from 'node:http';
-
-const port = Number(process.env.PORT);
-
-const server = createServer((req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
-    // TODO: respond as the kata requires
-    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('TODO\\n');
-    return;
-  }
-  res.writeHead(404);
-  res.end();
-});
-
-server.listen(port, '127.0.0.1');
-`;
-}
-
-function pythonFiles(
-  context: ScaffoldContext,
-  bare: boolean,
-): readonly ScaffoldFile[] {
-  let solution: string;
-  if (bare) {
-    solution = `${comment(context, '#', runLine(context, 'python solution.py'))}\n`;
-  } else if (context.kind === 'http') {
-    solution = pythonHttpSolution(context);
-  } else {
-    solution = pythonStdioSolution(context);
-  }
-  const manifest = `[project]
-name = "${packageName(context.id)}"
-version = "0.0.0"
-requires-python = ">=3.14"
-dependencies = []
-`;
-  return [
-    { name: 'pyproject.toml', contents: manifest },
-    { name: 'solution.py', contents: solution },
-  ];
-}
-
-function pythonStdioSolution(context: ScaffoldContext): string {
-  return `${comment(context, '#', 'python solution.py')}
-
-
-def main() -> None:
-    # TODO: solve the kata
-    pass
-
-
-if __name__ == "__main__":
-    main()
-`;
-}
-
-function pythonHttpSolution(context: ScaffoldContext): string {
-  return `${comment(context, '#', 'PORT=8080 python solution.py')}
-import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
-
-
-class Handler(BaseHTTPRequestHandler):
-    # http.server dispatches to a method named do_<HTTP-VERB>.
-    def do_GET(self) -> None:
-        # TODO: respond as the kata requires
-        self.send_response(404)
-        self.end_headers()
-
-
-def main() -> None:
-    port = int(os.environ["PORT"])
-    server = HTTPServer(("127.0.0.1", port), Handler)
-    server.serve_forever()
-
-
-if __name__ == "__main__":
-    main()
-`;
 }
 
 function perlFiles(
@@ -263,26 +131,11 @@ function perlFiles(
   }
   return [
     {
-      name: 'cpanfile',
       contents: http ? PERL_HTTP_CPANFILE : PERL_STDIO_CPANFILE,
+      name: 'cpanfile',
     },
-    { name: 'solution.pl', contents: solution },
+    { contents: solution, name: 'solution.pl' },
   ];
-}
-
-function perlStdioSolution(context: ScaffoldContext): string {
-  return `#!/usr/bin/env perl
-${comment(context, '#', 'perl solution.pl')}
-
-use v5.42;
-
-# TODO: solve the kata
-sub main {
-    return 0;
-}
-
-main();
-`;
 }
 
 function perlHttpSolution(context: ScaffoldContext): string {
@@ -313,6 +166,150 @@ main();
 `;
 }
 
+function perlStdioSolution(context: ScaffoldContext): string {
+  return `#!/usr/bin/env perl
+${comment(context, '#', 'perl solution.pl')}
+
+use v5.42;
+
+# TODO: solve the kata
+sub main {
+    return 0;
+}
+
+main();
+`;
+}
+
+function pythonFiles(
+  context: ScaffoldContext,
+  bare: boolean,
+): readonly ScaffoldFile[] {
+  let solution: string;
+  if (bare) {
+    solution = `${comment(context, '#', runLine(context, 'python solution.py'))}\n`;
+  } else if (context.kind === 'http') {
+    solution = pythonHttpSolution(context);
+  } else {
+    solution = pythonStdioSolution(context);
+  }
+  const manifest = `[project]
+name = "${packageName(context.id)}"
+version = "0.0.0"
+requires-python = ">=3.14"
+dependencies = []
+`;
+  return [
+    { contents: manifest, name: 'pyproject.toml' },
+    { contents: solution, name: 'solution.py' },
+  ];
+}
+
+function pythonHttpSolution(context: ScaffoldContext): string {
+  return `${comment(context, '#', 'PORT=8080 python solution.py')}
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    # http.server dispatches to a method named do_<HTTP-VERB>.
+    def do_GET(self) -> None:
+        # TODO: respond as the kata requires
+        self.send_response(404)
+        self.end_headers()
+
+
+def main() -> None:
+    port = int(os.environ["PORT"])
+    server = HTTPServer(("127.0.0.1", port), Handler)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
+`;
+}
+
+function pythonStdioSolution(context: ScaffoldContext): string {
+  return `${comment(context, '#', 'python solution.py')}
+
+
+def main() -> None:
+    # TODO: solve the kata
+    pass
+
+
+if __name__ == "__main__":
+    main()
+`;
+}
+
+function typescriptFiles(
+  context: ScaffoldContext,
+  bare: boolean,
+): readonly ScaffoldFile[] {
+  let solution: string;
+  if (bare) {
+    solution = `${comment(context, '//', runLine(context, 'node solution.ts'))}\n`;
+  } else if (context.kind === 'http') {
+    solution = typescriptHttpSolution(context);
+  } else {
+    solution = typescriptStdioSolution(context);
+  }
+  const manifest = `{
+  "name": "${packageName(context.id)}",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module"
+}
+`;
+  const tsconfig = `{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["solution.ts"]
+}
+`;
+  return [
+    { contents: manifest, name: 'package.json' },
+    { contents: tsconfig, name: 'tsconfig.json' },
+    { contents: solution, name: 'solution.ts' },
+  ];
+}
+
+function typescriptHttpSolution(context: ScaffoldContext): string {
+  return `${comment(context, '//', 'PORT=8080 node solution.ts')}
+import { createServer } from 'node:http';
+
+const port = Number(process.env.PORT);
+
+const server = createServer((req, res) => {
+  if (req.method === 'GET' && req.url === '/') {
+    // TODO: respond as the kata requires
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('TODO\\n');
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+
+server.listen(port, '127.0.0.1');
+`;
+}
+
+function typescriptStdioSolution(context: ScaffoldContext): string {
+  return `${comment(context, '//', 'node solution.ts')}
+
+async function main(): Promise<void> {
+  // TODO: solve the kata
+}
+
+await main();
+`;
+}
+
 const PERL_STDIO_CPANFILE = `# Declare this kata's CPAN dependencies here, then run: cpm install
 # Core modules need no entry.
 `;
@@ -335,17 +332,12 @@ function comment(
     .join('\n');
 }
 
-/** The command that runs an entrypoint by hand; a server needs a port. */
-function runLine(context: ScaffoldContext, command: string): string {
-  return context.kind === 'http' ? `PORT=8080 ${command}` : command;
+function isLanguage(value: string): value is Language {
+  return (LANGUAGES as readonly string[]).includes(value);
 }
 
 function packageName(id: string): string {
   return `dojo-${kebabCase(id)}`;
-}
-
-function isLanguage(value: string): value is Language {
-  return (LANGUAGES as readonly string[]).includes(value);
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -355,4 +347,9 @@ async function pathExists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The command that runs an entrypoint by hand; a server needs a port. */
+function runLine(context: ScaffoldContext, command: string): string {
+  return context.kind === 'http' ? `PORT=8080 ${command}` : command;
 }

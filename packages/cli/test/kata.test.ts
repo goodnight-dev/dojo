@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-import { discoverKatas, omitSections } from '../src/kata.ts';
 import type { KataResult } from '../src/kata.ts';
+
+import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
 const fixturesDir = fileURLToPath(new URL('./fixtures/katas', import.meta.url));
 
@@ -25,6 +25,26 @@ describe('discoverKatas', () => {
     const badMeta = byId.get('01-sample/03-bad-meta');
     expect(badMeta?.kata).toBeNull();
     expect(badMeta?.errors.join(' ')).toContain('kind');
+  });
+});
+
+describe('parseSections', () => {
+  it('reads each "## " heading, trimmed, and nothing else', () => {
+    const body = [
+      '## Problem',
+      '##\tTabbed  ',
+      '## Windows line\r',
+      '## ',
+      '### Deeper',
+      '##Squeezed',
+      'text ## inline',
+    ].join('\n');
+    expect(parseSections(body)).toEqual([
+      'Problem',
+      'Tabbed',
+      'Windows line',
+      '',
+    ]);
   });
 });
 

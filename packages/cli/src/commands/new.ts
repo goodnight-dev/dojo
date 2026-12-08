@@ -6,13 +6,13 @@ import { findRepoRoot, katasDir, matDir } from '../paths.ts';
 import { resolveLanguages, scaffoldKata } from '../scaffold.ts';
 
 export async function create(argv: readonly string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
     args: [...argv],
     options: {
-      language: { type: 'string', short: 'l', multiple: true },
       bare: { type: 'boolean' },
+      language: { multiple: true, short: 'l', type: 'string' },
     },
-    allowPositionals: true,
   });
 
   const id = positionals[0];
@@ -46,7 +46,7 @@ export async function create(argv: readonly string[]): Promise<number> {
 
   const destDir = join(matDir(root), kata.chapter, kata.slug);
   const { created, skipped } = await scaffoldKata(
-    { id: kata.id, title: kata.meta.title, kind: kata.meta.kind },
+    { id: kata.id, kind: kata.meta.kind, title: kata.meta.title },
     selection.languages,
     destDir,
     { bare: values.bare ?? false },

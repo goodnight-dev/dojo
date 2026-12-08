@@ -12,13 +12,13 @@ import { resolveLanguages } from '../scaffold.ts';
 import { miseEnv } from '../toolchain.ts';
 
 export async function promote(argv: readonly string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
     args: [...argv],
     options: {
-      language: { type: 'string', short: 'l', multiple: true },
       force: { type: 'boolean' },
+      language: { multiple: true, short: 'l', type: 'string' },
     },
-    allowPositionals: true,
   });
 
   const id = positionals[0];
@@ -111,9 +111,9 @@ export async function promote(argv: readonly string[]): Promise<number> {
       continue;
     }
     if (existsSync(destDir)) {
-      await rm(destDir, { recursive: true, force: true });
+      await rm(destDir, { force: true, recursive: true });
     }
-    const { kept, dropped } = await copyPromotion(attemptDir, destDir);
+    const { dropped, kept } = await copyPromotion(attemptDir, destDir);
     out.write(
       `${id}  ${language}\n  promoted ${String(passed)}/${String(total)} -> solutions/${id}/${language}\n`,
     );

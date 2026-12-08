@@ -1,46 +1,47 @@
 import { readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
+import type { RunOutcome } from './process.ts';
+
 import { findRepoRoot } from './paths.ts';
 import { runProcess } from './process.ts';
-import type { RunOutcome } from './process.ts';
 
 const TIMEOUT_MS = 300_000;
 
 const PERL_EXTENSIONS = ['.pl', '.pm', '.t', '.psgi'];
 const EXCLUDED_DIRS = new Set([
-  'node_modules',
-  '.git',
-  '.venv',
-  'local',
   '.carton',
-  'dist',
-  'coverage',
-  '.ruff_cache',
-  '.mypy_cache',
-  '.pnpm-store',
   // Local tool state, including git worktrees that are full checkouts of this
   // repository.
   '.claude',
+  '.git',
+  '.mypy_cache',
   // Local planning notes, which git ignores.
   '.planning',
+  '.pnpm-store',
+  '.ruff_cache',
   // Temporary output, which git ignores.
   '.tmp',
+  '.venv',
+  'coverage',
+  'dist',
+  'local',
+  'node_modules',
 ]);
 
-export type Mode = 'lint' | 'format';
-
-export interface Task {
-  readonly label: string;
-  readonly command: string;
-  readonly args: readonly string[];
-}
+export type Mode = 'format' | 'lint';
 
 /** Source targets discovered under the repo, grouped by toolchain. */
 export interface Targets {
   readonly perlFiles: readonly string[];
-  readonly tsProjects: readonly string[];
   readonly pyFiles: readonly string[];
+  readonly tsProjects: readonly string[];
+}
+
+export interface Task {
+  readonly args: readonly string[];
+  readonly command: string;
+  readonly label: string;
 }
 
 /**
@@ -53,14 +54,14 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
   if (mode === 'format') {
     return [
       {
-        label: 'prettier',
-        command: 'pnpm',
         args: ['exec', 'prettier', '--write', '.'],
+        command: 'pnpm',
+        label: 'prettier',
       },
       {
-        label: 'ruff format',
-        command: 'uv',
         args: ['run', 'ruff', 'format', '.'],
+        command: 'uv',
+        label: 'ruff format',
       },
       ...perlTasks(
         'perltidy',
@@ -71,12 +72,12 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
   }
   return [
     {
-      label: 'eslint',
-      command: 'pnpm',
       args: ['exec', 'eslint', '--max-warnings', '0', '.'],
+      command: 'pnpm',
+      label: 'eslint',
     },
     ...targets.tsProjects.map(tscTask),
-    { label: 'ruff check', command: 'uv', args: ['run', 'ruff', 'check', '.'] },
+    { args: ['run', 'ruff', 'check', '.'], command: 'uv', label: 'ruff check' },
     ...targets.pyFiles.map(mypyTask),
     ...perlTasks(
       'perlcritic',
@@ -86,39 +87,29 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
   ];
 }
 
-/** Type-check one TypeScript project without emitting. */
-function tscTask(project: string): Task {
-  return {
-    label: `tsc ${project}`,
-    command: 'pnpm',
-    args: ['exec', 'tsc', '--noEmit', '--project', project],
+/** Discover the repo's lint/type-check targets, skipping vendored directories. */
+export async function findTargets(root: string): Promise<Targets> {
+  const perlFiles: string[] = [];
+  const tsProjects: string[] = [];
+  const pyFiles: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!EXCLUDED_DIRS.has(entry.name)) {
+          await walk(full);
+        }
+      } else if (entry.name === 'tsconfig.json') {
+        tsProjects.push(relative(root, full));
+      } else if (entry.name.endsWith('.py')) {
+        pyFiles.push(relative(root, full));
+      } else if (PERL_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
+        perlFiles.push(relative(root, full));
+      }
+    }
   };
-}
-
-/** Type-check one Python file. Run per file so same-named scripts don't clash. */
-function mypyTask(file: string): Task {
-  return {
-    label: `mypy ${file}`,
-    command: 'uv',
-    args: ['run', 'mypy', file],
-  };
-}
-
-function perlTasks(
-  label: string,
-  tool: readonly string[],
-  perlFiles: readonly string[],
-): readonly Task[] {
-  if (perlFiles.length === 0) {
-    return [];
-  }
-  return [
-    {
-      label,
-      command: 'mise',
-      args: ['exec', '--', 'carton', 'exec', '--', ...tool, ...perlFiles],
-    },
-  ];
+  await walk(root);
+  return { perlFiles, pyFiles, tsProjects };
 }
 
 /** Run each task in order, print its result, and return a process exit code. */
@@ -158,38 +149,6 @@ export async function runTasks(
   return failed > 0 ? 1 : 0;
 }
 
-function indent(text: string): string {
-  return text
-    .split('\n')
-    .map((line) => `      ${line}`)
-    .join('\n');
-}
-
-/** Discover the repo's lint/type-check targets, skipping vendored directories. */
-export async function findTargets(root: string): Promise<Targets> {
-  const perlFiles: string[] = [];
-  const tsProjects: string[] = [];
-  const pyFiles: string[] = [];
-  const walk = async (dir: string): Promise<void> => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (!EXCLUDED_DIRS.has(entry.name)) {
-          await walk(full);
-        }
-      } else if (entry.name === 'tsconfig.json') {
-        tsProjects.push(relative(root, full));
-      } else if (entry.name.endsWith('.py')) {
-        pyFiles.push(relative(root, full));
-      } else if (PERL_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
-        perlFiles.push(relative(root, full));
-      }
-    }
-  };
-  await walk(root);
-  return { perlFiles, tsProjects, pyFiles };
-}
-
 /** Resolve the repo, discover targets, and run the mode's tasks. */
 export async function runToolchain(mode: Mode): Promise<number> {
   const root = findRepoRoot();
@@ -206,4 +165,46 @@ export async function runToolchain(mode: Mode): Promise<number> {
       process.stdout.write(text);
     },
   );
+}
+
+function indent(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => `      ${line}`)
+    .join('\n');
+}
+
+/** Type-check one Python file. Run per file so same-named scripts don't clash. */
+function mypyTask(file: string): Task {
+  return {
+    args: ['run', 'mypy', file],
+    command: 'uv',
+    label: `mypy ${file}`,
+  };
+}
+
+function perlTasks(
+  label: string,
+  tool: readonly string[],
+  perlFiles: readonly string[],
+): readonly Task[] {
+  if (perlFiles.length === 0) {
+    return [];
+  }
+  return [
+    {
+      args: ['exec', '--', 'carton', 'exec', '--', ...tool, ...perlFiles],
+      command: 'mise',
+      label,
+    },
+  ];
+}
+
+/** Type-check one TypeScript project without emitting. */
+function tscTask(project: string): Task {
+  return {
+    args: ['exec', 'tsc', '--noEmit', '--project', project],
+    command: 'pnpm',
+    label: `tsc ${project}`,
+  };
 }

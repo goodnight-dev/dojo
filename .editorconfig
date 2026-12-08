@@ -20,6 +20,11 @@ indent_size = 4
 max_line_length = 70
 trim_trailing_whitespace = false
 
+# GitHub renders every line break in a pull request description, so the
+# template's lines are not wrapped.
+[.github/PULL_REQUEST_TEMPLATE.md]
+max_line_length = off
+
 # Makefiles require real tabs.
 [{Makefile,*.mk}]
 indent_style = tab

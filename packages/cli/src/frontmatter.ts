@@ -1,9 +1,9 @@
-export type FrontmatterValue = string | readonly string[] | null;
-
 export interface Frontmatter {
-  readonly data: Readonly<Record<string, FrontmatterValue>>;
   readonly body: string;
+  readonly data: Readonly<Record<string, FrontmatterValue>>;
 }
+
+export type FrontmatterValue = null | readonly string[] | string;
 
 export class FrontmatterError extends Error {
   readonly line: number | undefined;
@@ -47,7 +47,7 @@ export function parseFrontmatter(source: string): Frontmatter {
     if (raw === undefined || raw.trim() === '') {
       continue;
     }
-    const match = /^([A-Za-z][\w-]*):(.*)$/.exec(raw);
+    const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
     if (match === null) {
       throw new FrontmatterError('expected "key: value"', i + 1);
     }
@@ -65,8 +65,8 @@ export function parseFrontmatter(source: string): Frontmatter {
   const body = lines
     .slice(end + 1)
     .join('\n')
-    .replace(/^\n+/, '');
-  return { data, body };
+    .replace(/^\n+/u, '');
+  return { body, data };
 }
 
 function parseValue(raw: string, line: number): FrontmatterValue {

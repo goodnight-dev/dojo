@@ -1,14 +1,21 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { loadAcceptanceByKind } from './acceptance.ts';
 import type { LoadedAcceptance } from './acceptance.ts';
-import { gradeAttempt } from './grade.ts';
 import type { AttemptReport } from './grade.ts';
-import { gradeHttpAttempt } from './httpGrade.ts';
 import type { Kata, Language } from './kata.ts';
+
+import { loadAcceptanceByKind } from './acceptance.ts';
+import { gradeAttempt } from './grade.ts';
+import { gradeHttpAttempt } from './httpGrade.ts';
 import { katasDir, matDir } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
+
+export interface GradeSummary {
+  readonly error?: string;
+  readonly failed: number;
+  readonly graded: number;
+}
 
 /** Grade one attempt with the grader for its acceptance kind. */
 export function gradeAttemptByKind(
@@ -39,12 +46,6 @@ export function gradeAttemptByKind(
   );
 }
 
-export interface GradeSummary {
-  readonly graded: number;
-  readonly failed: number;
-  readonly error?: string;
-}
-
 /**
  * Grade one kata's attempts against its acceptance spec, printing a per-language
  * report. Attempts are read from `attemptsRoot` (the mat dir by default; the
@@ -67,12 +68,12 @@ export async function gradeKata(
     kata.meta.kind,
   );
   if (acceptance === null || errors.length > 0) {
-    return { graded: 0, failed: 0, error: `invalid acceptance spec` };
+    return { error: `invalid acceptance spec`, failed: 0, graded: 0 };
   }
 
   const selection = resolveLanguages(kata.meta.languages, requested);
   if (!selection.ok) {
-    return { graded: 0, failed: 0, error: selection.error };
+    return { error: selection.error, failed: 0, graded: 0 };
   }
 
   const fixturesDir = join(kataDir, 'fixtures');
@@ -101,7 +102,14 @@ export async function gradeKata(
       failed += 1;
     }
   }
-  return { graded, failed };
+  return { failed, graded };
+}
+
+function indent(detail: string): string {
+  return `${detail
+    .split('\n')
+    .map((line) => `      ${line}`)
+    .join('\n')}\n`;
 }
 
 function writeReport(
@@ -123,11 +131,4 @@ function writeReport(
     }
   }
   write(`  ${String(passed)}/${String(report.cases.length)} passed\n`);
-}
-
-function indent(detail: string): string {
-  return `${detail
-    .split('\n')
-    .map((line) => `      ${line}`)
-    .join('\n')}\n`;
 }

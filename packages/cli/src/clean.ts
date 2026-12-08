@@ -1,9 +1,43 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+/**
+ * Remove a single kata's mat attempt, pruning the chapter directory when it is
+ * left empty. Returns whether anything was removed.
+ */
+export function cleanAttempt(matPath: string, id: string): boolean {
+  const target = join(matPath, id);
+  if (!existsSync(target)) {
+    return false;
+  }
+  rmSync(target, { force: true, recursive: true });
+  const chapter = dirname(target);
+  if (
+    chapter !== matPath &&
+    existsSync(chapter) &&
+    readdirSync(chapter).length === 0
+  ) {
+    rmSync(chapter, { force: true, recursive: true });
+  }
+  return true;
+}
+
+/** Remove every mat attempt, preserving the directory and its .gitkeep. */
+export function cleanMat(matPath: string): void {
+  if (!existsSync(matPath)) {
+    return;
+  }
+  for (const name of readdirSync(matPath)) {
+    if (name === '.gitkeep') {
+      continue;
+    }
+    rmSync(join(matPath, name), { force: true, recursive: true });
+  }
+}
+
 /** An answer counts as yes only when it is exactly y or yes (any case). */
 export function isAffirmative(answer: string): boolean {
-  return /^y(?:es)?$/i.test(answer.trim());
+  return /^y(?:es)?$/u.test(answer.trim().toLowerCase());
 }
 
 /** Attempt ids (`chapter/kata`) present in mat, ignoring the .gitkeep sentinel. */
@@ -24,38 +58,4 @@ export function listAttempts(matPath: string): string[] {
     }
   }
   return ids;
-}
-
-/** Remove every mat attempt, preserving the directory and its .gitkeep. */
-export function cleanMat(matPath: string): void {
-  if (!existsSync(matPath)) {
-    return;
-  }
-  for (const name of readdirSync(matPath)) {
-    if (name === '.gitkeep') {
-      continue;
-    }
-    rmSync(join(matPath, name), { recursive: true, force: true });
-  }
-}
-
-/**
- * Remove a single kata's mat attempt, pruning the chapter directory when it is
- * left empty. Returns whether anything was removed.
- */
-export function cleanAttempt(matPath: string, id: string): boolean {
-  const target = join(matPath, id);
-  if (!existsSync(target)) {
-    return false;
-  }
-  rmSync(target, { recursive: true, force: true });
-  const chapter = dirname(target);
-  if (
-    chapter !== matPath &&
-    existsSync(chapter) &&
-    readdirSync(chapter).length === 0
-  ) {
-    rmSync(chapter, { recursive: true, force: true });
-  }
-  return true;
 }

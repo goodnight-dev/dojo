@@ -1,9 +1,14 @@
-import js from '@eslint/js';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
-import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import perfectionist from 'eslint-plugin-perfectionist';
+import regexp from 'eslint-plugin-regexp';
+import unicorn from 'eslint-plugin-unicorn';
+import tseslint from 'typescript-eslint';
 
+// Every rule is an error: a rule that a preset ships as a warning is set to
+// error by name.
 export default tseslint.config(
   // Local directories, not repository content: .claude/ holds tool state,
   // including git worktrees that are full checkouts of this repository;
@@ -22,26 +27,121 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.ts'],
     extends: [
       js.configs.recommended,
+      perfectionist.configs['recommended-natural'],
+      regexp.configs.recommended,
+    ],
+    files: ['**/*.{ts,js,mjs,cjs}'],
+    plugins: { unicorn },
+    rules: {
+      'consistent-return': 'error',
+      'default-case-last': 'error',
+      'default-param-last': 'error',
+      eqeqeq: ['error', 'always'],
+      'logical-assignment-operators': [
+        'error',
+        'always',
+        { enforceForIfStatements: true },
+      ],
+      'no-caller': 'error',
+      'no-console': 'error',
+      'no-constructor-return': 'error',
+      'no-else-return': ['error', { allowElseIf: false }],
+      'no-extend-native': 'error',
+      'no-implicit-coercion': 'error',
+      'no-lonely-if': 'error',
+      'no-loop-func': 'error',
+      'no-nested-ternary': 'error',
+      'no-new-wrappers': 'error',
+      'no-param-reassign': ['error', { props: true }],
+      'no-promise-executor-return': 'error',
+      'no-proto': 'error',
+      'no-return-assign': ['error', 'always'],
+      'no-self-compare': 'error',
+      'no-sequences': 'error',
+      'no-shadow': 'error',
+      'no-template-curly-in-string': 'error',
+      'no-unmodified-loop-condition': 'error',
+      'no-unneeded-ternary': ['error', { defaultAssignment: false }],
+      'no-unreachable-loop': 'error',
+      'no-useless-computed-key': 'error',
+      'no-useless-concat': 'error',
+      'no-useless-rename': 'error',
+      'no-useless-return': 'error',
+      'object-shorthand': 'error',
+      'prefer-exponentiation-operator': 'error',
+      'prefer-object-has-own': 'error',
+      'prefer-object-spread': 'error',
+      'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
+      'prefer-template': 'error',
+      radix: 'error',
+      // The recommended preset ships these six as warnings.
+      'regexp/confusing-quantifier': 'error',
+      'regexp/no-empty-alternative': 'error',
+      'regexp/no-lazy-ends': 'error',
+      'regexp/no-potentially-useless-backreference': 'error',
+      'regexp/no-useless-flag': 'error',
+      'regexp/optimal-lookaround-quantifier': 'error',
+      'require-unicode-regexp': 'error',
+      'symbol-description': 'error',
+      'unicorn/numeric-separators-style': [
+        'error',
+        {
+          hexadecimal: { groupLength: 4 },
+          number: { groupLength: 3, minimumDigits: 4 },
+        },
+      ],
+    },
+  },
+  {
+    extends: [
       ...tseslint.configs.strictTypeChecked,
       ...tseslint.configs.stylisticTypeChecked,
     ],
+    files: ['**/*.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    rules: {
+      '@typescript-eslint/consistent-return': 'error',
+      '@typescript-eslint/consistent-type-exports': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/default-param-last': 'error',
+      '@typescript-eslint/explicit-module-boundary-types': 'error',
+      '@typescript-eslint/method-signature-style': 'error',
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/no-shadow': 'error',
+      '@typescript-eslint/no-unnecessary-qualifier': 'error',
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
+      '@typescript-eslint/no-useless-empty-export': 'error',
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/require-array-sort-compare': 'error',
+      '@typescript-eslint/strict-boolean-expressions': [
+        'error',
+        { allowNullableObject: false, allowNumber: false, allowString: false },
+      ],
+      '@typescript-eslint/strict-void-return': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        {
+          allowDefaultCaseForExhaustiveSwitch: false,
+          considerDefaultExhaustiveForUnions: false,
+          requireDefaultForNonUnion: true,
+        },
+      ],
+      // The typescript-eslint rules above extend these core rules.
+      'consistent-return': 'off',
+      'default-param-last': 'off',
+      'no-shadow': 'off',
+    },
   },
   {
-    files: ['**/*.{js,mjs,cjs}'],
-    extends: [js.configs.recommended],
-  },
-  {
-    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
     extends: [vitest.configs.recommended],
+    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
     rules: {
       'vitest/consistent-test-it': [
         'error',
@@ -56,4 +156,7 @@ export default tseslint.config(
     },
   },
   prettier,
+  // eslint-config-prettier turns curly off, but its `all` form never
+  // conflicts with Prettier.
+  { files: ['**/*.{ts,js,mjs,cjs}'], rules: { curly: ['error', 'all'] } },
 );

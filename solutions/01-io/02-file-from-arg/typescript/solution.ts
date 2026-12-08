@@ -5,15 +5,15 @@ import { readFile } from 'node:fs/promises';
 
 async function main(): Promise<void> {
   const filename = process.argv[2];
-  if (!filename) {
-    console.error('Usage: node solution.ts <filename>');
+  if (filename === undefined || filename === '') {
+    process.stderr.write('Usage: node solution.ts <filename>\n');
     process.exit(1);
   }
   try {
     const data = await readFile(filename);
     process.stdout.write(data);
   } catch {
-    console.error(`Error reading file ${filename}`);
+    process.stderr.write(`Error reading file ${filename}\n`);
     process.exit(1);
   }
 }

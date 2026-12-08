@@ -8,7 +8,6 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { carriesContent, copyPromotion } from '../src/promote.ts';
@@ -64,7 +63,7 @@ describe('copyPromotion', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   });
 
   it('copies the entrypoint and drops an empty manifest', async () => {

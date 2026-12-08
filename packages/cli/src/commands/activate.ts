@@ -13,8 +13,8 @@ const MISE_TIMEOUT_MS = 10_000;
  */
 export async function activate(argv: readonly string[]): Promise<number> {
   const { positionals } = parseArgs({
-    args: [...argv],
     allowPositionals: true,
+    args: [...argv],
   });
   const shell = resolveShell(positionals[0], process.env.SHELL);
   if (shell === null) {

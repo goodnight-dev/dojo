@@ -13,13 +13,14 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { Tree } from '../src/tree.ts';
+
 import {
-  DEFAULT_MTIME,
   checkFixtureTree,
   compareTree,
+  DEFAULT_MTIME,
   loadTree,
   matchesGlob,
   materializeTree,
@@ -28,11 +29,10 @@ import {
   readTreeSource,
   removeTree,
 } from '../src/tree.ts';
-import type { Tree } from '../src/tree.ts';
 
 /** Seconds since the epoch for a UTC time. */
 function utc(text: string): number {
-  return Date.parse(text) / 1000;
+  return Date.parse(text) / 1_000;
 }
 
 describe('readTreeSource', () => {
@@ -67,11 +67,11 @@ describe('readTreeSource', () => {
     const errors: string[] = [];
     const parsed = readTreeSource(
       {
-        'z.txt': 'zed\n',
-        'docs/': {},
         'bin/run.sh': { contents: '#!/bin/sh\n', mode: '755' },
-        'old.txt': { contents: 'old\n', mtime: '2020-01-02T03:04:05Z' },
+        'docs/': {},
         link: { symlink: 'z.txt' },
+        'old.txt': { contents: 'old\n', mtime: '2020-01-02T03:04:05Z' },
+        'z.txt': 'zed\n',
       },
       '"tree"',
       errors,
@@ -81,20 +81,20 @@ describe('readTreeSource', () => {
       value: {
         inline: [
           {
-            kind: 'file',
-            path: 'bin/run.sh',
             contents: '#!/bin/sh\n',
+            kind: 'file',
             mode: 0o755,
+            path: 'bin/run.sh',
           },
           { kind: 'dir', path: 'docs' },
           { kind: 'symlink', path: 'link', target: 'z.txt' },
           {
-            kind: 'file',
-            path: 'old.txt',
             contents: 'old\n',
+            kind: 'file',
             mtime: utc('2020-01-02T03:04:05Z'),
+            path: 'old.txt',
           },
-          { kind: 'file', path: 'z.txt', contents: 'zed\n' },
+          { contents: 'zed\n', kind: 'file', path: 'z.txt' },
         ],
       },
     });
@@ -121,7 +121,7 @@ describe('parseManifest', () => {
     [{ a: { symlink: '../out' } }, 'stays inside the tree'],
     [{ 'd/a': { symlink: '../../out' } }, 'stays inside the tree'],
     [{ a: { symlink: '/etc/hosts' } }, 'stays inside the tree'],
-    [{ a: { symlink: 'b', mode: '644' } }, 'is a link, so it cannot have'],
+    [{ a: { mode: '644', symlink: 'b' } }, 'is a link, so it cannot have'],
     [{ a: { mtime: '2024-03-01T00:00:00Z' } }, 'needs "contents" or "symlink"'],
     [{ a: 'x', 'a/': {} }, 'declares "a" twice'],
     [{ a: 'x', 'a/b': 'y' }, '"a" is not a directory, so it cannot hold "a/b"'],
@@ -135,9 +135,9 @@ describe('parseManifest', () => {
     const errors: string[] = [];
     const manifest = parseManifest(
       {
-        'a/up': { symlink: '..' },
-        'a/sibling': { symlink: '../b/missing.txt' },
         'a/self': { symlink: '.' },
+        'a/sibling': { symlink: '../b/missing.txt' },
+        'a/up': { symlink: '..' },
       },
       'tree',
       errors,
@@ -151,7 +151,7 @@ describe('parseManifest', () => {
     const errors: string[] = [];
     expect(
       parseManifest(
-        { 'old.txt': { mtime: '2020-01-01T00:00:00Z', mode: '600' } },
+        { 'old.txt': { mode: '600', mtime: '2020-01-01T00:00:00Z' } },
         'root.meta.json',
         errors,
         true,
@@ -159,9 +159,9 @@ describe('parseManifest', () => {
     ).toEqual([
       {
         kind: 'meta',
-        path: 'old.txt',
         mode: 0o600,
         mtime: utc('2020-01-01T00:00:00Z'),
+        path: 'old.txt',
       },
     ]);
     expect(errors).toEqual([]);
@@ -275,12 +275,12 @@ describe('trees on disk', () => {
       const fixturesDir = await fixtureTree(
         { 'a.txt': 'alpha\n', 'docs/guide.md': '# Guide\n', 'run.sh': 'x' },
         {
-          'empty/': {},
-          'docs/': { mtime: '2024-03-01T00:00:00Z' },
           'a.txt': { mtime: '2020-01-02T03:04:05Z' },
-          'run.sh': { mode: '755' },
           'dist/out.txt': 'built\n',
+          'docs/': { mtime: '2024-03-01T00:00:00Z' },
+          'empty/': {},
           'link.txt': { symlink: 'a.txt' },
+          'run.sh': { mode: '755' },
         },
       );
       const dest = await newDir('case');
@@ -304,7 +304,7 @@ describe('trees on disk', () => {
       expect(await mode('run.sh')).toBe(0o755);
 
       const mtime = async (path: string): Promise<number> =>
-        Math.floor((await lstat(join(dest, path))).mtimeMs / 1000);
+        Math.floor((await lstat(join(dest, path))).mtimeMs / 1_000);
       expect(await mtime('a.txt')).toBe(utc('2020-01-02T03:04:05Z'));
       expect(await mtime('docs')).toBe(utc('2024-03-01T00:00:00Z'));
       expect(await mtime('docs/guide.md')).toBe(DEFAULT_MTIME);
@@ -374,10 +374,10 @@ describe('trees on disk', () => {
           dest,
           inline({
             'a.txt': 'alpha\n',
-            'docs/guide.md': '# Guide\n',
             'docs/api.md': '# API\n',
-            out: 'a file\n',
+            'docs/guide.md': '# Guide\n',
             link: { symlink: 'a.txt' },
+            out: 'a file\n',
           }),
         ),
       ).toBe(
@@ -394,16 +394,16 @@ describe('trees on disk', () => {
 
     it('compares a mode or a time only where the expected tree sets one', async () => {
       const dest = await newDir('case');
-      await write(dest, { 'run.sh': 'x', 'old.txt': 'o', 'new.txt': 'n' });
+      await write(dest, { 'new.txt': 'n', 'old.txt': 'o', 'run.sh': 'x' });
       await chmod(join(dest, 'run.sh'), 0o644);
       await utimes(join(dest, 'old.txt'), 0, utc('2021-06-01T00:00:00Z'));
       expect(
         await compareTree(
           dest,
           inline({
-            'run.sh': { contents: 'x', mode: '755' },
-            'old.txt': { contents: 'o', mtime: '2020-01-01T00:00:00Z' },
             'new.txt': 'n',
+            'old.txt': { contents: 'o', mtime: '2020-01-01T00:00:00Z' },
+            'run.sh': { contents: 'x', mode: '755' },
           }),
         ),
       ).toBe(
@@ -418,8 +418,8 @@ describe('trees on disk', () => {
     it('leaves out ignored paths on both sides', async () => {
       const dest = await newDir('case');
       await write(dest, {
-        'a.txt': 'alpha\n',
         '.cache/state.json': '{}',
+        'a.txt': 'alpha\n',
         'logs/run.log': 'noise',
       });
       expect(
@@ -447,7 +447,7 @@ describe('trees on disk', () => {
     it('compares against a fixture directory and its manifest', async () => {
       const fixturesDir = await fixtureTree(
         { 'a.txt': 'alpha\n' },
-        { 'empty/': {}, 'a.txt': { mtime: '2020-01-01T00:00:00Z' } },
+        { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'empty/': {} },
       );
       const tree = await loadTree(fixturesDir, { fixture: 'tree' });
       const dest = await newDir('case');
@@ -497,7 +497,7 @@ describe('trees on disk', () => {
     it('accepts a directory of files with a manifest that fits it', async () => {
       const fixturesDir = await fixtureTree(
         { 'a.txt': 'a', 'docs/b.md': 'b' },
-        { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'docs/': {}, 'c/': {} },
+        { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'c/': {}, 'docs/': {} },
       );
       expect(await check(fixturesDir)).toEqual([]);
     });
@@ -531,10 +531,10 @@ describe('trees on disk', () => {
       const fixturesDir = await fixtureTree(
         { 'a.txt': 'a', 'docs/b.md': 'b' },
         {
-          'a.txt/x': 'inside a file',
-          'docs/b.md': 'already there',
-          'docs/': { mtime: '2020-01-01T00:00:00Z' },
           'a.txt/': {},
+          'a.txt/x': 'inside a file',
+          'docs/': { mtime: '2020-01-01T00:00:00Z' },
+          'docs/b.md': 'already there',
           'gone.txt': { mtime: '2020-01-01T00:00:00Z' },
         },
       );

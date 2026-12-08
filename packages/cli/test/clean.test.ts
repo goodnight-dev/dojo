@@ -7,7 +7,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -22,7 +21,7 @@ const mats: string[] = [];
 
 afterEach(() => {
   for (const mat of mats.splice(0)) {
-    rmSync(mat, { recursive: true, force: true });
+    rmSync(mat, { force: true, recursive: true });
   }
 });
 

@@ -5,8 +5,8 @@ import { katasDir } from '../paths.ts';
 
 export async function validate(argv: readonly string[]): Promise<number> {
   const { positionals } = parseArgs({
-    args: [...argv],
     allowPositionals: true,
+    args: [...argv],
   });
   const only = positionals[0];
 

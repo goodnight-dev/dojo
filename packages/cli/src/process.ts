@@ -1,18 +1,18 @@
 import { spawn } from 'node:child_process';
 
-export interface RunOutcome {
-  readonly code: number | null;
-  readonly stdout: Buffer;
-  readonly stderr: Buffer;
-  readonly timedOut: boolean;
-  readonly spawnError?: string;
-}
-
 export interface RunOptions {
   readonly cwd: string;
+  readonly env?: NodeJS.ProcessEnv | undefined;
   readonly input: Buffer | undefined;
   readonly timeoutMs: number;
-  readonly env?: NodeJS.ProcessEnv | undefined;
+}
+
+export interface RunOutcome {
+  readonly code: null | number;
+  readonly spawnError?: string;
+  readonly stderr: Buffer;
+  readonly stdout: Buffer;
+  readonly timedOut: boolean;
 }
 
 /** Spawn a process, capture stdout/stderr, and resolve with the outcome. */
@@ -44,18 +44,18 @@ export function runProcess(
       clearTimeout(timer);
       resolve({
         code: null,
-        stdout: Buffer.concat(stdout),
-        stderr: Buffer.concat(stderr),
-        timedOut,
         spawnError: error.message,
+        stderr: Buffer.concat(stderr),
+        stdout: Buffer.concat(stdout),
+        timedOut,
       });
     });
     child.on('close', (code) => {
       clearTimeout(timer);
       resolve({
         code,
-        stdout: Buffer.concat(stdout),
         stderr: Buffer.concat(stderr),
+        stdout: Buffer.concat(stdout),
         timedOut,
       });
     });

@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -49,8 +48,8 @@ describe('loadAcceptance', () => {
     const { acceptance, errors } = await loadAcceptance(dir('good'));
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
+      cases: [{ expect: 'a.out', input: 'a.in', name: 'a' }],
       mode: 'stdin',
-      cases: [{ name: 'a', input: 'a.in', expect: 'a.out' }],
     });
   });
 
@@ -58,10 +57,10 @@ describe('loadAcceptance', () => {
     const { acceptance, errors } = await loadAcceptance(dir('extended'));
     expect(errors).toEqual([]);
     expect(acceptance?.cases[1]).toEqual({
-      name: 'no-arg',
       args: [],
       exit: 'nonzero',
       expect: 'empty.out',
+      name: 'no-arg',
       stderr: ['usage'],
     });
   });
@@ -82,21 +81,21 @@ describe('loadHttpAcceptance', () => {
   it('parses a well-formed http spec with inline and fixture bodies', async () => {
     const { acceptance, errors } = await loadHttpAcceptance(dir('http-good'));
     expect(errors).toEqual([]);
-    expect(acceptance?.readyTimeoutMs).toBe(3000);
+    expect(acceptance?.readyTimeoutMs).toBe(3_000);
     expect(acceptance?.cases).toEqual([
       {
-        name: 'root',
-        request: { method: 'GET', path: '/' },
         expect: {
-          status: 200,
           body: 'Hello, Dojo!\n',
           headers: { 'content-type': 'text/plain; charset=utf-8' },
+          status: 200,
         },
+        name: 'root',
+        request: { method: 'GET', path: '/' },
       },
       {
+        expect: { bodyFixture: 'echo.out', status: 200 },
         name: 'echo',
-        request: { method: 'POST', path: '/echo', bodyFixture: 'echo.in' },
-        expect: { status: 200, bodyFixture: 'echo.out' },
+        request: { bodyFixture: 'echo.in', method: 'POST', path: '/echo' },
       },
     ]);
   });
@@ -142,7 +141,7 @@ describe('case options', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   });
 
   /** Write a kata directory holding this spec and these fixtures. */
@@ -162,62 +161,62 @@ describe('case options', () => {
     const { acceptance, errors } = await loadAcceptance(
       await kata(
         {
-          mode: 'arg',
-          env: { APP_HOME: null },
           cases: [
             {
-              name: 'help',
               args: ['-h'],
+              name: 'help',
               stdoutContains: 'usage: tool',
-              timeoutMs: 2000,
+              timeoutMs: 2_000,
             },
             {
-              name: 'json',
               args: [],
+              compare: 'json',
               env: { APP_MODE: 'json', TZ: 'Asia/Tokyo' },
               expect: 'out.json',
-              compare: 'json',
+              name: 'json',
             },
             {
-              name: 'bad',
               args: ['-x'],
               exit: 2,
+              name: 'bad',
               stderr: ['tool', 'unknown'],
             },
           ],
+          env: { APP_HOME: null },
+          mode: 'arg',
         },
         { 'out.json': '{"ok": true}\n' },
       ),
     );
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
-      mode: 'arg',
-      env: { APP_HOME: null },
       cases: [
         {
-          name: 'help',
           args: ['-h'],
+          name: 'help',
           stdoutContains: ['usage: tool'],
-          timeoutMs: 2000,
+          timeoutMs: 2_000,
         },
         {
-          name: 'json',
           args: [],
+          compare: 'json',
           env: { APP_MODE: 'json', TZ: 'Asia/Tokyo' },
           expect: 'out.json',
-          compare: 'json',
+          name: 'json',
         },
-        { name: 'bad', args: ['-x'], exit: 2, stderr: ['tool', 'unknown'] },
+        { args: ['-x'], exit: 2, name: 'bad', stderr: ['tool', 'unknown'] },
       ],
+      env: { APP_HOME: null },
+      mode: 'arg',
     });
   });
 
   it('rejects unknown keys in the spec and in a case', async () => {
     const errors = await validateAcceptance(
       await kata({
-        mode: 'arg',
+        cases: [{ args: [], name: 'a', stdoutContain: 'x' }],
         extra: true,
-        cases: [{ name: 'a', args: [], stdoutContain: 'x' }],
+        mode: 'arg',
       }),
     );
     expect(errors).toContain('acceptance.json has an unknown key "extra"');
@@ -234,12 +233,12 @@ describe('case options', () => {
     [{ stdoutContains: [] }, '"stdoutContains" must be a non-empty string'],
     [{ stdoutContains: '' }, '"stdoutContains" must be a non-empty string'],
     [{ stderr: ['ok', 2] }, '"stderr" must be a non-empty string'],
-    [{ expect: 'out.json', compare: 'yaml' }, 'must be one of: bytes, json'],
+    [{ compare: 'yaml', expect: 'out.json' }, 'must be one of: bytes, json'],
     [{ compare: 'json' }, '"compare" needs an "expect" fixture'],
   ])('rejects the case option %j', async (option, message) => {
     const errors = await validateAcceptance(
       await kata(
-        { mode: 'arg', cases: [{ name: 'a', args: [], ...option }] },
+        { cases: [{ args: [], name: 'a', ...option }], mode: 'arg' },
         { 'out.json': '{}' },
       ),
     );
@@ -250,8 +249,8 @@ describe('case options', () => {
     const errors = await validateAcceptance(
       await kata(
         {
+          cases: [{ args: [], compare: 'json', expect: 'out.json', name: 'a' }],
           mode: 'arg',
-          cases: [{ name: 'a', args: [], expect: 'out.json', compare: 'json' }],
         },
         { 'out.json': '{oops' },
       ),
@@ -264,36 +263,36 @@ describe('case options', () => {
   it('parses an http spec env, a case timeout, and a JSON body', async () => {
     const { acceptance, errors } = await loadHttpAcceptance(
       await kata({
-        env: { GREETING: 'hi', HOME: null },
         cases: [
           {
+            expect: { body: '{"ok":true}', compare: 'json' },
             name: 'api',
             request: { path: '/api' },
-            expect: { body: '{"ok":true}', compare: 'json' },
             timeoutMs: 500,
           },
         ],
+        env: { GREETING: 'hi', HOME: null },
       }),
     );
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
-      env: { GREETING: 'hi', HOME: null },
       cases: [
         {
+          expect: { body: '{"ok":true}', compare: 'json' },
           name: 'api',
           request: { path: '/api' },
-          expect: { body: '{"ok":true}', compare: 'json' },
           timeoutMs: 500,
         },
       ],
+      env: { GREETING: 'hi', HOME: null },
     });
   });
 
   it('keeps PORT for the grader', async () => {
     const errors = await validateAcceptance(
       await kata({
+        cases: [{ expect: {}, name: 'a', request: { path: '/' } }],
         env: { PORT: '80' },
-        cases: [{ name: 'a', request: { path: '/' }, expect: {} }],
       }),
       'http',
     );
@@ -305,19 +304,19 @@ describe('case options', () => {
       await kata({
         cases: [
           {
+            expect: { compare: 'json' },
             name: 'no-body',
             request: { path: '/' },
-            expect: { compare: 'json' },
           },
           {
+            expect: { body: '{oops', compare: 'json' },
             name: 'bad-body',
             request: { path: '/' },
-            expect: { body: '{oops', compare: 'json' },
           },
           {
-            name: 'typo',
-            request: { path: '/', bodyFixtures: 'x.in' },
             expect: {},
+            name: 'typo',
+            request: { bodyFixtures: 'x.in', path: '/' },
           },
         ],
       }),
@@ -342,7 +341,7 @@ describe('trees and steps', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   });
 
   /** Write a kata holding this spec and these fixture files, which may be in directories. */
@@ -363,55 +362,55 @@ describe('trees and steps', () => {
     const { acceptance, errors } = await loadAcceptance(
       await kata(
         {
-          tree: 'project',
           cases: [
-            { name: 'list', args: ['.'], expect: 'list.out' },
+            { args: ['.'], expect: 'list.out', name: 'list' },
             {
-              name: 'inline',
-              tree: { 'a.txt': 'alpha\n', 'empty/': {} },
               args: ['.'],
               expectTree: 'project',
               ignore: '*.log',
+              name: 'inline',
+              tree: { 'a.txt': 'alpha\n', 'empty/': {} },
             },
             {
-              name: 'undo',
               env: { UNDO_LOG: '.undo' },
+              name: 'undo',
               steps: [
                 { args: ['--rename'] },
-                { args: ['--undo'], expectTree: 'project', exit: 0 },
+                { args: ['--undo'], exit: 0, expectTree: 'project' },
               ],
             },
           ],
+          tree: 'project',
         },
-        { 'project/a.txt': 'alpha\n', 'list.out': 'a.txt\n' },
+        { 'list.out': 'a.txt\n', 'project/a.txt': 'alpha\n' },
       ),
     );
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
-      tree: { fixture: 'project' },
       cases: [
-        { name: 'list', args: ['.'], expect: 'list.out' },
+        { args: ['.'], expect: 'list.out', name: 'list' },
         {
-          name: 'inline',
-          tree: {
-            inline: [
-              { kind: 'file', path: 'a.txt', contents: 'alpha\n' },
-              { kind: 'dir', path: 'empty' },
-            ],
-          },
           args: ['.'],
           expectTree: { fixture: 'project' },
           ignore: ['*.log'],
+          name: 'inline',
+          tree: {
+            inline: [
+              { contents: 'alpha\n', kind: 'file', path: 'a.txt' },
+              { kind: 'dir', path: 'empty' },
+            ],
+          },
         },
         {
-          name: 'undo',
           env: { UNDO_LOG: '.undo' },
+          name: 'undo',
           steps: [
             { args: ['--rename'] },
-            { args: ['--undo'], expectTree: { fixture: 'project' }, exit: 0 },
+            { args: ['--undo'], exit: 0, expectTree: { fixture: 'project' } },
           ],
         },
       ],
+      tree: { fixture: 'project' },
     });
   });
 
@@ -420,7 +419,7 @@ describe('trees and steps', () => {
       await kata(
         {
           cases: [
-            { name: 'a', args: [] },
+            { args: [], name: 'a' },
             { name: 'b', steps: [{ args: [] }, { input: 'b.in' }] },
           ],
         },
@@ -435,11 +434,11 @@ describe('trees and steps', () => {
   it('reports a missing fixture tree once, however many cases name it', async () => {
     const errors = await validateAcceptance(
       await kata({
-        tree: 'project',
         cases: [
-          { name: 'a', args: [], expectTree: 'project' },
-          { name: 'b', args: [], expectTree: 'after' },
+          { args: [], expectTree: 'project', name: 'a' },
+          { args: [], expectTree: 'after', name: 'b' },
         ],
+        tree: 'project',
       }),
     );
     expect(errors).toEqual([
@@ -451,10 +450,10 @@ describe('trees and steps', () => {
   it('checks the manifest beside a fixture tree', async () => {
     const errors = await validateAcceptance(
       await kata(
-        { tree: 'project', cases: [{ name: 'a', args: [] }] },
+        { cases: [{ args: [], name: 'a' }], tree: 'project' },
         {
-          'project/a.txt': 'alpha\n',
           'project.meta.json': '{"b.txt": {"mtime": "yesterday"}}',
+          'project/a.txt': 'alpha\n',
         },
       ),
     );
@@ -465,7 +464,7 @@ describe('trees and steps', () => {
 
   it.each([
     [
-      { name: 'a', args: [], steps: [{ args: [] }] },
+      { args: [], name: 'a', steps: [{ args: [] }] },
       'case "a" has "steps", so "args" belongs in a step',
     ],
     [{ name: 'a', steps: [] }, 'case "a" "steps" must be a non-empty array'],
@@ -479,15 +478,15 @@ describe('trees and steps', () => {
       'case "a" step 1 "timeoutMs" must be a whole number',
     ],
     [
-      { name: 'a', args: [], ignore: ['*.log'] },
+      { args: [], ignore: ['*.log'], name: 'a' },
       'case "a" "ignore" needs an "expectTree"',
     ],
     [
-      { name: 'a', args: [], expectTree: { '../x': 'y' } },
+      { args: [], expectTree: { '../x': 'y' }, name: 'a' },
       'case "a" "expectTree" has an invalid path "../x"',
     ],
     [
-      { name: 'a', tree: 7, args: [] },
+      { args: [], name: 'a', tree: 7 },
       'case "a" "tree" must name a fixture directory or map paths to entries',
     ],
   ])('rejects the case %j', async (testCase, message) => {
@@ -499,49 +498,49 @@ describe('trees and steps', () => {
     const { acceptance, errors } = await loadHttpAcceptance(
       await kata(
         {
-          tree: 'site',
           cases: [
             {
-              name: 'upload',
-              request: { method: 'PUT', path: '/files/a.txt', body: 'a' },
               expect: { status: 201 },
               expectTree: { 'a.txt': 'a' },
               ignore: ['*.tmp'],
+              name: 'upload',
+              request: { body: 'a', method: 'PUT', path: '/files/a.txt' },
             },
           ],
+          tree: 'site',
         },
         { 'site/index.html': '<p>hi</p>\n' },
       ),
     );
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
-      tree: { fixture: 'site' },
       cases: [
         {
-          name: 'upload',
-          request: { method: 'PUT', path: '/files/a.txt', body: 'a' },
           expect: { status: 201 },
           expectTree: {
-            inline: [{ kind: 'file', path: 'a.txt', contents: 'a' }],
+            inline: [{ contents: 'a', kind: 'file', path: 'a.txt' }],
           },
           ignore: ['*.tmp'],
+          name: 'upload',
+          request: { body: 'a', method: 'PUT', path: '/files/a.txt' },
         },
       ],
+      tree: { fixture: 'site' },
     });
   });
 
   it('checks http tree fixtures and ignore patterns', async () => {
     const errors = await validateAcceptance(
       await kata({
-        tree: 'site',
         cases: [
           {
-            name: 'a',
-            request: { path: '/' },
             expect: {},
             ignore: '*.tmp',
+            name: 'a',
+            request: { path: '/' },
           },
         ],
+        tree: 'site',
       }),
       'http',
     );

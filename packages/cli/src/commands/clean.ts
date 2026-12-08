@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 
-import { openCache } from '../cache.ts';
 import type { CacheSession } from '../cache.ts';
+
+import { openCache } from '../cache.ts';
 import {
   cleanAttempt,
   cleanMat,
@@ -13,8 +14,8 @@ import {
 } from '../clean.ts';
 import { findRepoRoot, matDir } from '../paths.ts';
 
+type Decision = 'abort' | 'proceed' | 'refuse';
 type Writer = (text: string) => void;
-type Decision = 'proceed' | 'abort' | 'refuse';
 
 /**
  * Remove mat attempts and their grade-cache entries. With a kata id, clean just
@@ -22,10 +23,10 @@ type Decision = 'proceed' | 'abort' | 'refuse';
  * gitignored scratch), so confirm first unless --force.
  */
 export async function clean(argv: readonly string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args: [...argv],
-    options: { force: { type: 'boolean', short: 'f' } },
+  const { positionals, values } = parseArgs({
     allowPositionals: true,
+    args: [...argv],
+    options: { force: { short: 'f', type: 'boolean' } },
   });
   const force = values.force ?? false;
   const root = findRepoRoot();
@@ -40,30 +41,6 @@ export async function clean(argv: readonly string[]): Promise<number> {
     return cleanOne(matPath, id, force, cache, out);
   }
   return cleanAll(matPath, force, cache, out);
-}
-
-async function cleanOne(
-  matPath: string,
-  id: string,
-  force: boolean,
-  cache: CacheSession,
-  out: Writer,
-): Promise<number> {
-  if (!existsSync(join(matPath, id))) {
-    cache.drop(id);
-    cache.flush();
-    out(`No mat attempt for ${id}.\n`);
-    return 0;
-  }
-  const decision = await confirm(force, `Remove mat attempt ${id}?`);
-  if (decision !== 'proceed') {
-    return settle(decision, out);
-  }
-  cleanAttempt(matPath, id);
-  cache.drop(id);
-  cache.flush();
-  out(`Removed mat/${id}.\n`);
-  return 0;
 }
 
 async function cleanAll(
@@ -93,14 +70,27 @@ async function cleanAll(
   return 0;
 }
 
-function settle(decision: Exclude<Decision, 'proceed'>, out: Writer): number {
-  if (decision === 'refuse') {
-    process.stderr.write(
-      'Refusing to delete without confirmation; re-run with --force.\n',
-    );
-    return 2;
+async function cleanOne(
+  matPath: string,
+  id: string,
+  force: boolean,
+  cache: CacheSession,
+  out: Writer,
+): Promise<number> {
+  if (!existsSync(join(matPath, id))) {
+    cache.drop(id);
+    cache.flush();
+    out(`No mat attempt for ${id}.\n`);
+    return 0;
   }
-  out('Aborted.\n');
+  const decision = await confirm(force, `Remove mat attempt ${id}?`);
+  if (decision !== 'proceed') {
+    return settle(decision, out);
+  }
+  cleanAttempt(matPath, id);
+  cache.drop(id);
+  cache.flush();
+  out(`Removed mat/${id}.\n`);
   return 0;
 }
 
@@ -120,4 +110,15 @@ async function confirm(force: boolean, question: string): Promise<Decision> {
   } finally {
     rl.close();
   }
+}
+
+function settle(decision: Exclude<Decision, 'proceed'>, out: Writer): number {
+  if (decision === 'refuse') {
+    process.stderr.write(
+      'Refusing to delete without confirmation; re-run with --force.\n',
+    );
+    return 2;
+  }
+  out('Aborted.\n');
+  return 0;
 }
