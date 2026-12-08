@@ -18,10 +18,9 @@ export async function miseEnvironment(
     input: undefined,
     timeoutMs: MISE_TIMEOUT_MS,
   });
-  if (outcome.spawnError !== undefined || outcome.code !== 0) {
-    return undefined;
-  }
-  return parseMiseEnvironment(outcome.stdout.toString('utf8'));
+  return outcome.spawnError === undefined && outcome.code === 0
+    ? parseMiseEnvironment(outcome.stdout.toString('utf8'))
+    : undefined;
 }
 
 /**

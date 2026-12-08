@@ -126,7 +126,7 @@ const STEP_KEYS = [
 ];
 const CASE_KEYS = ['name', 'tree', 'steps', ...STEP_KEYS];
 /** The keys a case that lists `steps` keeps; the rest belong in its steps. */
-const STEPS_CASE_KEYS = ['name', 'tree', 'env', 'steps'];
+const STEPS_CASE_KEYS = new Set(['env', 'name', 'steps', 'tree']);
 const HTTP_SPEC_KEYS = ['cases', 'env', 'tree', 'readyTimeoutMs'];
 const HTTP_CASE_KEYS = [
   'name',
@@ -205,11 +205,9 @@ export async function loadAcceptance(
     tree !== undefined &&
     cases !== undefined
       ? {
-          ...(mode.value !== undefined ? { mode: mode.value } : {}),
-          ...(environment.value !== undefined
-            ? { env: environment.value }
-            : {}),
-          ...(tree.value !== undefined ? { tree: tree.value } : {}),
+          ...(mode.value !== undefined && { mode: mode.value }),
+          ...(environment.value !== undefined && { env: environment.value }),
+          ...(tree.value !== undefined && { tree: tree.value }),
           cases,
         }
       : undefined;
@@ -228,16 +226,16 @@ export async function loadAcceptanceByKind(
     const { acceptance, errors } = await loadHttpAcceptance(kataDirectory);
     return {
       acceptance:
-        acceptance !== undefined ? { kind, spec: acceptance } : undefined,
+        acceptance === undefined ? undefined : { kind, spec: acceptance },
       errors,
     };
   }
   const { acceptance, errors } = await loadAcceptance(kataDirectory);
   return {
     acceptance:
-      acceptance !== undefined
-        ? { kind: 'stdio', spec: acceptance }
-        : undefined,
+      acceptance === undefined
+        ? undefined
+        : { kind: 'stdio', spec: acceptance },
     errors,
   };
 }
@@ -324,11 +322,9 @@ export async function loadHttpAcceptance(
     cases !== undefined
       ? {
           cases,
-          ...(environment.value !== undefined
-            ? { env: environment.value }
-            : {}),
-          ...(tree.value !== undefined ? { tree: tree.value } : {}),
-          ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}),
+          ...(environment.value !== undefined && { env: environment.value }),
+          ...(tree.value !== undefined && { tree: tree.value }),
+          ...(readyTimeoutMs !== undefined && { readyTimeoutMs }),
         }
       : undefined;
   return { acceptance, errors };
@@ -531,13 +527,11 @@ function readCase(
     }
     return {
       name,
-      ...(tree.value !== undefined ? { tree: tree.value } : {}),
+      ...(tree.value !== undefined && { tree: tree.value }),
       ...run,
     };
   }
-  const stray = Object.keys(value).filter(
-    (key) => !STEPS_CASE_KEYS.includes(key),
-  );
+  const stray = Object.keys(value).filter((key) => !STEPS_CASE_KEYS.has(key));
   for (const key of stray) {
     errors.push(`${label} has "steps", so "${key}" belongs in a step`);
   }
@@ -553,8 +547,8 @@ function readCase(
   }
   return {
     name,
-    ...(tree.value !== undefined ? { tree: tree.value } : {}),
-    ...(environment.value !== undefined ? { env: environment.value } : {}),
+    ...(tree.value !== undefined && { tree: tree.value }),
+    ...(environment.value !== undefined && { env: environment.value }),
     steps,
   };
 }
@@ -710,9 +704,9 @@ function readHttpCase(
     expect: parsedExpect,
     name,
     request: parsedRequest,
-    ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
-    ...(expectTree.value !== undefined ? { expectTree: expectTree.value } : {}),
-    ...(ignore.value !== undefined ? { ignore: ignore.value } : {}),
+    ...(timeoutMs.value !== undefined && { timeoutMs: timeoutMs.value }),
+    ...(expectTree.value !== undefined && { expectTree: expectTree.value }),
+    ...(ignore.value !== undefined && { ignore: ignore.value }),
   };
 }
 
@@ -802,13 +796,11 @@ function readHttpExpect(
     }
   }
   return {
-    ...(status !== undefined ? { status } : {}),
-    ...(parsedHeaders.value !== undefined
-      ? { headers: parsedHeaders.value }
-      : {}),
-    ...(body !== undefined ? { body } : {}),
-    ...(bodyFixture !== undefined ? { bodyFixture } : {}),
-    ...(compare.value !== undefined ? { compare: compare.value } : {}),
+    ...(status !== undefined && { status }),
+    ...(parsedHeaders.value !== undefined && { headers: parsedHeaders.value }),
+    ...(body !== undefined && { body }),
+    ...(bodyFixture !== undefined && { bodyFixture }),
+    ...(compare.value !== undefined && { compare: compare.value }),
   };
 }
 
@@ -853,12 +845,10 @@ function readHttpRequest(
   }
   return {
     path: requestPath,
-    ...(method !== undefined ? { method } : {}),
-    ...(parsedHeaders.value !== undefined
-      ? { headers: parsedHeaders.value }
-      : {}),
-    ...(body !== undefined ? { body } : {}),
-    ...(bodyFixture !== undefined ? { bodyFixture } : {}),
+    ...(method !== undefined && { method }),
+    ...(parsedHeaders.value !== undefined && { headers: parsedHeaders.value }),
+    ...(body !== undefined && { body }),
+    ...(bodyFixture !== undefined && { bodyFixture }),
   };
 }
 
@@ -958,19 +948,19 @@ function readStep(
     return undefined;
   }
   return {
-    ...(input !== undefined ? { input } : {}),
-    ...(args !== undefined ? { args } : {}),
-    ...(environment.value !== undefined ? { env: environment.value } : {}),
-    ...(expect !== undefined ? { expect } : {}),
-    ...(compare.value !== undefined ? { compare: compare.value } : {}),
-    ...(stdoutContains.value !== undefined
-      ? { stdoutContains: stdoutContains.value }
-      : {}),
-    ...(exit !== undefined ? { exit } : {}),
-    ...(stderr.value !== undefined ? { stderr: stderr.value } : {}),
-    ...(timeoutMs.value !== undefined ? { timeoutMs: timeoutMs.value } : {}),
-    ...(expectTree.value !== undefined ? { expectTree: expectTree.value } : {}),
-    ...(ignore.value !== undefined ? { ignore: ignore.value } : {}),
+    ...(input !== undefined && { input }),
+    ...(args !== undefined && { args }),
+    ...(environment.value !== undefined && { env: environment.value }),
+    ...(expect !== undefined && { expect }),
+    ...(compare.value !== undefined && { compare: compare.value }),
+    ...(stdoutContains.value !== undefined && {
+      stdoutContains: stdoutContains.value,
+    }),
+    ...(exit !== undefined && { exit }),
+    ...(stderr.value !== undefined && { stderr: stderr.value }),
+    ...(timeoutMs.value !== undefined && { timeoutMs: timeoutMs.value }),
+    ...(expectTree.value !== undefined && { expectTree: expectTree.value }),
+    ...(ignore.value !== undefined && { ignore: ignore.value }),
   };
 }
 

@@ -32,7 +32,7 @@ export function gradeAttemptByKind(
       fixturesDirectory,
       acceptance.spec,
       {
-        ...(environment !== undefined ? { env: environment } : {}),
+        ...(environment !== undefined && { env: environment }),
       },
     );
   }

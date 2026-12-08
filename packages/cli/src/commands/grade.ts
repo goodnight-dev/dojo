@@ -57,7 +57,7 @@ export async function grade(argv: readonly string[]): Promise<number> {
 
   const id = positionals[0];
   const code =
-    id !== undefined ? await gradeSingle(run, id) : await gradeAll(run);
+    id === undefined ? await gradeAll(run) : await gradeSingle(run, id);
   run.cache?.flush();
   return code;
 }

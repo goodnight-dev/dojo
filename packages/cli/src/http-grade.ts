@@ -218,10 +218,12 @@ function capture(stream: NodeJS.ReadableStream): Capture {
   const chunks: Buffer[] = [];
   let length = 0;
   stream.on('data', (chunk: Buffer) => {
-    if (length < MAX_CAPTURE_BYTES) {
-      chunks.push(chunk);
-      length += chunk.length;
+    if (!(length < MAX_CAPTURE_BYTES)) {
+      return;
     }
+
+    chunks.push(chunk);
+    length += chunk.length;
   });
   return { read: () => Buffer.concat(chunks) };
 }
@@ -375,10 +377,8 @@ async function runHttpCase(
   try {
     const response = await fetch(url, {
       method: request.method ?? 'GET',
-      ...(body !== undefined ? { body } : {}),
-      ...(request.headers !== undefined
-        ? { headers: { ...request.headers } }
-        : {}),
+      ...(body !== undefined && { body }),
+      ...(request.headers !== undefined && { headers: { ...request.headers } }),
       signal: controller.signal,
     });
     const actual = Buffer.from(await response.arrayBuffer());
@@ -422,8 +422,10 @@ async function shutdown(
   const grace = cancelableDelay(SHUTDOWN_GRACE_MS);
   await Promise.race([exit, grace.promise]);
   grace.cancel();
-  if (isRunning(child)) {
-    child.kill('SIGKILL');
-    await exit;
+  if (!isRunning(child)) {
+    return;
   }
+
+  child.kill('SIGKILL');
+  await exit;
 }

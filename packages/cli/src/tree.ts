@@ -115,7 +115,7 @@ interface Optional<T> {
   readonly value: T | undefined;
 }
 
-const ENTRY_KEYS = ['contents', 'symlink', 'mode', 'mtime'];
+const ENTRY_KEYS = new Set(['contents', 'mode', 'mtime', 'symlink']);
 const MODE_PATTERN = /^[0-7]{3}$/u;
 const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 const CHANGES = ['missing', 'extra', 'changed'] as const;
@@ -259,15 +259,17 @@ export function diffTrees(
       continue;
     }
     const detail = nodeDifference(want, got);
-    if (detail !== undefined) {
-      differences.push({
-        change: 'changed',
-        detail,
-        path: shown(entryPath, want.type),
-      });
-      if (want.type !== got.type) {
-        covered.add(entryPath);
-      }
+    if (detail === undefined) {
+      continue;
+    }
+
+    differences.push({
+      change: 'changed',
+      detail,
+      path: shown(entryPath, want.type),
+    });
+    if (want.type !== got.type) {
+      covered.add(entryPath);
     }
   }
   return differences;
@@ -349,10 +351,9 @@ export function parseManifest(
       entries.push(entry);
     }
   }
-  if (!isValid || !hasValidShape(entries, what, errors)) {
-    return undefined;
-  }
-  return entries.toSorted((a, b) => byteOrder(a.path, b.path));
+  return isValid && hasValidShape(entries, what, errors)
+    ? entries.toSorted((a, b) => byteOrder(a.path, b.path))
+    : undefined;
 }
 
 /**
@@ -558,8 +559,8 @@ function declaredMeta(
   mtime: number | undefined,
 ): { readonly mode?: number; readonly mtime?: number } {
   return {
-    ...(mode !== undefined ? { mode } : {}),
-    ...(mtime !== undefined ? { mtime } : {}),
+    ...(mode !== undefined && { mode }),
+    ...(mtime !== undefined && { mtime }),
   };
 }
 
@@ -634,12 +635,14 @@ function hasValidShape(
   for (const entry of entries) {
     for (const ancestor of ancestors(entry.path)) {
       const kind = kinds.get(ancestor);
-      if (kind !== undefined && kind !== 'dir') {
-        errors.push(
-          `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
-        );
-        isValid = false;
+      if (kind === undefined || kind === 'dir') {
+        continue;
       }
+
+      errors.push(
+        `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
+      );
+      isValid = false;
     }
   }
   return isValid;
@@ -821,7 +824,7 @@ function readEntry(
     errors.push(`${label} must be a string or an object`);
     return undefined;
   }
-  const unknown = Object.keys(raw).filter((name) => !ENTRY_KEYS.includes(name));
+  const unknown = Object.keys(raw).filter((name) => !ENTRY_KEYS.has(name));
   for (const name of unknown) {
     errors.push(`${label} has an unknown key "${name}"`);
   }

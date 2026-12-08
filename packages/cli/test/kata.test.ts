@@ -6,7 +6,7 @@ import type { KataResult } from '../src/kata.ts';
 import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
 const fixturesDirectory = fileURLToPath(
-  new URL('./fixtures/katas', import.meta.url),
+  new URL('fixtures/katas', import.meta.url),
 );
 
 describe('discoverKatas', () => {

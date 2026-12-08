@@ -219,10 +219,9 @@ export function resolveCommand(
     return command;
   }
   const fallback = FALLBACKS[command];
-  if (fallback !== undefined && isCommandOnPath(fallback)) {
-    return fallback;
-  }
-  return command;
+  return fallback !== undefined && isCommandOnPath(fallback)
+    ? fallback
+    : command;
 }
 
 /**
@@ -268,10 +267,7 @@ function doesExitMatch(
   expected: 'nonzero' | number | undefined,
   code: number | undefined,
 ): boolean {
-  if (expected === 'nonzero') {
-    return code !== 0;
-  }
-  return code === (expected ?? 0);
+  return expected === 'nonzero' ? code !== 0 : code === (expected ?? 0);
 }
 
 /** An indented excerpt of captured output: its start or its end. */
@@ -287,7 +283,7 @@ function excerpt(output: Buffer, end: 'head' | 'tail'): string {
         ? `${text.slice(0, EXCERPT_CHARS)}…`
         : `…${text.slice(-EXCERPT_CHARS)}`;
   }
-  return `\n    ${shown.split('\n').join('\n    ')}`;
+  return `\n    ${shown.replaceAll('\n', '\n    ')}`;
 }
 
 /** The first executable file by this name on the given PATH, or undefined. */
@@ -424,13 +420,13 @@ async function runStep(
 ): Promise<CaseResult> {
   const { fixturesDirectory } = context;
   const expected =
-    step.expect !== undefined
-      ? await readFile(path.join(fixturesDirectory, step.expect))
-      : undefined;
+    step.expect === undefined
+      ? undefined
+      : await readFile(path.join(fixturesDirectory, step.expect));
   const inputPath =
-    step.input !== undefined
-      ? path.join(fixturesDirectory, step.input)
-      : undefined;
+    step.input === undefined
+      ? undefined
+      : path.join(fixturesDirectory, step.input);
   const limit = step.timeoutMs ?? context.timeoutMs;
   const outcome = await runInvocation(
     context.command,

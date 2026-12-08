@@ -24,9 +24,9 @@ export function attemptEnvironment(
   }
   const existing = base.PERL5LIB;
   const PERL5LIB =
-    existing !== undefined && existing !== ''
-      ? `${libraryDirectory}${path.delimiter}${existing}`
-      : libraryDirectory;
+    existing === undefined || existing === ''
+      ? libraryDirectory
+      : `${libraryDirectory}${path.delimiter}${existing}`;
   return { ...base, PERL5LIB };
 }
 

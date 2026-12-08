@@ -279,7 +279,7 @@ function typescriptFiles(
 }
 
 function typescriptHttpSolution(context: ScaffoldContext): string {
-  return `${comment(context, '//', 'PORT=8080 node solution.ts')}
+  return String.raw`${comment(context, '//', 'PORT=8080 node solution.ts')}
 import { createServer } from 'node:http';
 
 const port = Number(process.env.PORT);
@@ -288,7 +288,7 @@ const server = createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/') {
     // TODO: respond as the kata requires
     response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end('TODO\\n');
+    response.end('TODO\n');
     return;
   }
   response.writeHead(404);

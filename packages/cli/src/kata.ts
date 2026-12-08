@@ -231,16 +231,13 @@ function validateMeta(
   const estimate = asOptionalString(data, 'estimate', errors);
   const source = asOptionalString(data, 'source', errors);
 
-  if (
-    title === undefined ||
+  return title === undefined ||
     kind === undefined ||
     belt === undefined ||
     topics === undefined ||
     languages === undefined
-  ) {
-    return undefined;
-  }
-  return { belt, estimate, kind, languages, services, source, title, topics };
+    ? undefined
+    : { belt, estimate, kind, languages, services, source, title, topics };
 }
 
 async function withAcceptance(
@@ -252,10 +249,9 @@ async function withAcceptance(
     return base;
   }
   const extra = await validateAcceptance(kataDirectory, kind);
-  if (extra.length === 0) {
-    return base;
-  }
-  return { ...base, errors: [...base.errors, ...extra], kata: undefined };
+  return extra.length === 0
+    ? base
+    : { ...base, errors: [...base.errors, ...extra], kata: undefined };
 }
 
 const KNOWN_KEYS = [
