@@ -150,12 +150,7 @@ async function runHttpCase(
 ): Promise<CaseResult> {
   const { name, request, expect } = testCase;
   const url = `http://127.0.0.1:${String(port)}${request.path}`;
-  const body =
-    request.body !== undefined
-      ? Buffer.from(request.body)
-      : request.bodyFixture !== undefined
-        ? await readFile(join(fixturesDir, request.bodyFixture))
-        : undefined;
+  const body = await readBody(request.body, request.bodyFixture, fixturesDir);
 
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -232,12 +227,7 @@ async function evaluateHttp(
       }
     }
   }
-  const expected =
-    expect.body !== undefined
-      ? Buffer.from(expect.body)
-      : expect.bodyFixture !== undefined
-        ? await readFile(join(fixturesDir, expect.bodyFixture))
-        : undefined;
+  const expected = await readBody(expect.body, expect.bodyFixture, fixturesDir);
   if (expected !== undefined) {
     const mismatch = compareOutput(expected, actual, expect.compare);
     if (mismatch !== null) {
@@ -245,6 +235,20 @@ async function evaluateHttp(
     }
   }
   return { name, status: 'pass' };
+}
+
+/** A body given inline, as text, or as a fixture file; undefined for neither. */
+async function readBody(
+  text: string | undefined,
+  fixture: string | undefined,
+  fixturesDir: string,
+): Promise<Buffer | undefined> {
+  if (text !== undefined) {
+    return Buffer.from(text);
+  }
+  return fixture === undefined
+    ? undefined
+    : readFile(join(fixturesDir, fixture));
 }
 
 /** Allocate a free TCP port by binding to 0 on loopback and releasing it. */

@@ -30,7 +30,7 @@ export const REQUIRED_SECTIONS = [
   'Acceptance Criteria',
 ] as const;
 
-const DIR_PATTERN = /^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const DIR_PATTERN = /^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 export interface KataMeta {
   readonly title: string;
@@ -154,7 +154,7 @@ export async function loadKata(
 export function parseSections(body: string): readonly string[] {
   const sections: string[] = [];
   for (const line of body.split('\n')) {
-    const match = /^##\s+(.+?)\s*$/.exec(line);
+    const match = /^##\s+(.+?)\s*$/u.exec(line);
     const heading = match?.[1];
     if (heading !== undefined) {
       sections.push(heading);
@@ -175,11 +175,11 @@ export function omitSections(body: string, names: readonly string[]): string {
   let skipping = false;
   for (const line of body.split('\n')) {
     if (fence === null) {
-      const heading = /^##\s+(.+?)\s*$/.exec(line)?.[1];
+      const heading = /^##\s+(.+?)\s*$/u.exec(line)?.[1];
       if (heading !== undefined) {
         skipping = omitted.has(heading);
       }
-      fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? null;
+      fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1] ?? null;
     } else if (closesFence(line, fence)) {
       fence = null;
     }
@@ -193,7 +193,7 @@ export function omitSections(body: string, names: readonly string[]): string {
 /** Whether `line` closes a code block opened by `fence`, such as "```". */
 function closesFence(line: string, fence: string): boolean {
   const marker = fence.charAt(0);
-  const run = /^ {0,3}(`+|~+)\s*$/.exec(line)?.[1];
+  const run = /^ {0,3}(`+|~+)\s*$/u.exec(line)?.[1];
   return run?.startsWith(marker) === true && run.length >= fence.length;
 }
 
@@ -341,7 +341,8 @@ function asLanguageArray(
     errors.push(`"${key}" has unknown languages: ${invalid.join(', ')}`);
     return null;
   }
-  return value as readonly Language[];
+  // Every item is a language now; the filter narrows the type to match.
+  return value.filter((item) => isMember(LANGUAGES, item));
 }
 
 function isMember<T extends string>(

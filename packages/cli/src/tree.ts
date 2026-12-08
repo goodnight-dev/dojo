@@ -115,8 +115,8 @@ interface Optional<T> {
 }
 
 const ENTRY_KEYS = ['contents', 'symlink', 'mode', 'mtime'];
-const MODE_PATTERN = /^[0-7]{3}$/;
-const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const MODE_PATTERN = /^[0-7]{3}$/u;
+const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 const CHANGES = ['missing', 'extra', 'changed'] as const;
 const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
   file: 'a file',
@@ -414,7 +414,7 @@ function segmentPattern(segment: string): RegExp {
     } else if (char === '?') {
       source += '.';
     } else {
-      source += char.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+      source += char.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&');
     }
   }
   return new RegExp(`^${source}$`, 'su');

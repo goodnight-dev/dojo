@@ -8,7 +8,7 @@ async function main(): Promise<void> {
     const fileContents = await readFile('input.txt');
     process.stdout.write(fileContents);
   } catch (error) {
-    console.error('Error reading file:', error);
+    process.stderr.write(`Error reading file: ${String(error)}\n`);
     process.exit(1);
   }
 }

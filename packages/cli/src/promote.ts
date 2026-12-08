@@ -30,16 +30,16 @@ export function carriesContent(name: string, contents: string): boolean {
 }
 
 function hasCpanfileRequires(contents: string): boolean {
-  return /^[ \t]*requires\b/m.test(contents);
+  return /^[ \t]*requires\b/mu.test(contents);
 }
 
 function hasPyprojectDependencies(contents: string): boolean {
-  const match = /dependencies\s*=\s*\[([^\]]*)\]/.exec(contents);
+  const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
   if (match === null) {
     // Not the scaffold shape; keep it rather than guess what it declares.
     return true;
   }
-  return /["']/.test(match[1] ?? '');
+  return /["']/u.test(match[1] ?? '');
 }
 
 export interface PromotionResult {

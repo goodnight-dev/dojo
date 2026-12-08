@@ -153,15 +153,15 @@ export function writeCache(file: string, cache: GradeCache): void {
 
 export interface CacheSession {
   /** Cached pass result when fresh, else null (the caller must grade). */
-  lookup(id: string): { readonly pass: boolean } | null;
+  lookup: (id: string) => { readonly pass: boolean } | null;
   /** Store a fresh grade result for `id`. */
-  record(id: string, pass: boolean): void;
+  record: (id: string, pass: boolean) => void;
   /** Forget one kata's result. */
-  drop(id: string): void;
+  drop: (id: string) => void;
   /** Forget every result. */
-  clear(): void;
+  clear: () => void;
   /** Persist accumulated changes to disk. */
-  flush(): void;
+  flush: () => void;
 }
 
 /**

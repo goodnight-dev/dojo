@@ -42,6 +42,7 @@ const OPTIONS_SERVER = [
   '',
   'createServer((req, res) => {',
   "  if (req.url === '/env') {",
+  // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated server.
   "    res.end(`${process.env.GREETING ?? '-'} ${process.env.TZ ?? '-'}`);",
   "  } else if (req.url === '/json') {",
   '    res.end(\'{ "b": [1.0], "a": 2 }\');',
@@ -64,12 +65,14 @@ const TREE_SERVER = [
   '    const chunks = [];',
   "    req.on('data', (chunk) => chunks.push(chunk));",
   "    req.on('end', () => {",
+  // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated server.
   '      writeFileSync(`uploads${req.url}`, Buffer.concat(chunks));',
   '      res.writeHead(201);',
   '      res.end();',
   '    });',
   '    return;',
   '  }',
+  // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated server.
   '  res.end(readFileSync(`public${req.url}`));',
   "}).listen(Number(process.env.PORT), '127.0.0.1');",
   '',

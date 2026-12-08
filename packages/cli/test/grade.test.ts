@@ -339,6 +339,7 @@ describe('gradeAttempt case options (typescript)', () => {
   it('layers the spec env and the case env over TZ=UTC', async () => {
     const { solutionDir, fixturesDir } = await attempt(
       'const { SPEC, CASE, TZ } = process.env;\n' +
+        // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         "process.stdout.write(`${SPEC ?? '-'} ${CASE ?? '-'} ${TZ ?? '-'}\\n`);\n",
       {
         'layered.out': 'spec case UTC\n',
@@ -385,6 +386,7 @@ describe('gradeAttempt case options (typescript)', () => {
 
   it('finds the interpreter before a case changes PATH', async () => {
     const { solutionDir, fixturesDir } = await attempt(
+      // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
       "process.stdout.write(`${process.env.PATH ?? '-'}\\n`);\n",
       { 'path.out': '/nowhere\n' },
     );
@@ -458,6 +460,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         "import { readdirSync, rmSync, statSync } from 'node:fs';",
         "const paths = readdirSync('.', { recursive: true, encoding: 'utf8' });",
         'const files = paths.filter((p) => statSync(p).isFile()).sort();',
+        // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         "process.stdout.write(files.map((p) => `${p}\\n`).join(''));",
         "for (const p of readdirSync('.')) rmSync(p, { recursive: true });",
       ],
@@ -537,7 +540,9 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         "const before = existsSync('count.txt')",
         "  ? Number(readFileSync('count.txt', 'utf8'))",
         '  : 0;',
+        // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         "writeFileSync('count.txt', `${String(before + 1)}\\n`);",
+        // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         "process.stdout.write(`${String(before + 1)} ${process.env.WHO ?? '-'}\\n`);",
       ],
       { 'one.out': '1 case\n', 'two.out': '2 step\n' },
@@ -569,7 +574,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
     });
     expect(report.cases[0]).toEqual({ name: 'counts', status: 'pass' });
     expect(report.cases[1]?.status).toBe('fail');
-    expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/);
+    expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/u);
   });
 
   it('gives every tree the same modes and times on any machine', async () => {
@@ -579,6 +584,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         "for (const name of ['a.txt', 'old.txt', 'dir']) {",
         '  const { mode, mtimeMs } = statSync(name);',
         '  const bits = (mode & 0o777).toString(8);',
+        // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         '  process.stdout.write(`${name} ${bits} ${String(mtimeMs / 1000)}\\n`);',
         '}',
       ],
@@ -611,6 +617,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       'mkdirSync(name);',
       'for (let level = 0; level < 30; level += 1) {',
       "  mkdirSync('next');",
+      // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
       '  renameSync(name, `next/${name}`);',
       "  renameSync('next', name);",
       '}',

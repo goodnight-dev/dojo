@@ -80,15 +80,12 @@ export function scaffoldFiles(
   language: Language,
   options: ScaffoldOptions = {},
 ): readonly ScaffoldFile[] {
-  const bare = options.bare ?? false;
-  switch (language) {
-    case 'typescript':
-      return typescriptFiles(context, bare);
-    case 'python':
-      return pythonFiles(context, bare);
-    case 'perl':
-      return perlFiles(context, bare);
-  }
+  const files = {
+    perl: perlFiles,
+    python: pythonFiles,
+    typescript: typescriptFiles,
+  };
+  return files[language](context, options.bare ?? false);
 }
 
 /**

@@ -1,5 +1,7 @@
 export const COMPLETION_SHELLS = ['zsh', 'bash'] as const;
 
+/* eslint-disable no-template-curly-in-string -- In this script ${...} is zsh
+   parameter expansion, not a JavaScript placeholder. */
 const ZSH = [
   '# dojo completion for zsh; load with: eval "$(dojo completions zsh)"',
   '_dojo() {',
@@ -16,7 +18,10 @@ const ZSH = [
   'compdef _dojo dojo',
   '',
 ].join('\n');
+/* eslint-enable no-template-curly-in-string -- The zsh script ends here. */
 
+/* eslint-disable no-template-curly-in-string -- In this script ${...} is bash
+   parameter expansion, not a JavaScript placeholder. */
 const BASH = [
   '# dojo completion for bash; load with: eval "$(dojo completions bash)"',
   '_dojo() {',
@@ -34,6 +39,7 @@ const BASH = [
   'complete -F _dojo dojo',
   '',
 ].join('\n');
+/* eslint-enable no-template-curly-in-string -- The bash script ends here. */
 
 /** The shell completion script for `shell`, or null if it is unsupported. */
 export function completionScript(shell: string): string | null {

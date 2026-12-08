@@ -47,7 +47,7 @@ export function parseFrontmatter(source: string): Frontmatter {
     if (raw === undefined || raw.trim() === '') {
       continue;
     }
-    const match = /^([A-Za-z][\w-]*):(.*)$/.exec(raw);
+    const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
     if (match === null) {
       throw new FrontmatterError('expected "key: value"', i + 1);
     }
@@ -65,7 +65,7 @@ export function parseFrontmatter(source: string): Frontmatter {
   const body = lines
     .slice(end + 1)
     .join('\n')
-    .replace(/^\n+/, '');
+    .replace(/^\n+/u, '');
   return { data, body };
 }
 

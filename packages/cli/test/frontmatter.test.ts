@@ -31,6 +31,6 @@ describe('parseFrontmatter', () => {
   it('throws on a malformed line', () => {
     expect(() =>
       parseFrontmatter(['---', 'not-a-pair', '---'].join('\n')),
-    ).toThrow(/key: value/);
+    ).toThrow(/key: value/u);
   });
 });

@@ -194,7 +194,7 @@ describe('scaffoldFiles (bare)', () => {
     for (const language of ALL) {
       const contents = entrypoint(HTTP_CONTEXT, language);
       expect(contents).toContain('Run: PORT=8080 ');
-      expect(contents).not.toMatch(/createServer|HTTPServer|HTTP::Daemon/);
+      expect(contents).not.toMatch(/createServer|HTTPServer|HTTP::Daemon/u);
     }
   });
 

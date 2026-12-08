@@ -144,7 +144,7 @@ function show(value: unknown): string {
 
 /** `$.name` for a plain key, `$["two words"]` for anything else. */
 function memberPath(path: string, key: string): string {
-  return /^[A-Za-z_$][\w$]*$/.test(key)
+  return /^[A-Za-z_$][\w$]*$/u.test(key)
     ? `${path}.${key}`
     : `${path}[${JSON.stringify(key)}]`;
 }

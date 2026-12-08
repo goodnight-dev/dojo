@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 /** An answer counts as yes only when it is exactly y or yes (any case). */
 export function isAffirmative(answer: string): boolean {
-  return /^y(?:es)?$/i.test(answer.trim());
+  return /^y(?:es)?$/u.test(answer.trim().toLowerCase());
 }
 
 /** Attempt ids (`chapter/kata`) present in mat, ignoring the .gitkeep sentinel. */
