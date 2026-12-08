@@ -2,6 +2,7 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import perfectionist from 'eslint-plugin-perfectionist';
 import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
@@ -26,7 +27,11 @@ export default tseslint.config(
     },
   },
   {
-    extends: [js.configs.recommended, regexp.configs.recommended],
+    extends: [
+      js.configs.recommended,
+      perfectionist.configs['recommended-natural'],
+      regexp.configs.recommended,
+    ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     plugins: { unicorn },
     rules: {
