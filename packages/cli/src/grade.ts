@@ -235,7 +235,7 @@ export function runnerCommand(
   environment?: NodeJS.ProcessEnv,
 ): { readonly command: string; readonly file: string } {
   const runner = RUNNERS[language];
-  const pathValue = environment?.PATH ?? process.env.PATH ?? '';
+  const pathValue = environment?.['PATH'] ?? process.env['PATH'] ?? '';
   const command = resolveCommand(
     runner.command,
     (name) => findOnPath(name, pathValue) !== undefined,
@@ -340,7 +340,7 @@ function isExecutableFile(filePath: string): boolean {
 
 /** Whether an executable by this name is on the ambient PATH. */
 function isOnPath(command: string): boolean {
-  return findOnPath(command, process.env.PATH ?? '') !== undefined;
+  return findOnPath(command, process.env['PATH'] ?? '') !== undefined;
 }
 
 /**

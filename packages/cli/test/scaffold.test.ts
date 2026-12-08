@@ -136,7 +136,7 @@ describe('scaffoldFiles (http)', () => {
   it('scaffolds a node:http server bound to $PORT for typescript', () => {
     const ts = httpContents('typescript', 'solution.ts');
     expect(ts).toContain("from 'node:http'");
-    expect(ts).toContain('process.env.PORT');
+    expect(ts).toContain("process.env['PORT']");
     expect(ts).toContain("listen(port, '127.0.0.1')");
   });
 

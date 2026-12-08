@@ -188,8 +188,8 @@ export function writeCache(file: string, cache: GradeCache): void {
 function isCacheEntry(value: unknown): value is CacheEntry {
   return (
     isRecord(value) &&
-    typeof value.pass === 'boolean' &&
-    typeof value.fingerprint === 'string' &&
-    typeof value.gradedAt === 'string'
+    typeof value['pass'] === 'boolean' &&
+    typeof value['fingerprint'] === 'string' &&
+    typeof value['gradedAt'] === 'string'
   );
 }

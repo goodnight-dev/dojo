@@ -286,7 +286,7 @@ function typescriptHttpSolution(context: ScaffoldContext): string {
   return String.raw`${comment(context, '//', 'PORT=8080 node solution.ts')}
 import { createServer } from 'node:http';
 
-const port = Number(process.env.PORT);
+const port = Number(process.env['PORT']);
 
 const server = createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/') {

@@ -179,10 +179,10 @@ export async function loadAcceptance(
     'acceptance.json',
     errors,
   );
-  const mode = readMode(spec.mode, errors);
-  const environment = readEnvironment(spec.env, '"env"', errors);
-  const tree = readTreeSource(spec.tree, '"tree"', errors);
-  const cases = readCases(spec.cases, errors);
+  const mode = readMode(spec['mode'], errors);
+  const environment = readEnvironment(spec['env'], '"env"', errors);
+  const tree = readTreeSource(spec['tree'], '"tree"', errors);
+  const cases = readCases(spec['cases'], errors);
 
   // A mode says how a case's input reaches the solution, so only a spec with
   // an input needs one.
@@ -262,22 +262,25 @@ export async function loadHttpAcceptance(
   );
 
   let readyTimeoutMs: number | undefined;
-  if (spec.readyTimeoutMs !== undefined) {
-    if (typeof spec.readyTimeoutMs === 'number' && spec.readyTimeoutMs > 0) {
-      readyTimeoutMs = spec.readyTimeoutMs;
+  if (spec['readyTimeoutMs'] !== undefined) {
+    if (
+      typeof spec['readyTimeoutMs'] === 'number' &&
+      spec['readyTimeoutMs'] > 0
+    ) {
+      readyTimeoutMs = spec['readyTimeoutMs'];
     } else {
       errors.push('"readyTimeoutMs" must be a positive number');
     }
   }
 
   const environment = readEnvironment(
-    spec.env,
+    spec['env'],
     '"env"',
     errors,
     HTTP_RESERVED_ENV,
   );
-  const tree = readTreeSource(spec.tree, '"tree"', errors);
-  const cases = readHttpCases(spec.cases, errors);
+  const tree = readTreeSource(spec['tree'], '"tree"', errors);
+  const cases = readHttpCases(spec['cases'], errors);
   const trees = new Set<string>();
   const sources = [
     tree?.value,
@@ -519,8 +522,8 @@ function readCase(
   if (!hasOnlyKeys(value, CASE_KEYS, label, errors)) {
     return undefined;
   }
-  const tree = readTreeSource(value.tree, `${label} "tree"`, errors);
-  if (value.steps === undefined) {
+  const tree = readTreeSource(value['tree'], `${label} "tree"`, errors);
+  if (value['steps'] === undefined) {
     const run = readStep(value, label, errors);
     if (tree === undefined || run === undefined) {
       return undefined;
@@ -535,8 +538,8 @@ function readCase(
   for (const key of stray) {
     errors.push(`${label} has "steps", so "${key}" belongs in a step`);
   }
-  const environment = readEnvironment(value.env, `${label} "env"`, errors);
-  const steps = readSteps(value.steps, label, errors);
+  const environment = readEnvironment(value['env'], `${label} "env"`, errors);
+  const steps = readSteps(value['steps'], label, errors);
   if (
     tree === undefined ||
     environment === undefined ||
@@ -677,16 +680,16 @@ function readHttpCase(
   const parsedRequest = readHttpRequest(request, label, errors);
   const parsedExpect = readHttpExpect(expect, label, errors);
   const timeoutMs = readTimeout(
-    value.timeoutMs,
+    value['timeoutMs'],
     `${label} "timeoutMs"`,
     errors,
   );
   const expectTree = readTreeSource(
-    value.expectTree,
+    value['expectTree'],
     `${label} "expectTree"`,
     errors,
   );
-  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
+  const ignore = readIgnore(value['ignore'], `${label} "ignore"`, errors);
   if (
     parsedRequest === undefined ||
     parsedExpect === undefined ||
@@ -771,7 +774,7 @@ function readHttpExpect(
     return undefined;
   }
   const compare = readCompare(
-    value.compare,
+    value['compare'],
     `${label} "expect.compare"`,
     errors,
   );
@@ -909,25 +912,25 @@ function readStep(
     errors.push(`${label} "exit" must be a number or "nonzero"`);
     return undefined;
   }
-  const environment = readEnvironment(value.env, `${label} "env"`, errors);
-  const compare = readCompare(value.compare, `${label} "compare"`, errors);
+  const environment = readEnvironment(value['env'], `${label} "env"`, errors);
+  const compare = readCompare(value['compare'], `${label} "compare"`, errors);
   const stdoutContains = readTexts(
-    value.stdoutContains,
+    value['stdoutContains'],
     `${label} "stdoutContains"`,
     errors,
   );
-  const stderr = readTexts(value.stderr, `${label} "stderr"`, errors);
+  const stderr = readTexts(value['stderr'], `${label} "stderr"`, errors);
   const timeoutMs = readTimeout(
-    value.timeoutMs,
+    value['timeoutMs'],
     `${label} "timeoutMs"`,
     errors,
   );
   const expectTree = readTreeSource(
-    value.expectTree,
+    value['expectTree'],
     `${label} "expectTree"`,
     errors,
   );
-  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
+  const ignore = readIgnore(value['ignore'], `${label} "ignore"`, errors);
   if (
     environment === undefined ||
     compare === undefined ||

@@ -828,8 +828,8 @@ function readEntry(
   for (const name of unknown) {
     errors.push(`${label} has an unknown key "${name}"`);
   }
-  const mode = readMode(raw.mode, label, errors);
-  const mtime = readMtime(raw.mtime, label, errors);
+  const mode = readMode(raw['mode'], label, errors);
+  const mtime = readMtime(raw['mtime'], label, errors);
   const { contents, symlink: target } = raw;
   if (mode === undefined || mtime === undefined || unknown.length > 0) {
     return undefined;

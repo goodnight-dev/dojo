@@ -8,13 +8,13 @@ describe('parseMiseEnvironment', () => {
       '{"PATH":"/mise/bin:/usr/bin","FOO":"bar"}',
     );
     expect(environment).toBeDefined();
-    expect(environment?.PATH).toBe('/mise/bin:/usr/bin');
-    expect(environment?.FOO).toBe('bar');
+    expect(environment?.['PATH']).toBe('/mise/bin:/usr/bin');
+    expect(environment?.['FOO']).toBe('bar');
   });
 
   it('keeps existing variables that the payload does not set', () => {
     const environment = parseMiseEnvironment('{"FOO":"bar"}');
-    expect(environment?.PATH).toBe(process.env.PATH);
+    expect(environment?.['PATH']).toBe(process.env['PATH']);
   });
 
   it('returns undefined for a non-object payload', () => {
@@ -30,7 +30,7 @@ describe('parseMiseEnvironment', () => {
     const environment = parseMiseEnvironment(
       '{"DOJO_NONSTRING":123,"DOJO_OK":"ok"}',
     );
-    expect(environment?.DOJO_OK).toBe('ok');
-    expect(environment?.DOJO_NONSTRING).toBeUndefined();
+    expect(environment?.['DOJO_OK']).toBe('ok');
+    expect(environment?.['DOJO_NONSTRING']).toBeUndefined();
   });
 });

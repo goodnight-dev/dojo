@@ -13,7 +13,7 @@ export function completions(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
     args: [...argv],
   });
-  const shell = resolveShell(positionals[0], process.env.SHELL);
+  const shell = resolveShell(positionals[0], process.env['SHELL']);
   if (shell === undefined) {
     process.stderr.write(
       'Could not detect your shell. Pass one: dojo completions zsh|bash\n',

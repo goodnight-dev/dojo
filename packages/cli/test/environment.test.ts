@@ -13,13 +13,13 @@ describe('gradingEnvironment', () => {
   it('pins TZ to UTC over the base environment', () => {
     const base: NodeJS.ProcessEnv = { PATH: '/bin', TZ: 'Asia/Tokyo' };
     expect(gradingEnvironment(base)).toEqual({ PATH: '/bin', TZ: 'UTC' });
-    expect(base.TZ).toBe('Asia/Tokyo');
+    expect(base['TZ']).toBe('Asia/Tokyo');
   });
 
   it('starts from the ambient environment when there is no base', () => {
     const environment = gradingEnvironment(undefined);
-    expect(environment.PATH).toBe(process.env.PATH);
-    expect(environment.TZ).toBe('UTC');
+    expect(environment['PATH']).toBe(process.env['PATH']);
+    expect(environment['TZ']).toBe('UTC');
   });
 });
 
@@ -74,7 +74,7 @@ describe('attemptEnvironment', () => {
       const result = attemptEnvironment('perl', directory, {
         PERL5LIB: '/existing',
       });
-      expect(result.PERL5LIB).toBe(`${library}${path.delimiter}/existing`);
+      expect(result['PERL5LIB']).toBe(`${library}${path.delimiter}/existing`);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

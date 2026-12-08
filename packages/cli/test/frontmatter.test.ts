@@ -17,10 +17,10 @@ describe('parseFrontmatter', () => {
         'Body text.',
       ].join('\n'),
     );
-    expect(data.title).toBe('Read a File');
-    expect(data.topics).toEqual(['io', 'files']);
-    expect(data.services).toEqual([]);
-    expect(data.source).toBeNull();
+    expect(data['title']).toBe('Read a File');
+    expect(data['topics']).toEqual(['io', 'files']);
+    expect(data['services']).toEqual([]);
+    expect(data['source']).toBeNull();
     expect(body).toBe('## Problem\nBody text.');
   });
 
