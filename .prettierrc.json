@@ -11,6 +11,12 @@
         "printWidth": 70,
         "proseWrap": "always"
       }
+    },
+    {
+      "files": ".github/PULL_REQUEST_TEMPLATE.md",
+      "options": {
+        "proseWrap": "never"
+      }
     }
   ]
 }
