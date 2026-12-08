@@ -4,6 +4,7 @@ import vitest from '@vitest/eslint-plugin';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import regexp from 'eslint-plugin-regexp';
+import unicorn from 'eslint-plugin-unicorn';
 
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
@@ -27,6 +28,7 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,js,mjs,cjs}'],
     extends: [js.configs.recommended, regexp.configs.recommended],
+    plugins: { unicorn },
     rules: {
       'consistent-return': 'error',
       'default-case-last': 'error',
@@ -78,6 +80,13 @@ export default tseslint.config(
       'regexp/optimal-lookaround-quantifier': 'error',
       'require-unicode-regexp': 'error',
       'symbol-description': 'error',
+      'unicorn/numeric-separators-style': [
+        'error',
+        {
+          hexadecimal: { groupLength: 4 },
+          number: { groupLength: 3, minimumDigits: 4 },
+        },
+      ],
     },
   },
   {
