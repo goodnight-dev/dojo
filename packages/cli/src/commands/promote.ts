@@ -1,15 +1,20 @@
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadAcceptanceByKind } from '../acceptance.ts';
-import { gradeAttemptByKind } from '../gradeKata.ts';
+import { gradeAttemptByKind } from '../grade-kata.ts';
 import { loadKata } from '../kata.ts';
-import { findRepoRoot, katasDir, matDir, solutionsDir } from '../paths.ts';
+import {
+  findRepositoryRoot,
+  katasDirectory,
+  matDirectory,
+  solutionsDirectory,
+} from '../paths.ts';
 import { copyPromotion } from '../promote.ts';
 import { resolveLanguages } from '../scaffold.ts';
-import { miseEnv } from '../toolchain.ts';
+import { miseEnvironment } from '../toolchain.ts';
 
 export async function promote(argv: readonly string[]): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -29,24 +34,28 @@ export async function promote(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const root = findRepoRoot();
-  const result = await loadKata(katasDir(root), id);
-  if (result === null) {
+  const root = findRepositoryRoot();
+  const result = await loadKata(katasDirectory(root), id);
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid; run: dojo validate ${id}\n`);
     return 1;
   }
 
   const { kata } = result;
-  const kataDir = join(katasDir(root), kata.chapter, kata.slug);
+  const kataDirectory = path.join(
+    katasDirectory(root),
+    kata.chapter,
+    kata.slug,
+  );
   const { acceptance, errors } = await loadAcceptanceByKind(
-    kataDir,
+    kataDirectory,
     kata.meta.kind,
   );
-  if (acceptance === null || errors.length > 0) {
+  if (acceptance === undefined || errors.length > 0) {
     process.stderr.write(`Kata "${id}" has an invalid acceptance spec:\n`);
     for (const message of errors) {
       process.stderr.write(`  - ${message}\n`);
@@ -61,19 +70,24 @@ export async function promote(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const fixturesDir = join(kataDir, 'fixtures');
-  const toolchainEnv = (await miseEnv(root)) ?? undefined;
-  const explicit = requested.length > 0;
-  const force = values.force ?? false;
+  const fixturesDirectory = path.join(kataDirectory, 'fixtures');
+  const toolchainEnvironment = await miseEnvironment(root);
+  const isExplicit = requested.length > 0;
+  const isForced = values.force ?? false;
 
   let promoted = 0;
   let failed = 0;
   for (const language of selection.languages) {
     const out = process.stdout;
-    const attemptDir = join(matDir(root), kata.chapter, kata.slug, language);
-    if (!existsSync(attemptDir)) {
+    const attemptDirectory = path.join(
+      matDirectory(root),
+      kata.chapter,
+      kata.slug,
+      language,
+    );
+    if (!existsSync(attemptDirectory)) {
       out.write(`${id}  ${language}\n  no attempt in mat - skipped\n`);
-      if (explicit) {
+      if (isExplicit) {
         failed += 1;
       }
       continue;
@@ -82,9 +96,9 @@ export async function promote(argv: readonly string[]): Promise<number> {
     const report = await gradeAttemptByKind(
       acceptance,
       language,
-      attemptDir,
-      fixturesDir,
-      toolchainEnv,
+      attemptDirectory,
+      fixturesDirectory,
+      toolchainEnvironment,
     );
     const passed = report.cases.filter(
       (entry) => entry.status === 'pass',
@@ -103,17 +117,25 @@ export async function promote(argv: readonly string[]): Promise<number> {
       continue;
     }
 
-    const destDir = join(solutionsDir(root), kata.chapter, kata.slug, language);
-    if (existsSync(destDir) && !force) {
+    const destinationDirectory = path.join(
+      solutionsDirectory(root),
+      kata.chapter,
+      kata.slug,
+      language,
+    );
+    if (!isForced && existsSync(destinationDirectory)) {
       out.write(
         `${id}  ${language}\n  already in solutions (use --force to overwrite) - skipped\n`,
       );
       continue;
     }
-    if (existsSync(destDir)) {
-      await rm(destDir, { force: true, recursive: true });
+    if (existsSync(destinationDirectory)) {
+      await rm(destinationDirectory, { force: true, recursive: true });
     }
-    const { dropped, kept } = await copyPromotion(attemptDir, destDir);
+    const { dropped, kept } = await copyPromotion(
+      attemptDirectory,
+      destinationDirectory,
+    );
     out.write(
       `${id}  ${language}\n  promoted ${String(passed)}/${String(total)} -> solutions/${id}/${language}\n`,
     );

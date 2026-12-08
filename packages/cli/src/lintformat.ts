@@ -1,9 +1,9 @@
 import { readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import path from 'node:path';
 
 import type { RunOutcome } from './process.ts';
 
-import { findRepoRoot } from './paths.ts';
+import { findRepositoryRoot } from './paths.ts';
 import { runProcess } from './process.ts';
 
 const TIMEOUT_MS = 300_000;
@@ -76,9 +76,9 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
       command: 'pnpm',
       label: 'eslint',
     },
-    ...targets.tsProjects.map(tscTask),
+    ...targets.tsProjects.map((project) => tscTask(project)),
     { args: ['run', 'ruff', 'check', '.'], command: 'uv', label: 'ruff check' },
-    ...targets.pyFiles.map(mypyTask),
+    ...targets.pyFiles.map((file) => mypyTask(file)),
     ...perlTasks(
       'perlcritic',
       ['perlcritic', '--profile', '.perlcriticrc'],
@@ -92,19 +92,22 @@ export async function findTargets(root: string): Promise<Targets> {
   const perlFiles: string[] = [];
   const tsProjects: string[] = [];
   const pyFiles: string[] = [];
-  const walk = async (dir: string): Promise<void> => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
+  const walk = async (directory: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         if (!EXCLUDED_DIRS.has(entry.name)) {
           await walk(full);
         }
       } else if (entry.name === 'tsconfig.json') {
-        tsProjects.push(relative(root, full));
+        tsProjects.push(path.relative(root, full));
       } else if (entry.name.endsWith('.py')) {
-        pyFiles.push(relative(root, full));
-      } else if (PERL_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
-        perlFiles.push(relative(root, full));
+        pyFiles.push(path.relative(root, full));
+      } else if (
+        PERL_EXTENSIONS.some((extension) => entry.name.endsWith(extension))
+      ) {
+        perlFiles.push(path.relative(root, full));
       }
     }
   };
@@ -121,11 +124,11 @@ export async function runTasks(
   let failed = 0;
   for (const task of tasks) {
     const outcome = await run(task);
-    const ok =
+    const didSucceed =
       outcome.spawnError === undefined &&
       !outcome.timedOut &&
       outcome.code === 0;
-    report(`${ok ? 'ok  ' : 'FAIL'} ${task.label}\n`);
+    report(`${didSucceed ? 'ok  ' : 'FAIL'} ${task.label}\n`);
     if (outcome.spawnError !== undefined) {
       report(`      could not run: ${outcome.spawnError}\n`);
     } else if (outcome.timedOut) {
@@ -137,7 +140,7 @@ export async function runTasks(
     if (detail !== '') {
       report(`${indent(detail)}\n`);
     }
-    if (!ok) {
+    if (!didSucceed) {
       failed += 1;
     }
   }
@@ -151,7 +154,7 @@ export async function runTasks(
 
 /** Resolve the repo, discover targets, and run the mode's tasks. */
 export async function runToolchain(mode: Mode): Promise<number> {
-  const root = findRepoRoot();
+  const root = findRepositoryRoot();
   const targets = await findTargets(root);
   return runTasks(
     buildTasks(mode, targets),

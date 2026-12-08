@@ -6,33 +6,35 @@ const IDS = ['01-io/01-a', '01-io/02-b', '01-io/03-c'];
 
 describe('selectNext', () => {
   it('scaffolds the first unstarted kata without grading anything', async () => {
-    const passes = vi.fn(() => Promise.resolve(true));
-    const outcome = await selectNext(IDS, () => false, passes);
+    const doesPass = vi.fn(() => Promise.resolve(true));
+    const outcome = await selectNext(IDS, () => false, doesPass);
     expect(outcome).toEqual({ id: '01-io/01-a', kind: 'scaffold' });
-    expect(passes).not.toHaveBeenCalled();
+    expect(doesPass).not.toHaveBeenCalled();
   });
 
   it('skips passing katas and scaffolds the first unstarted one', async () => {
     const started = new Set(['01-io/01-a']);
-    const passes = vi.fn(() => Promise.resolve(true));
-    const outcome = await selectNext(IDS, (id) => started.has(id), passes);
+    const doesPass = vi.fn(() => Promise.resolve(true));
+    const outcome = await selectNext(IDS, (id) => started.has(id), doesPass);
     expect(outcome).toEqual({ id: '01-io/02-b', kind: 'scaffold' });
-    expect(passes).toHaveBeenCalledTimes(1);
+    expect(doesPass).toHaveBeenCalledTimes(1);
   });
 
   it('opens the first failing kata and stops, grading nothing past it', async () => {
-    const passes = vi.fn((id: string) => Promise.resolve(id === '01-io/01-a'));
-    const outcome = await selectNext(IDS, () => true, passes);
+    const doesPass = vi.fn((id: string) =>
+      Promise.resolve(id === '01-io/01-a'),
+    );
+    const outcome = await selectNext(IDS, () => true, doesPass);
     expect(outcome).toEqual({ id: '01-io/02-b', kind: 'open' });
-    expect(passes).toHaveBeenCalledTimes(2);
-    expect(passes).not.toHaveBeenCalledWith('01-io/03-c');
+    expect(doesPass).toHaveBeenCalledTimes(2);
+    expect(doesPass).not.toHaveBeenCalledWith('01-io/03-c');
   });
 
   it('reports done when every kata is started and passing', async () => {
-    const passes = vi.fn(() => Promise.resolve(true));
-    const outcome = await selectNext(IDS, () => true, passes);
+    const doesPass = vi.fn(() => Promise.resolve(true));
+    const outcome = await selectNext(IDS, () => true, doesPass);
     expect(outcome).toEqual({ kind: 'done' });
-    expect(passes).toHaveBeenCalledTimes(3);
+    expect(doesPass).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -42,7 +44,7 @@ describe('firstUnstarted', () => {
     expect(firstUnstarted(IDS, new Set(['01-io/01-a']))).toBe('01-io/02-b');
   });
 
-  it('returns null when every kata is started', () => {
-    expect(firstUnstarted(IDS, new Set(IDS))).toBeNull();
+  it('returns undefined when every kata is started', () => {
+    expect(firstUnstarted(IDS, new Set(IDS))).toBeUndefined();
   });
 });

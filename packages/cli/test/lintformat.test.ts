@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Targets, Task } from '../src/lintformat.ts';
@@ -8,7 +8,7 @@ import type { RunOutcome } from '../src/process.ts';
 
 import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
 
-function outcome(code: null | number): RunOutcome {
+function outcome(code: number | undefined): RunOutcome {
   return {
     code,
     stderr: Buffer.alloc(0),
@@ -120,23 +120,23 @@ describe('runTasks', () => {
   });
 });
 
-/** Write a TypeScript project, a Python file, and a Perl file in `dir/mat`. */
-function writeSources(dir: string): void {
-  const mat = join(dir, 'mat');
+/** Write a TypeScript project, a Python file, and a Perl file in `mat/`. */
+function writeSources(directory: string): void {
+  const mat = path.join(directory, 'mat');
   mkdirSync(mat, { recursive: true });
-  writeFileSync(join(mat, 'tsconfig.json'), '{}\n');
-  writeFileSync(join(mat, 'solution.py'), '');
-  writeFileSync(join(mat, 'solution.pl'), '');
+  writeFileSync(path.join(mat, 'tsconfig.json'), '{}\n');
+  writeFileSync(path.join(mat, 'solution.py'), '');
+  writeFileSync(path.join(mat, 'solution.pl'), '');
 }
 
 describe('findTargets', () => {
   it('skips .claude/, .planning/, and .tmp/ but still walks mat/', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'dojo-targets-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'dojo-targets-'));
     try {
       writeSources(root);
-      writeSources(join(root, '.claude', 'worktrees', 'x'));
-      writeSources(join(root, '.planning'));
-      writeSources(join(root, '.tmp'));
+      writeSources(path.join(root, '.claude', 'worktrees', 'x'));
+      writeSources(path.join(root, '.planning'));
+      writeSources(path.join(root, '.tmp'));
       expect(await findTargets(root)).toEqual({
         perlFiles: ['mat/solution.pl'],
         pyFiles: ['mat/solution.py'],

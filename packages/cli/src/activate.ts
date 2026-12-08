@@ -1,19 +1,19 @@
-import { basename } from 'node:path';
+import path from 'node:path';
 
 /**
  * Choose the shell to emit an activation script for. An explicit argument wins;
- * otherwise infer it from $SHELL (e.g. /bin/zsh -> zsh). Returns null when
+ * otherwise infer it from $SHELL (e.g. /bin/zsh -> zsh). Returns undefined when
  * neither is available, so the caller can ask for one.
  */
 export function resolveShell(
   explicit: string | undefined,
-  shellEnv: string | undefined,
-): null | string {
+  shellEnvironment: string | undefined,
+): string | undefined {
   if (explicit !== undefined && explicit !== '') {
     return explicit;
   }
-  if (shellEnv !== undefined && shellEnv !== '') {
-    return basename(shellEnv);
+  if (shellEnvironment !== undefined && shellEnvironment !== '') {
+    return path.basename(shellEnvironment);
   }
-  return null;
+  return undefined;
 }

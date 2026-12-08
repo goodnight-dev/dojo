@@ -41,13 +41,13 @@ const BASH = [
 ].join('\n');
 /* eslint-enable no-template-curly-in-string -- The bash script ends here. */
 
-/** The shell completion script for `shell`, or null if it is unsupported. */
-export function completionScript(shell: string): null | string {
+/** The completion script for `shell`, or undefined if it is unsupported. */
+export function completionScript(shell: string): string | undefined {
   if (shell === 'zsh') {
     return ZSH;
   }
   if (shell === 'bash') {
     return BASH;
   }
-  return null;
+  return undefined;
 }

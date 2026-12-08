@@ -31,19 +31,16 @@ export default tseslint.config(
       js.configs.recommended,
       perfectionist.configs['recommended-natural'],
       regexp.configs.recommended,
+      unicorn.configs.recommended,
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
-    plugins: { unicorn },
     rules: {
       'consistent-return': 'error',
       'default-case-last': 'error',
       'default-param-last': 'error',
       eqeqeq: ['error', 'always'],
-      'logical-assignment-operators': [
-        'error',
-        'always',
-        { enforceForIfStatements: true },
-      ],
+      // unicorn/logical-assignment-operators replaces this core rule.
+      'logical-assignment-operators': 'off',
       'no-caller': 'error',
       'no-console': 'error',
       'no-constructor-return': 'error',
@@ -52,6 +49,8 @@ export default tseslint.config(
       'no-implicit-coercion': 'error',
       'no-lonely-if': 'error',
       'no-loop-func': 'error',
+      // unicorn's preset turns this off for its own rule, which
+      // eslint-config-prettier turns off; the core rule stays on.
       'no-nested-ternary': 'error',
       'no-new-wrappers': 'error',
       'no-param-reassign': ['error', { props: true }],
@@ -85,6 +84,14 @@ export default tseslint.config(
       'regexp/optimal-lookaround-quantifier': 'error',
       'require-unicode-regexp': 'error',
       'symbol-description': 'error',
+      'unicorn/logical-assignment-operators': [
+        'error',
+        'always',
+        { enforceForIfStatements: true },
+      ],
+      // Doc comments keep TSDoc's form, with a ` * ` at the start of each
+      // line of a multi-line comment.
+      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
       'unicorn/numeric-separators-style': [
         'error',
         {
@@ -92,6 +99,8 @@ export default tseslint.config(
           number: { groupLength: 3, minimumDigits: 4 },
         },
       ],
+      // A comment that fits on one line takes one line, `/** ... */`.
+      'unicorn/single-line-block-comment-style': ['error', 'single-line'],
     },
   },
   {
@@ -156,7 +165,23 @@ export default tseslint.config(
     },
   },
   prettier,
-  // eslint-config-prettier turns curly off, but its `all` form never
-  // conflicts with Prettier.
-  { files: ['**/*.{ts,js,mjs,cjs}'], rules: { curly: ['error', 'all'] } },
+  // eslint-config-prettier turns these two off. curly's `all` form never
+  // conflicts with Prettier, and unicorn/template-indent does not once it
+  // leaves alone the templates Prettier formats: HTML, CSS, GraphQL, and
+  // Markdown.
+  {
+    files: ['**/*.{ts,js,mjs,cjs}'],
+    rules: {
+      curly: ['error', 'all'],
+      'unicorn/template-indent': [
+        'error',
+        {
+          comments: ['indent'],
+          functions: ['dedent', 'stripIndent'],
+          selectors: [],
+          tags: ['outdent', 'dedent', 'sql', 'styled'],
+        },
+      ],
+    },
+  },
 );

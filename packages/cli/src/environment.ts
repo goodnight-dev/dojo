@@ -1,31 +1,32 @@
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import path from 'node:path';
 
-import type { EnvChanges } from './acceptance.ts';
+import type { EnvironmentChanges } from './acceptance.ts';
 import type { Language } from './kata.ts';
 
 /**
  * Build the environment for an attempt. For Perl, put a kata-local CPAN install
- * (`<attemptDir>/local/lib/perl5`, where `cpm install` writes) on `PERL5LIB`, so
- * a solution's declared modules resolve. Other languages run unchanged.
+ * (`<attemptDirectory>/local/lib/perl5`, where `cpm install` writes) on
+ * `PERL5LIB`, so a solution's declared modules resolve. Other languages run
+ * unchanged.
  */
-export function attemptEnv(
+export function attemptEnvironment(
   language: Language,
-  attemptDir: string,
+  attemptDirectory: string,
   base: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   if (language !== 'perl') {
     return base;
   }
-  const libDir = join(attemptDir, 'local', 'lib', 'perl5');
-  if (!existsSync(libDir)) {
+  const libraryDirectory = path.join(attemptDirectory, 'local', 'lib', 'perl5');
+  if (!existsSync(libraryDirectory)) {
     return base;
   }
   const existing = base.PERL5LIB;
   const PERL5LIB =
-    existing !== undefined && existing !== ''
-      ? `${libDir}${delimiter}${existing}`
-      : libDir;
+    existing === undefined || existing === ''
+      ? libraryDirectory
+      : `${libraryDirectory}${path.delimiter}${existing}`;
   return { ...base, PERL5LIB };
 }
 
@@ -34,7 +35,7 @@ export function attemptEnv(
  * (or the ambient one when mise is unavailable) with `TZ` pinned to UTC, so
  * dates and times format the same way on every machine.
  */
-export function gradingEnv(
+export function gradingEnvironment(
   base: NodeJS.ProcessEnv | undefined,
 ): NodeJS.ProcessEnv {
   return { ...(base ?? process.env), TZ: 'UTC' };
@@ -44,23 +45,23 @@ export function gradingEnv(
  * Apply a spec's or a case's environment changes: a string sets a variable and
  * null removes it. Returns a new environment and leaves `base` untouched.
  */
-export function withEnv(
+export function withEnvironment(
   base: NodeJS.ProcessEnv,
-  changes: EnvChanges | undefined,
+  changes: EnvironmentChanges | undefined,
 ): NodeJS.ProcessEnv {
   if (changes === undefined) {
     return base;
   }
-  const env: NodeJS.ProcessEnv = {};
+  const environment: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(base)) {
     if (changes[key] !== null) {
-      env[key] = value;
+      environment[key] = value;
     }
   }
   for (const [key, value] of Object.entries(changes)) {
     if (value !== null) {
-      env[key] = value;
+      environment[key] = value;
     }
   }
-  return env;
+  return environment;
 }

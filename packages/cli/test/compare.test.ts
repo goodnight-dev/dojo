@@ -8,16 +8,16 @@ function text(value: string): Buffer {
 
 describe('compareOutput', () => {
   it('compares bytes by default', () => {
-    expect(compareOutput(text('hi\n'), text('hi\n'))).toBeNull();
+    expect(compareOutput(text('hi\n'), text('hi\n'))).toBeUndefined();
     expect(compareOutput(text('hi\n'), text('hi'))).toContain(
       'output mismatch',
     );
   });
 
   it('compares JSON values when asked', () => {
-    expect(compareOutput(text('{"a":1}'), text('{ "a": 1.0 }\n'), 'json')).toBe(
-      null,
-    );
+    expect(
+      compareOutput(text('{"a":1}'), text('{ "a": 1.0 }\n'), 'json'),
+    ).toBeUndefined();
     expect(compareOutput(text('{"a":1}'), text('{ "a": 1.0 }\n'))).toContain(
       'output mismatch',
     );
@@ -33,7 +33,7 @@ describe('compareJson', () => {
       '{\n  "ok": true,\n  "none": null,\n  "sizes": [1.0, 2.50],\n' +
         '  "name": "caf\\u00e9"\n}',
     );
-    expect(compareJson(expected, actual)).toBeNull();
+    expect(compareJson(expected, actual)).toBeUndefined();
   });
 
   it('points at the first value that differs', () => {

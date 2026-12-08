@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { loadKata, omitSections } from '../kata.ts';
-import { katasDir } from '../paths.ts';
+import { katasDirectory } from '../paths.ts';
 
 /** The sections a closed-book solve goes without. */
 const CLOSED_BOOK_HIDDEN = ['Stretch Goals', 'References'] as const;
@@ -20,12 +20,12 @@ export async function show(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const result = await loadKata(katasDir(), id);
-  if (result === null) {
+  const result = await loadKata(katasDirectory(), id);
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid:\n`);
     for (const message of result.errors) {
       process.stderr.write(`  - ${message}\n`);

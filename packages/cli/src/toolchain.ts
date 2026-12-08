@@ -6,36 +6,39 @@ const MISE_TIMEOUT_MS = 10_000;
 
 /**
  * Resolve the mise-managed environment for `root`: the pinned node, python, and
- * perl on PATH, discovered from the repo's mise config regardless of the caller's
- * working directory. Returns null when mise is absent or the project is not set
- * up, in which case callers use the ambient environment.
+ * perl on PATH, discovered from the repo's mise config regardless of the
+ * caller's working directory. Returns undefined when mise is absent or the
+ * project is not set up, in which case callers use the ambient environment.
  */
-export async function miseEnv(root: string): Promise<NodeJS.ProcessEnv | null> {
+export async function miseEnvironment(
+  root: string,
+): Promise<NodeJS.ProcessEnv | undefined> {
   const outcome = await runProcess('mise', ['env', '-J'], {
     cwd: root,
     input: undefined,
     timeoutMs: MISE_TIMEOUT_MS,
   });
-  if (outcome.spawnError !== undefined || outcome.code !== 0) {
-    return null;
-  }
-  return parseMiseEnv(outcome.stdout.toString('utf8'));
+  return outcome.spawnError === undefined && outcome.code === 0
+    ? parseMiseEnvironment(outcome.stdout.toString('utf8'))
+    : undefined;
 }
 
 /**
- * Merge a `mise env -J` payload onto the current environment. Returns null when
- * the payload is not a JSON object, so callers fall back to the ambient
+ * Merge a `mise env -J` payload onto the current environment. Returns undefined
+ * when the payload is not a JSON object, so callers fall back to the ambient
  * environment rather than a half-built one.
  */
-export function parseMiseEnv(payload: string): NodeJS.ProcessEnv | null {
+export function parseMiseEnvironment(
+  payload: string,
+): NodeJS.ProcessEnv | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(payload);
   } catch {
-    return null;
+    return undefined;
   }
   if (!isRecord(parsed)) {
-    return null;
+    return undefined;
   }
   const merged: NodeJS.ProcessEnv = { ...process.env };
   for (const [key, value] of Object.entries(parsed)) {

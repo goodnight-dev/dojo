@@ -5,16 +5,26 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import type { Language } from './kata.ts';
 
 import { compareOutput } from './compare.ts';
-import { attemptEnv, gradingEnv, withEnv } from './env.ts';
+import {
+  attemptEnvironment,
+  gradingEnvironment,
+  withEnvironment,
+} from './environment.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
-import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
+import {
+  compareTree,
+  loadTree,
+  materializeTree,
+  removeTree,
+  removeTreeQuietly,
+} from './tree.ts';
 
 const DEFAULT_READY_TIMEOUT_MS = 5_000;
 const READY_POLL_INTERVAL_MS = 100;
@@ -38,27 +48,27 @@ interface Capture {
 }
 
 /** Where a case's fixtures are, and the server's working directory. */
-interface HttpCaseDirs {
+interface HttpCaseDirectories {
   readonly cwd: string;
-  readonly fixturesDir: string;
+  readonly fixturesDirectory: string;
 }
 
 /**
  * Grade one http attempt: start the solution as a server on a free `$PORT`,
  * wait for it to accept connections, run each request/response case against it,
  * then tear it down. Every case shares one server instance, which runs in the
- * grading environment (see `gradingEnv`) changed by the spec's `env`, in a
- * directory holding the spec's `tree`, if it has one.
+ * grading environment (see `gradingEnvironment`) changed by the spec's `env`,
+ * in a directory holding the spec's `tree`, if it has one.
  */
 export async function gradeHttpAttempt(
   language: Language,
-  attemptDir: string,
-  fixturesDir: string,
+  attemptDirectory: string,
+  fixturesDirectory: string,
   acceptance: HttpAcceptance,
   options: HttpGradeOptions = {},
 ): Promise<AttemptReport> {
   const { command, file } = runnerCommand(language, options.env);
-  const solutionPath = join(attemptDir, file);
+  const solutionPath = path.join(attemptDirectory, file);
   if (!existsSync(solutionPath)) {
     return allFail(language, acceptance.cases, `missing ${file}`);
   }
@@ -70,32 +80,38 @@ export async function gradeHttpAttempt(
   const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
 
   const port = await allocatePort();
-  const cwd = await mkdtemp(join(tmpdir(), 'dojo-http-'));
+  const cwd = await mkdtemp(path.join(tmpdir(), 'dojo-http-'));
   if (acceptance.tree !== undefined) {
     try {
-      await materializeTree(await loadTree(fixturesDir, acceptance.tree), cwd);
+      await materializeTree(
+        await loadTree(fixturesDirectory, acceptance.tree),
+        cwd,
+      );
     } catch (error) {
-      await removeTree(cwd).catch(() => undefined);
+      await removeTreeQuietly(cwd);
       throw error;
     }
   }
-  const base = withEnv(gradingEnv(options.env), acceptance.env);
+  const base = withEnvironment(gradingEnvironment(options.env), acceptance.env);
   const child = spawn(command, [solutionPath], {
     cwd,
-    env: attemptEnv(language, attemptDir, { ...base, PORT: String(port) }),
+    env: attemptEnvironment(language, attemptDirectory, {
+      ...base,
+      PORT: String(port),
+    }),
   });
 
   const stderr = capture(child.stderr);
   capture(child.stdout);
-  let exited = false;
+  let hasExited = false;
   let spawnError: string | undefined;
   const exit = new Promise<void>((resolve) => {
     child.once('exit', () => {
-      exited = true;
+      hasExited = true;
       resolve();
     });
     child.once('error', (error: Error) => {
-      exited = true;
+      hasExited = true;
       spawnError = error.message;
       resolve();
     });
@@ -103,15 +119,15 @@ export async function gradeHttpAttempt(
 
   let cases: readonly CaseResult[];
   try {
-    const ready = await waitForReady(port, readyTimeoutMs, () => exited);
-    if (ready) {
+    const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
+    if (isReady) {
       const results: CaseResult[] = [];
       for (const testCase of acceptance.cases) {
         results.push(
           await runHttpCase(
             port,
             testCase,
-            { cwd, fixturesDir },
+            { cwd, fixturesDirectory },
             testCase.timeoutMs ?? requestTimeoutMs,
           ),
         );
@@ -121,12 +137,12 @@ export async function gradeHttpAttempt(
       cases = allFail(
         language,
         acceptance.cases,
-        bootFailure(spawnError, exited, readyTimeoutMs, stderr.read()),
+        bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
       ).cases;
     }
   } catch (error) {
     await shutdown(child, exit);
-    await removeTree(cwd).catch(() => undefined);
+    await removeTreeQuietly(cwd);
     throw error;
   }
   await shutdown(child, exit);
@@ -171,14 +187,14 @@ function allocatePort(): Promise<number> {
 
 function bootFailure(
   spawnError: string | undefined,
-  exited: boolean,
+  hasExited: boolean,
   readyTimeoutMs: number,
   stderr: Buffer,
 ): string {
   if (spawnError !== undefined) {
     return `could not run: ${spawnError}`;
   }
-  const reason = exited
+  const reason = hasExited
     ? 'server exited before becoming ready'
     : `server did not become ready within ${String(readyTimeoutMs)}ms`;
   return `${reason}${stderrTail(stderr)}`;
@@ -202,10 +218,12 @@ function capture(stream: NodeJS.ReadableStream): Capture {
   const chunks: Buffer[] = [];
   let length = 0;
   stream.on('data', (chunk: Buffer) => {
-    if (length < MAX_CAPTURE_BYTES) {
-      chunks.push(chunk);
-      length += chunk.length;
+    if (!(length < MAX_CAPTURE_BYTES)) {
+      return;
     }
+
+    chunks.push(chunk);
+    length += chunk.length;
   });
   return { read: () => Buffer.concat(chunks) };
 }
@@ -227,154 +245,10 @@ async function cleanUpServer(
 }
 
 /**
- * Compare a response against a case's expectations: status, headers, then the
- * body, as bytes or, with `compare: "json"`, as a JSON value.
- */
-async function evaluateHttp(
-  name: string,
-  expect: HttpExpect,
-  response: Response,
-  actual: Buffer,
-  fixturesDir: string,
-): Promise<CaseResult> {
-  const status = expect.status ?? 200;
-  if (response.status !== status) {
-    return {
-      detail: `expected status ${String(status)}, got ${String(response.status)}`,
-      name,
-      status: 'fail',
-    };
-  }
-  if (expect.headers !== undefined) {
-    for (const [key, want] of Object.entries(expect.headers)) {
-      const got = response.headers.get(key);
-      if (got !== want) {
-        return {
-          detail: `header ${JSON.stringify(key)}: expected ${JSON.stringify(
-            want,
-          )}, got ${got === null ? '(absent)' : JSON.stringify(got)}`,
-          name,
-          status: 'fail',
-        };
-      }
-    }
-  }
-  const expected = await readBody(expect.body, expect.bodyFixture, fixturesDir);
-  if (expected !== undefined) {
-    const mismatch = compareOutput(expected, actual, expect.compare);
-    if (mismatch !== null) {
-      return { detail: mismatch, name, status: 'fail' };
-    }
-  }
-  return { name, status: 'pass' };
-}
-
-/**
- * Whether the child is still alive. Read through a helper so TypeScript does
- * not carry a stale narrowing across the awaited exit (the process can die
- * during the grace period, which mutates these getters).
- */
-function isRunning(child: ChildProcessWithoutNullStreams): boolean {
-  return child.exitCode === null && child.signalCode === null;
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** A body given inline, as text, or as a fixture file; undefined for neither. */
-async function readBody(
-  text: string | undefined,
-  fixture: string | undefined,
-  fixturesDir: string,
-): Promise<Buffer | undefined> {
-  if (text !== undefined) {
-    return Buffer.from(text);
-  }
-  return fixture === undefined
-    ? undefined
-    : readFile(join(fixturesDir, fixture));
-}
-
-/**
- * Grade one request/response case against the running server, then, if the
- * case has an `expectTree`, the server's working directory.
- */
-async function runHttpCase(
-  port: number,
-  testCase: HttpCase,
-  { cwd, fixturesDir }: HttpCaseDirs,
-  timeoutMs: number,
-): Promise<CaseResult> {
-  const { expect, name, request } = testCase;
-  const url = `http://127.0.0.1:${String(port)}${request.path}`;
-  const body = await readBody(request.body, request.bodyFixture, fixturesDir);
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-  try {
-    const response = await fetch(url, {
-      method: request.method ?? 'GET',
-      ...(body !== undefined ? { body } : {}),
-      ...(request.headers !== undefined
-        ? { headers: { ...request.headers } }
-        : {}),
-      signal: controller.signal,
-    });
-    const actual = Buffer.from(await response.arrayBuffer());
-    const result = await evaluateHttp(
-      name,
-      expect,
-      response,
-      actual,
-      fixturesDir,
-    );
-    if (result.status === 'fail' || testCase.expectTree === undefined) {
-      return result;
-    }
-    const mismatch = await compareTree(
-      cwd,
-      await loadTree(fixturesDir, testCase.expectTree),
-      testCase.ignore,
-    );
-    return mismatch === null
-      ? result
-      : { detail: mismatch, name, status: 'fail' };
-  } catch (error) {
-    const detail = controller.signal.aborted
-      ? `request timed out after ${String(timeoutMs)}ms`
-      : `request failed: ${message(error)}`;
-    return { detail, name, status: 'fail' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Stop the server: SIGTERM, a short grace period, then SIGKILL if needed. */
-async function shutdown(
-  child: ChildProcessWithoutNullStreams,
-  exit: Promise<void>,
-): Promise<void> {
-  if (!isRunning(child)) {
-    return;
-  }
-  child.kill('SIGTERM');
-  const grace = cancelableDelay(SHUTDOWN_GRACE_MS);
-  await Promise.race([exit, grace.promise]);
-  grace.cancel();
-  if (isRunning(child)) {
-    child.kill('SIGKILL');
-    await exit;
-  }
-}
-
-/**
  * Poll a TCP connect to the port until it succeeds or the deadline passes.
  * Resolves false early if the child has already exited.
  */
-function waitForReady(
+function didBecomeReady(
   port: number,
   timeoutMs: number,
   hasExited: () => boolean,
@@ -402,4 +276,156 @@ function waitForReady(
     };
     attempt();
   });
+}
+
+/**
+ * Compare a response against a case's expectations: status, headers, then the
+ * body, as bytes or, with `compare: "json"`, as a JSON value.
+ */
+async function evaluateHttp(
+  name: string,
+  expect: HttpExpect,
+  response: Response,
+  actual: Buffer,
+  fixturesDirectory: string,
+): Promise<CaseResult> {
+  const status = expect.status ?? 200;
+  if (response.status !== status) {
+    return {
+      detail: `expected status ${String(status)}, got ${String(response.status)}`,
+      name,
+      status: 'fail',
+    };
+  }
+  if (expect.headers !== undefined) {
+    for (const [key, want] of Object.entries(expect.headers)) {
+      const got = response.headers.get(key);
+      if (got !== want) {
+        return {
+          detail: `header ${JSON.stringify(key)}: expected ${JSON.stringify(
+            want,
+          )}, got ${got === null ? '(absent)' : JSON.stringify(got)}`,
+          name,
+          status: 'fail',
+        };
+      }
+    }
+  }
+  const expected = await readBody(
+    expect.body,
+    expect.bodyFixture,
+    fixturesDirectory,
+  );
+  if (expected !== undefined) {
+    const mismatch = compareOutput(expected, actual, expect.compare);
+    if (mismatch !== undefined) {
+      return { detail: mismatch, name, status: 'fail' };
+    }
+  }
+  return { name, status: 'pass' };
+}
+
+/**
+ * Whether the child is still alive. Read through a helper so TypeScript does
+ * not carry a stale narrowing across the awaited exit (the process can die
+ * during the grace period, which mutates these getters).
+ */
+function isRunning(child: ChildProcessWithoutNullStreams): boolean {
+  return child.exitCode === null && child.signalCode === null;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** A body given inline, as text, or as a fixture file; undefined for neither. */
+async function readBody(
+  text: string | undefined,
+  fixture: string | undefined,
+  fixturesDirectory: string,
+): Promise<Buffer | undefined> {
+  if (text !== undefined) {
+    return Buffer.from(text);
+  }
+  return fixture === undefined
+    ? undefined
+    : readFile(path.join(fixturesDirectory, fixture));
+}
+
+/**
+ * Grade one request/response case against the running server, then, if the
+ * case has an `expectTree`, the server's working directory.
+ */
+async function runHttpCase(
+  port: number,
+  testCase: HttpCase,
+  { cwd, fixturesDirectory }: HttpCaseDirectories,
+  timeoutMs: number,
+): Promise<CaseResult> {
+  const { expect, name, request } = testCase;
+  const url = `http://127.0.0.1:${String(port)}${request.path}`;
+  const body = await readBody(
+    request.body,
+    request.bodyFixture,
+    fixturesDirectory,
+  );
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method: request.method ?? 'GET',
+      ...(body !== undefined && { body }),
+      ...(request.headers !== undefined && { headers: { ...request.headers } }),
+      signal: controller.signal,
+    });
+    const actual = Buffer.from(await response.arrayBuffer());
+    const result = await evaluateHttp(
+      name,
+      expect,
+      response,
+      actual,
+      fixturesDirectory,
+    );
+    if (result.status === 'fail' || testCase.expectTree === undefined) {
+      return result;
+    }
+    const mismatch = await compareTree(
+      cwd,
+      await loadTree(fixturesDirectory, testCase.expectTree),
+      testCase.ignore,
+    );
+    return mismatch === undefined
+      ? result
+      : { detail: mismatch, name, status: 'fail' };
+  } catch (error) {
+    const detail = controller.signal.aborted
+      ? `request timed out after ${String(timeoutMs)}ms`
+      : `request failed: ${message(error)}`;
+    return { detail, name, status: 'fail' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Stop the server: SIGTERM, a short grace period, then SIGKILL if needed. */
+async function shutdown(
+  child: ChildProcessWithoutNullStreams,
+  exit: Promise<void>,
+): Promise<void> {
+  if (!isRunning(child)) {
+    return;
+  }
+  child.kill('SIGTERM');
+  const grace = cancelableDelay(SHUTDOWN_GRACE_MS);
+  await Promise.race([exit, grace.promise]);
+  grace.cancel();
+  if (!isRunning(child)) {
+    return;
+  }
+
+  child.kill('SIGKILL');
+  await exit;
 }

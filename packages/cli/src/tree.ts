@@ -1,3 +1,5 @@
+import type { Stats } from 'node:fs';
+
 import { isRecord } from '@goodnight-dev/predicate';
 import {
   chmod,
@@ -15,7 +17,7 @@ import {
   utimes,
   writeFile,
 } from 'node:fs/promises';
-import { dirname, join, posix } from 'node:path';
+import path from 'node:path';
 
 /**
  * The modification time of every path in a copied tree unless its manifest
@@ -33,7 +35,7 @@ const MAX_LISTED = 10;
  */
 const MAX_CLEARED_PATH = 512;
 
-export interface DirEntry extends EntryBase {
+export interface DirectoryEntry extends EntryBase {
   readonly kind: 'dir';
 }
 
@@ -70,7 +72,7 @@ export type NodeType = 'dir' | 'file' | 'other' | 'symlink';
 /** A tree ready to copy into a directory or to compare with one. */
 export interface Tree {
   /** The fixture directory to copy, if the tree has one. */
-  readonly dir: null | string;
+  readonly dir: string | undefined;
   readonly manifest: Manifest;
 }
 
@@ -81,7 +83,7 @@ export interface TreeDifference {
   readonly path: string;
 }
 
-export type TreeEntry = DirEntry | FileEntry | LinkEntry | MetaEntry;
+export type TreeEntry = DirectoryEntry | FileEntry | LinkEntry | MetaEntry;
 
 /**
  * Where a tree comes from: a directory under fixtures/, with the manifest
@@ -108,12 +110,12 @@ interface EntryBase {
   readonly path: string;
 }
 
-/** An optional field's parsed value; the parsers return null when invalid. */
+/** An optional field's parsed value; a parser returns undefined if invalid. */
 interface Optional<T> {
   readonly value: T | undefined;
 }
 
-const ENTRY_KEYS = ['contents', 'symlink', 'mode', 'mtime'];
+const ENTRY_KEYS = new Set(['contents', 'mode', 'mtime', 'symlink']);
 const MODE_PATTERN = /^[0-7]{3}$/u;
 const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 const CHANGES = ['missing', 'extra', 'changed'] as const;
@@ -136,13 +138,15 @@ interface Typed {
  * directory.
  */
 export async function checkFixtureTree(
-  fixturesDir: string,
+  fixturesDirectory: string,
   name: string,
   errors: string[],
 ): Promise<void> {
-  const dir = join(fixturesDir, name);
-  const stats = await lstat(dir).catch(() => null);
-  if (stats === null) {
+  const directory = path.join(fixturesDirectory, name);
+  let stats: Stats;
+  try {
+    stats = await lstat(directory);
+  } catch {
     errors.push(`missing fixture tree "${name}"`);
     return;
   }
@@ -150,34 +154,35 @@ export async function checkFixtureTree(
     errors.push(`fixture tree "${name}" is not a directory`);
     return;
   }
-  const found = await walk(dir);
-  for (const [path, type] of found) {
+  const found = await walk(directory);
+  for (const [entryPath, type] of found) {
     if (type === 'symlink') {
       errors.push(
-        `fixture tree "${name}" holds a symbolic link, "${path}"; declare it in ${manifestFile(name)} instead`,
+        `fixture tree "${name}" holds a symbolic link, "${entryPath}"; declare it in ${manifestFile(name)} instead`,
       );
     } else if (type === 'other') {
       errors.push(
-        `fixture tree "${name}" holds "${path}", which is neither a file nor a directory`,
+        `fixture tree "${name}" holds "${entryPath}", which is neither a file nor a directory`,
       );
     }
   }
-  const manifest = await readManifestFile(fixturesDir, name, errors);
-  for (const entry of manifest ?? []) {
+  const manifest = await readManifestFile(fixturesDirectory, name, errors);
+  const entries = manifest ?? [];
+  for (const entry of entries) {
     checkAgainstDirectory(entry, found, manifestFile(name), errors);
   }
 }
 
 /**
  * Compare the tree under `root` with an expected tree, leaving out paths that
- * match an `ignore` pattern. Returns null when they match, or the differences,
- * listed by path.
+ * match an `ignore` pattern. Returns undefined when they match, or the
+ * differences, listed by path.
  */
 export async function compareTree(
   root: string,
   expected: Tree,
   ignore: readonly string[] = [],
-): Promise<null | string> {
+): Promise<string | undefined> {
   let differences: TreeDifference[];
   try {
     differences = diffTrees(
@@ -187,7 +192,9 @@ export async function compareTree(
   } catch (error) {
     return `could not read the tree: ${message(error)}`;
   }
-  return differences.length === 0 ? null : describeTreeDifferences(differences);
+  return differences.length === 0
+    ? undefined
+    : describeTreeDifferences(differences);
 }
 
 /** Summarize tree differences: counts, then up to MAX_LISTED paths. */
@@ -207,8 +214,8 @@ export function describeTreeDifferences(
   const lines = ordered
     .slice(0, MAX_LISTED)
     .map(
-      ({ change, detail, path }) =>
-        `  ${change.padEnd(7)}  ${path}${detail === undefined ? '' : `: ${detail}`}`,
+      ({ change, detail, path: entryPath }) =>
+        `  ${change.padEnd(7)}  ${entryPath}${detail === undefined ? '' : `: ${detail}`}`,
     );
   if (ordered.length > MAX_LISTED) {
     lines.push(`  … and ${String(ordered.length - MAX_LISTED)} more`);
@@ -225,58 +232,76 @@ export function diffTrees(
   expected: ReadonlyMap<string, WantedNode>,
   found: ReadonlyMap<string, FoundNode>,
 ): TreeDifference[] {
-  const paths = [...new Set([...expected.keys(), ...found.keys()])].sort(
+  const paths = [...new Set([...expected.keys(), ...found.keys()])].toSorted(
     byteOrder,
   );
   const covered = new Set<string>();
   const differences: TreeDifference[] = [];
-  for (const path of paths) {
-    if (ancestors(path).some((ancestor) => covered.has(ancestor))) {
+  for (const entryPath of paths) {
+    if (ancestors(entryPath).some((ancestor) => covered.has(ancestor))) {
       continue;
     }
-    const want = expected.get(path);
-    const got = found.get(path);
+    const want = expected.get(entryPath);
+    const got = found.get(entryPath);
     if (want === undefined) {
       if (got !== undefined) {
-        differences.push({ change: 'extra', path: shown(path, got.type) });
-        covered.add(path);
+        differences.push({ change: 'extra', path: shown(entryPath, got.type) });
+        covered.add(entryPath);
       }
       continue;
     }
     if (got === undefined) {
-      differences.push({ change: 'missing', path: shown(path, want.type) });
-      covered.add(path);
+      differences.push({
+        change: 'missing',
+        path: shown(entryPath, want.type),
+      });
+      covered.add(entryPath);
       continue;
     }
     const detail = nodeDifference(want, got);
-    if (detail !== null) {
-      differences.push({
-        change: 'changed',
-        detail,
-        path: shown(path, want.type),
-      });
-      if (want.type !== got.type) {
-        covered.add(path);
-      }
+    if (detail === undefined) {
+      continue;
+    }
+
+    differences.push({
+      change: 'changed',
+      detail,
+      path: shown(entryPath, want.type),
+    });
+    if (want.type !== got.type) {
+      covered.add(entryPath);
     }
   }
   return differences;
 }
 
+/**
+ * Whether a relative path matches a glob pattern. `*` and `?` match within a
+ * path segment, `**` matches any number of whole segments, and both match
+ * names that start with a dot. Everything else matches itself.
+ */
+export function doesMatchGlob(pattern: string, entryPath: string): boolean {
+  return doesMatchSegments(pattern.split('/'), entryPath.split('/'));
+}
+
 /** Load a tree for grading. Its spec was validated, so a bad manifest throws. */
 export async function loadTree(
-  fixturesDir: string,
+  fixturesDirectory: string,
   source: TreeSource,
 ): Promise<Tree> {
   if ('inline' in source) {
-    return { dir: null, manifest: source.inline };
+    return { dir: undefined, manifest: source.inline };
   }
   const errors: string[] = [];
-  const manifest = await readManifestFile(fixturesDir, source.fixture, errors);
-  if (manifest === null) {
+  const manifest = await readManifestFile(
+    fixturesDirectory,
+    source.fixture,
+    errors,
+  );
+  if (manifest === undefined) {
     throw new Error(errors.join('\n'));
   }
-  return { dir: join(fixturesDir, source.fixture), manifest };
+  return { dir: path.join(fixturesDirectory, source.fixture), manifest };
 }
 
 /** The manifest file that sits beside a fixture directory. */
@@ -285,55 +310,50 @@ export function manifestFile(name: string): string {
 }
 
 /**
- * Whether a relative path matches a glob pattern. `*` and `?` match within a
- * path segment, `**` matches any number of whole segments, and both match
- * names that start with a dot. Everything else matches itself.
+ * Copy a tree into `destination`, then normalize it: files get mode 644,
+ * directories 755, and every path DEFAULT_MTIME, unless the manifest says
+ * otherwise.
  */
-export function matchesGlob(pattern: string, path: string): boolean {
-  return matchSegments(pattern.split('/'), path.split('/'));
-}
-
-/**
- * Copy a tree into `dest`, then normalize it: files get mode 644, directories
- * 755, and every path DEFAULT_MTIME, unless the manifest says otherwise.
- */
-export async function materializeTree(tree: Tree, dest: string): Promise<void> {
-  if (tree.dir !== null) {
-    await copyDirectory(tree.dir, dest);
+export async function materializeTree(
+  tree: Tree,
+  destination: string,
+): Promise<void> {
+  if (tree.dir !== undefined) {
+    await copyDirectory(tree.dir, destination);
   }
   for (const entry of tree.manifest) {
-    await createEntry(dest, entry);
+    await createEntry(destination, entry);
   }
-  await normalize(dest, tree.manifest);
+  await normalize(destination, tree.manifest);
 }
 
 /**
  * Parse a manifest: an object mapping relative paths to entries. A path that
  * ends in "/" is a directory. A string is a file's text; an object can give a
  * file's `contents`, a link's `symlink` target, a `mode` (three octal digits),
- * and an `mtime` (UTC, to the second). With `allowMeta`, as beside a fixture
- * directory, an entry may set only the mode or time of a file already there.
+ * and an `mtime` (UTC, to the second). With `isMetaAllowed`, as beside a
+ * fixture directory, an entry may set only the mode or time of a file already
+ * there.
  */
 export function parseManifest(
   value: Readonly<Record<string, unknown>>,
   what: string,
   errors: string[],
-  allowMeta: boolean,
-): Manifest | null {
+  isMetaAllowed: boolean,
+): Manifest | undefined {
   const entries: TreeEntry[] = [];
-  let valid = true;
+  let isValid = true;
   for (const [key, raw] of Object.entries(value)) {
-    const entry = readEntry(key, raw, what, errors, allowMeta);
-    if (entry === null) {
-      valid = false;
+    const entry = readEntry(key, raw, what, errors, isMetaAllowed);
+    if (entry === undefined) {
+      isValid = false;
     } else {
       entries.push(entry);
     }
   }
-  if (!valid || !checkShape(entries, what, errors)) {
-    return null;
-  }
-  return entries.sort((a, b) => byteOrder(a.path, b.path));
+  return isValid && hasValidShape(entries, what, errors)
+    ? entries.toSorted((a, b) => byteOrder(a.path, b.path))
+    : undefined;
 }
 
 /**
@@ -344,7 +364,7 @@ export function readIgnore(
   value: unknown,
   what: string,
   errors: string[],
-): null | Optional<readonly string[]> {
+): Optional<readonly string[]> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -359,7 +379,7 @@ export function readIgnore(
   errors.push(
     `${what} must be a glob pattern or a list of them, such as "**/*.log"`,
   );
-  return null;
+  return undefined;
 }
 
 /**
@@ -370,7 +390,7 @@ export function readTreeSource(
   value: unknown,
   what: string,
   errors: string[],
-): null | Optional<TreeSource> {
+): Optional<TreeSource> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -381,14 +401,14 @@ export function readTreeSource(
     errors.push(
       `${what} must name a directory under fixtures/, such as "root"`,
     );
-    return null;
+    return undefined;
   }
   if (isRecord(value)) {
     const manifest = parseManifest(value, what, errors, false);
-    return manifest === null ? null : { value: { inline: manifest } };
+    return manifest === undefined ? undefined : { value: { inline: manifest } };
   }
   errors.push(`${what} must name a fixture directory or map paths to entries`);
-  return null;
+  return undefined;
 }
 
 /**
@@ -397,18 +417,30 @@ export function readTreeSource(
  * nested past the system's path limit, as a copy that runs into itself leaves
  * it, clear the way (see `clearTree`) and try again.
  */
-export async function removeTree(path: string): Promise<void> {
+export async function removeTree(targetPath: string): Promise<void> {
   try {
-    await rm(path, { force: true, recursive: true });
+    await rm(targetPath, { force: true, recursive: true });
   } catch {
-    await clearTree(path);
-    await rm(path, { force: true, recursive: true });
+    await clearTree(targetPath);
+    await rm(targetPath, { force: true, recursive: true });
+  }
+}
+
+/**
+ * Remove a tree while an error is already on its way up: a failure here must
+ * not take that error's place.
+ */
+export async function removeTreeQuietly(targetPath: string): Promise<void> {
+  try {
+    await removeTree(targetPath);
+  } catch {
+    // The error being handled matters more than a leftover directory.
   }
 }
 
 /** The directories above a relative path, outermost first. */
-function ancestors(path: string): string[] {
-  const parts = path.split('/');
+function ancestors(entryPath: string): string[] {
+  const parts = entryPath.split('/');
   return parts.slice(1).map((_, index) => parts.slice(0, index + 1).join('/'));
 }
 
@@ -452,35 +484,6 @@ function checkAgainstDirectory(
   }
 }
 
-/** Reject a path declared twice, or a path inside one that is not a directory. */
-function checkShape(
-  entries: readonly TreeEntry[],
-  what: string,
-  errors: string[],
-): boolean {
-  const kinds = new Map<string, TreeEntry['kind']>();
-  let valid = true;
-  for (const entry of entries) {
-    if (kinds.has(entry.path)) {
-      errors.push(`${what} declares ${JSON.stringify(entry.path)} twice`);
-      valid = false;
-    }
-    kinds.set(entry.path, entry.kind);
-  }
-  for (const entry of entries) {
-    for (const ancestor of ancestors(entry.path)) {
-      const kind = kinds.get(ancestor);
-      if (kind !== undefined && kind !== 'dir') {
-        errors.push(
-          `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
-        );
-        valid = false;
-      }
-    }
-  }
-  return valid;
-}
-
 /**
  * Restore the owner's access to every directory under `root`, and move each
  * directory nested past MAX_CLEARED_PATH up into a new directory at the top,
@@ -488,30 +491,36 @@ function checkShape(
  */
 async function clearTree(root: string): Promise<void> {
   const pending = [root];
-  let dir = pending.pop();
-  while (dir !== undefined) {
-    await chmod(dir, 0o700);
-    for (const name of await readdir(dir)) {
-      const path = join(dir, name);
-      if (!(await lstat(path)).isDirectory()) {
+  let directory = pending.pop();
+  while (directory !== undefined) {
+    await chmod(directory, 0o700);
+    const names = await readdir(directory);
+    for (const name of names) {
+      const fullPath = path.join(directory, name);
+      const stats = await lstat(fullPath);
+      if (!stats.isDirectory()) {
         continue;
       }
-      if (Buffer.byteLength(path) <= MAX_CLEARED_PATH) {
-        pending.push(path);
+      if (Buffer.byteLength(fullPath) <= MAX_CLEARED_PATH) {
+        pending.push(fullPath);
       } else {
-        const moved = join(await mkdtemp(join(root, 'deep-')), name);
-        await rename(path, moved);
+        const moved = path.join(await mkdtemp(path.join(root, 'deep-')), name);
+        await rename(fullPath, moved);
         pending.push(moved);
       }
     }
-    dir = pending.pop();
+    directory = pending.pop();
   }
 }
 
-async function copyDirectory(source: string, dest: string): Promise<void> {
-  for (const entry of await readdir(source, { withFileTypes: true })) {
-    const from = join(source, entry.name);
-    const to = join(dest, entry.name);
+async function copyDirectory(
+  source: string,
+  destination: string,
+): Promise<void> {
+  const entries = await readdir(source, { withFileTypes: true });
+  for (const entry of entries) {
+    const from = path.join(source, entry.name);
+    const to = path.join(destination, entry.name);
     if (entry.isDirectory()) {
       await mkdir(to, { recursive: true });
       await copyDirectory(from, to);
@@ -522,15 +531,26 @@ async function copyDirectory(source: string, dest: string): Promise<void> {
 }
 
 async function createEntry(root: string, entry: TreeEntry): Promise<void> {
-  const target = join(root, entry.path);
-  if (entry.kind === 'dir') {
-    await mkdir(target, { recursive: true });
-  } else if (entry.kind === 'file') {
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, entry.contents);
-  } else if (entry.kind === 'symlink') {
-    await mkdir(dirname(target), { recursive: true });
-    await symlink(entry.target, target);
+  const target = path.join(root, entry.path);
+  switch (entry.kind) {
+    case 'dir': {
+      await mkdir(target, { recursive: true });
+      break;
+    }
+    case 'file': {
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, entry.contents);
+      break;
+    }
+    case 'meta': {
+      // Metadata only; the entry it describes is created on its own.
+      break;
+    }
+    case 'symlink': {
+      await mkdir(path.dirname(target), { recursive: true });
+      await symlink(entry.target, target);
+      break;
+    }
   }
 }
 
@@ -539,13 +559,48 @@ function declaredMeta(
   mtime: number | undefined,
 ): { readonly mode?: number; readonly mtime?: number } {
   return {
-    ...(mode !== undefined ? { mode } : {}),
-    ...(mtime !== undefined ? { mtime } : {}),
+    ...(mode !== undefined && { mode }),
+    ...(mtime !== undefined && { mtime }),
   };
 }
 
-function depth(path: string): number {
-  return path.split('/').length;
+function depth(entryPath: string): number {
+  return entryPath.split('/').length;
+}
+
+function doesMatchSegments(
+  pattern: readonly string[],
+  parts: readonly string[],
+): boolean {
+  const [head, ...rest] = pattern;
+  if (head === undefined) {
+    return parts.length === 0;
+  }
+  if (head === '**') {
+    for (let skip = 0; skip <= parts.length; skip += 1) {
+      if (doesMatchSegments(rest, parts.slice(skip))) {
+        return true;
+      }
+    }
+    return false;
+  }
+  const [part, ...others] = parts;
+  return (
+    part !== undefined &&
+    segmentPattern(head).test(part) &&
+    doesMatchSegments(rest, others)
+  );
+}
+
+/** Whether a link at `path` to `target` points inside the tree. */
+function doesStayInside(entryPath: string, target: string): boolean {
+  if (target === '' || target.startsWith('/') || target.includes('\0')) {
+    return false;
+  }
+  const resolved = path.posix.normalize(
+    path.posix.join(path.posix.dirname(entryPath), target),
+  );
+  return resolved !== '..' && !resolved.startsWith('../');
 }
 
 function firstDifference(a: Buffer, b: Buffer): number {
@@ -562,9 +617,40 @@ function formatUtc(seconds: number): string {
   return `${new Date(seconds * 1_000).toISOString().slice(0, 19)}Z`;
 }
 
-function isIgnored(path: string, ignore: readonly string[]): boolean {
-  return [...ancestors(path), path].some((candidate) =>
-    ignore.some((pattern) => matchesGlob(pattern, candidate)),
+/** Reject a path declared twice, or a path inside one that is not a directory. */
+function hasValidShape(
+  entries: readonly TreeEntry[],
+  what: string,
+  errors: string[],
+): boolean {
+  const kinds = new Map<string, TreeEntry['kind']>();
+  let isValid = true;
+  for (const entry of entries) {
+    if (kinds.has(entry.path)) {
+      errors.push(`${what} declares ${JSON.stringify(entry.path)} twice`);
+      isValid = false;
+    }
+    kinds.set(entry.path, entry.kind);
+  }
+  for (const entry of entries) {
+    for (const ancestor of ancestors(entry.path)) {
+      const kind = kinds.get(ancestor);
+      if (kind === undefined || kind === 'dir') {
+        continue;
+      }
+
+      errors.push(
+        `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
+      );
+      isValid = false;
+    }
+  }
+  return isValid;
+}
+
+function isIgnored(entryPath: string, ignore: readonly string[]): boolean {
+  return [...ancestors(entryPath), entryPath].some((candidate) =>
+    ignore.some((pattern) => doesMatchGlob(pattern, candidate)),
   );
 }
 
@@ -584,39 +670,13 @@ function isStringList(value: unknown): value is readonly string[] {
 }
 
 /** A relative "/"-separated path with no empty, ".", or ".." part. */
-function isTreePath(path: string): boolean {
-  const body = path.endsWith('/') ? path.slice(0, -1) : path;
+function isTreePath(entryPath: string): boolean {
+  const body = entryPath.endsWith('/') ? entryPath.slice(0, -1) : entryPath;
   return (
     body !== '' &&
     !body.includes('\\') &&
     !body.includes('\0') &&
-    body
-      .split('/')
-      .every((part) => part !== '' && part !== '.' && part !== '..')
-  );
-}
-
-function matchSegments(
-  pattern: readonly string[],
-  parts: readonly string[],
-): boolean {
-  const [head, ...rest] = pattern;
-  if (head === undefined) {
-    return parts.length === 0;
-  }
-  if (head === '**') {
-    for (let skip = 0; skip <= parts.length; skip += 1) {
-      if (matchSegments(rest, parts.slice(skip))) {
-        return true;
-      }
-    }
-    return false;
-  }
-  const [part, ...others] = parts;
-  return (
-    part !== undefined &&
-    segmentPattern(head).test(part) &&
-    matchSegments(rest, others)
+    body.split('/').every((part) => !['', '.', '..'].includes(part))
   );
 }
 
@@ -624,7 +684,7 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function nodeDifference(want: WantedNode, got: FoundNode): null | string {
+function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
   if (want.type !== got.type) {
     return `expected ${TYPE_NAMES[want.type]}, got ${TYPE_NAMES[got.type]}`;
   }
@@ -649,7 +709,7 @@ function nodeDifference(want: WantedNode, got: FoundNode): null | string {
   if (want.mtime !== undefined && want.mtime !== got.mtime) {
     return `expected mtime ${formatUtc(want.mtime)}, got ${formatUtc(got.mtime)}`;
   }
-  return null;
+  return undefined;
 }
 
 function nodeType(entry: Typed): NodeType {
@@ -667,9 +727,9 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   const paths = [...(await walk(root))];
   // Times first: setting a mode never changes a time, and a directory whose
   // new mode shuts out its owner would block the paths below it.
-  for (const [path, type] of paths) {
-    const seconds = declared.get(path)?.mtime ?? DEFAULT_MTIME;
-    const full = join(root, path);
+  for (const [entryPath, type] of paths) {
+    const seconds = declared.get(entryPath)?.mtime ?? DEFAULT_MTIME;
+    const full = path.join(root, entryPath);
     if (type === 'symlink') {
       await lutimes(full, seconds, seconds);
     } else {
@@ -679,12 +739,46 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   await utimes(root, DEFAULT_MTIME, DEFAULT_MTIME);
   // Deepest first, so a directory's mode is set after its contents' modes.
   paths.sort(([a], [b]) => depth(b) - depth(a));
-  for (const [path, type] of paths) {
+  for (const [entryPath, type] of paths) {
     if (type === 'symlink') {
       continue;
     }
     const fallback = type === 'dir' ? DEFAULT_DIR_MODE : DEFAULT_FILE_MODE;
-    await chmod(join(root, path), declared.get(path)?.mode ?? fallback);
+    await chmod(
+      path.join(root, entryPath),
+      declared.get(entryPath)?.mode ?? fallback,
+    );
+  }
+}
+
+/** Record what a manifest entry declares in the expected nodes. */
+function noteEntry(nodes: Map<string, WantedNode>, entry: TreeEntry): void {
+  const declared = declaredMeta(entry.mode, entry.mtime);
+  switch (entry.kind) {
+    case 'dir': {
+      nodes.set(entry.path, { type: 'dir', ...declared });
+      break;
+    }
+    case 'file': {
+      const contents = Buffer.from(entry.contents);
+      nodes.set(entry.path, { contents, type: 'file', ...declared });
+      break;
+    }
+    case 'meta': {
+      const node = nodes.get(entry.path);
+      if (node !== undefined) {
+        nodes.set(entry.path, { ...node, ...declared });
+      }
+      break;
+    }
+    case 'symlink': {
+      nodes.set(entry.path, {
+        target: entry.target,
+        type: 'symlink',
+        ...declared,
+      });
+      break;
+    }
   }
 }
 
@@ -692,15 +786,17 @@ function octal(mode: number): string {
   return mode.toString(8).padStart(3, '0');
 }
 
-/** Seconds since the epoch for a time written YYYY-MM-DDTHH:MM:SSZ, or null. */
-function parseUtc(text: string): null | number {
+/** Epoch seconds for a time written YYYY-MM-DDTHH:MM:SSZ, or undefined. */
+function parseUtc(text: string): number | undefined {
   if (!MTIME_PATTERN.test(text)) {
-    return null;
+    return undefined;
   }
   const seconds = Date.parse(text) / 1_000;
   // A date such as 2024-02-30 may roll over into March; a real one formats
   // back to the same text.
-  return Number.isNaN(seconds) || formatUtc(seconds) !== text ? null : seconds;
+  return Number.isNaN(seconds) || formatUtc(seconds) !== text
+    ? undefined
+    : seconds;
 }
 
 function readEntry(
@@ -708,81 +804,81 @@ function readEntry(
   raw: unknown,
   what: string,
   errors: string[],
-  allowMeta: boolean,
-): null | TreeEntry {
+  isMetaAllowed: boolean,
+): TreeEntry | undefined {
   if (!isTreePath(key)) {
     errors.push(`${what} has an invalid path ${JSON.stringify(key)}`);
-    return null;
+    return undefined;
   }
   const label = `${what} ${JSON.stringify(key)}`;
-  const isDir = key.endsWith('/');
-  const path = isDir ? key.slice(0, -1) : key;
+  const isDirectory = key.endsWith('/');
+  const entryPath = isDirectory ? key.slice(0, -1) : key;
   if (typeof raw === 'string') {
-    if (isDir) {
+    if (isDirectory) {
       errors.push(`${label} is a directory, so it cannot have contents`);
-      return null;
+      return undefined;
     }
-    return { contents: raw, kind: 'file', path };
+    return { contents: raw, kind: 'file', path: entryPath };
   }
   if (!isRecord(raw)) {
     errors.push(`${label} must be a string or an object`);
-    return null;
+    return undefined;
   }
-  const unknown = Object.keys(raw).filter((name) => !ENTRY_KEYS.includes(name));
+  const unknown = Object.keys(raw).filter((name) => !ENTRY_KEYS.has(name));
   for (const name of unknown) {
     errors.push(`${label} has an unknown key "${name}"`);
   }
   const mode = readMode(raw.mode, label, errors);
   const mtime = readMtime(raw.mtime, label, errors);
   const { contents, symlink: target } = raw;
-  if (unknown.length > 0 || mode === null || mtime === null) {
-    return null;
+  if (mode === undefined || mtime === undefined || unknown.length > 0) {
+    return undefined;
   }
   if (!isOptionalString(contents) || !isOptionalString(target)) {
     errors.push(`${label} "contents" and "symlink" must be strings`);
-    return null;
+    return undefined;
   }
   const declared = declaredMeta(mode.value, mtime.value);
-  if (isDir) {
+  if (isDirectory) {
     if (contents !== undefined || target !== undefined) {
       errors.push(
         `${label} is a directory, so it cannot have "contents" or "symlink"`,
       );
-      return null;
+      return undefined;
     }
-    return { kind: 'dir', path, ...declared };
+    return { kind: 'dir', path: entryPath, ...declared };
   }
   if (contents !== undefined && target !== undefined) {
     errors.push(`${label} cannot have both "contents" and "symlink"`);
-    return null;
+    return undefined;
   }
   if (target !== undefined) {
     if (mode.value !== undefined) {
       errors.push(`${label} is a link, so it cannot have a "mode"`);
-      return null;
+      return undefined;
     }
-    if (!staysInside(path, target)) {
+    if (!doesStayInside(entryPath, target)) {
       errors.push(
         `${label} "symlink" must be a relative path that stays inside the tree`,
       );
-      return null;
+      return undefined;
     }
-    return { kind: 'symlink', path, target, ...declared };
+    return { kind: 'symlink', path: entryPath, target, ...declared };
   }
   if (contents !== undefined) {
-    return { contents, kind: 'file', path, ...declared };
+    return { contents, kind: 'file', path: entryPath, ...declared };
   }
-  if (!allowMeta) {
+  if (!isMetaAllowed) {
     errors.push(
       `${label} needs "contents" or "symlink", or a "/" at the end for a directory`,
     );
-    return null;
+    return undefined;
   }
   if (mode.value === undefined && mtime.value === undefined) {
     errors.push(`${label} sets nothing; give it a "mode" or an "mtime"`);
-    return null;
+    return undefined;
   }
-  return { kind: 'meta', path, ...declared };
+  return { kind: 'meta', path: entryPath, ...declared };
 }
 
 /**
@@ -795,12 +891,13 @@ async function readExpected(
   ignore: readonly string[],
 ): Promise<Map<string, WantedNode>> {
   const nodes = new Map<string, WantedNode>();
-  if (tree.dir !== null) {
-    for (const [path, type] of await walk(tree.dir)) {
+  if (tree.dir !== undefined) {
+    const walked = await walk(tree.dir);
+    for (const [entryPath, type] of walked) {
       nodes.set(
-        path,
+        entryPath,
         type === 'file'
-          ? { contents: await readFile(join(tree.dir, path)), type }
+          ? { contents: await readFile(path.join(tree.dir, entryPath)), type }
           : { type },
       );
     }
@@ -811,28 +908,14 @@ async function readExpected(
         nodes.set(ancestor, { type: 'dir' });
       }
     }
-    const declared = declaredMeta(entry.mode, entry.mtime);
-    if (entry.kind === 'file') {
-      const contents = Buffer.from(entry.contents);
-      nodes.set(entry.path, { contents, type: 'file', ...declared });
-    } else if (entry.kind === 'dir') {
-      nodes.set(entry.path, { type: 'dir', ...declared });
-    } else if (entry.kind === 'symlink') {
-      nodes.set(entry.path, {
-        target: entry.target,
-        type: 'symlink',
-        ...declared,
-      });
-    } else {
-      const node = nodes.get(entry.path);
-      if (node !== undefined) {
-        nodes.set(entry.path, { ...node, ...declared });
-      }
-    }
+    noteEntry(nodes, entry);
   }
-  const ignored = [...nodes.keys()].filter((path) => isIgnored(path, ignore));
-  for (const path of ignored) {
-    nodes.delete(path);
+  // Deleting the key a Map iteration is on is safe; it skips nothing else.
+  for (const entryPath of nodes.keys()) {
+    if (!isIgnored(entryPath, ignore)) {
+      continue;
+    }
+    nodes.delete(entryPath);
   }
   return nodes;
 }
@@ -843,8 +926,9 @@ async function readFound(
   ignore: readonly string[],
 ): Promise<Map<string, FoundNode>> {
   const nodes = new Map<string, FoundNode>();
-  for (const [path, type] of await walk(root, ignore)) {
-    const full = join(root, path);
+  const walked = await walk(root, ignore);
+  for (const [entryPath, type] of walked) {
+    const full = path.join(root, entryPath);
     const stats = await lstat(full);
     const node = {
       mode: stats.mode & 0o777,
@@ -852,11 +936,11 @@ async function readFound(
       type,
     };
     if (type === 'file') {
-      nodes.set(path, { ...node, contents: await readFile(full) });
+      nodes.set(entryPath, { ...node, contents: await readFile(full) });
     } else if (type === 'symlink') {
-      nodes.set(path, { ...node, target: await readlink(full) });
+      nodes.set(entryPath, { ...node, target: await readlink(full) });
     } else {
-      nodes.set(path, node);
+      nodes.set(entryPath, node);
     }
   }
   return nodes;
@@ -864,14 +948,14 @@ async function readFound(
 
 /** Read and parse the manifest beside a fixture directory; none is empty. */
 async function readManifestFile(
-  fixturesDir: string,
+  fixturesDirectory: string,
   name: string,
   errors: string[],
-): Promise<Manifest | null> {
+): Promise<Manifest | undefined> {
   const file = manifestFile(name);
   let raw: string;
   try {
-    raw = await readFile(join(fixturesDir, file), 'utf8');
+    raw = await readFile(path.join(fixturesDirectory, file), 'utf8');
   } catch (error) {
     if (isMissing(error)) {
       return [];
@@ -883,11 +967,11 @@ async function readManifestFile(
     parsed = JSON.parse(raw);
   } catch (error) {
     errors.push(`${file} is not valid JSON: ${message(error)}`);
-    return null;
+    return undefined;
   }
   if (!isRecord(parsed)) {
     errors.push(`${file} must be a JSON object`);
-    return null;
+    return undefined;
   }
   return parseManifest(parsed, file, errors, true);
 }
@@ -896,7 +980,7 @@ function readMode(
   value: unknown,
   label: string,
   errors: string[],
-): null | Optional<number> {
+): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -904,25 +988,25 @@ function readMode(
     return { value: Number.parseInt(value, 8) };
   }
   errors.push(`${label} "mode" must be three octal digits, such as "644"`);
-  return null;
+  return undefined;
 }
 
 function readMtime(
   value: unknown,
   label: string,
   errors: string[],
-): null | Optional<number> {
+): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
-  const seconds = typeof value === 'string' ? parseUtc(value) : null;
-  if (seconds !== null) {
+  const seconds = typeof value === 'string' ? parseUtc(value) : undefined;
+  if (seconds !== undefined) {
     return { value: seconds };
   }
   errors.push(
     `${label} "mtime" must be a UTC time such as "2024-03-01T12:00:00Z"`,
   );
-  return null;
+  return undefined;
 }
 
 function segmentPattern(segment: string): RegExp {
@@ -939,17 +1023,8 @@ function segmentPattern(segment: string): RegExp {
   return new RegExp(`^${source}$`, 'su');
 }
 
-function shown(path: string, type: NodeType): string {
-  return type === 'dir' ? `${path}/` : path;
-}
-
-/** Whether a link at `path` to `target` points inside the tree. */
-function staysInside(path: string, target: string): boolean {
-  if (target === '' || target.startsWith('/') || target.includes('\0')) {
-    return false;
-  }
-  const resolved = posix.normalize(posix.join(posix.dirname(path), target));
-  return resolved !== '..' && !resolved.startsWith('../');
+function shown(entryPath: string, type: NodeType): string {
+  return type === 'dir' ? `${entryPath}/` : entryPath;
 }
 
 /**
@@ -963,16 +1038,18 @@ async function walk(
 ): Promise<Map<string, NodeType>> {
   const found = new Map<string, NodeType>();
   const visit = async (relative: string): Promise<void> => {
-    const dir = relative === '' ? root : join(root, relative);
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
-      if (ignore.some((pattern) => matchesGlob(pattern, path))) {
+    const directory = relative === '' ? root : path.join(root, relative);
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const entryPath =
+        relative === '' ? entry.name : `${relative}/${entry.name}`;
+      if (ignore.some((pattern) => doesMatchGlob(pattern, entryPath))) {
         continue;
       }
       const type = nodeType(entry);
-      found.set(path, type);
+      found.set(entryPath, type);
       if (type === 'dir') {
-        await visit(path);
+        await visit(entryPath);
       }
     }
   };

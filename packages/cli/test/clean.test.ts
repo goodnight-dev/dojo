@@ -6,15 +6,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  cleanAttempt,
   cleanMat,
+  didCleanAttempt,
   isAffirmative,
   listAttempts,
 } from '../src/clean.ts';
+import { byCodeUnit } from '../src/order.ts';
 
 /** The mats `fakeMat` has made, removed after each test. */
 const mats: string[] = [];
@@ -26,13 +27,13 @@ afterEach(() => {
 });
 
 function fakeMat(): string {
-  const mat = mkdtempSync(join(tmpdir(), 'dojo-mat-'));
+  const mat = mkdtempSync(path.join(tmpdir(), 'dojo-mat-'));
   mats.push(mat);
-  writeFileSync(join(mat, '.gitkeep'), '');
-  mkdirSync(join(mat, '01-io', '01-a', 'ts'), { recursive: true });
-  writeFileSync(join(mat, '01-io', '01-a', 'ts', 'solution.ts'), 'x');
-  mkdirSync(join(mat, '01-io', '02-b', 'py'), { recursive: true });
-  writeFileSync(join(mat, '01-io', '02-b', 'py', 'solution.py'), 'y');
+  writeFileSync(path.join(mat, '.gitkeep'), '');
+  mkdirSync(path.join(mat, '01-io', '01-a', 'ts'), { recursive: true });
+  writeFileSync(path.join(mat, '01-io', '01-a', 'ts', 'solution.ts'), 'x');
+  mkdirSync(path.join(mat, '01-io', '02-b', 'py'), { recursive: true });
+  writeFileSync(path.join(mat, '01-io', '02-b', 'py', 'solution.py'), 'y');
   return mat;
 }
 
@@ -52,35 +53,36 @@ describe('isAffirmative', () => {
 
 describe('listAttempts', () => {
   it('lists attempt ids and ignores .gitkeep', () => {
-    expect(listAttempts(fakeMat()).sort()).toEqual([
+    expect(listAttempts(fakeMat()).toSorted(byCodeUnit)).toEqual([
       '01-io/01-a',
       '01-io/02-b',
     ]);
   });
 
   it('returns nothing for a missing mat', () => {
-    expect(listAttempts(join(tmpdir(), 'dojo-no-mat-xyz'))).toEqual([]);
+    const missing = path.join(tmpdir(), 'dojo-no-mat-xyz');
+    expect(listAttempts(missing)).toEqual([]);
   });
 });
 
-describe('cleanAttempt', () => {
+describe('didCleanAttempt', () => {
   it('removes one attempt but keeps its siblings', () => {
     const mat = fakeMat();
-    expect(cleanAttempt(mat, '01-io/01-a')).toBe(true);
-    expect(existsSync(join(mat, '01-io', '01-a'))).toBe(false);
-    expect(existsSync(join(mat, '01-io', '02-b'))).toBe(true);
+    expect(didCleanAttempt(mat, '01-io/01-a')).toBe(true);
+    expect(existsSync(path.join(mat, '01-io', '01-a'))).toBe(false);
+    expect(existsSync(path.join(mat, '01-io', '02-b'))).toBe(true);
   });
 
   it('prunes the chapter directory once its last attempt is gone', () => {
     const mat = fakeMat();
-    cleanAttempt(mat, '01-io/01-a');
-    cleanAttempt(mat, '01-io/02-b');
-    expect(existsSync(join(mat, '01-io'))).toBe(false);
-    expect(existsSync(join(mat, '.gitkeep'))).toBe(true);
+    didCleanAttempt(mat, '01-io/01-a');
+    didCleanAttempt(mat, '01-io/02-b');
+    expect(existsSync(path.join(mat, '01-io'))).toBe(false);
+    expect(existsSync(path.join(mat, '.gitkeep'))).toBe(true);
   });
 
   it('returns false when the attempt does not exist', () => {
-    expect(cleanAttempt(fakeMat(), '09-z/09-z')).toBe(false);
+    expect(didCleanAttempt(fakeMat(), '09-z/09-z')).toBe(false);
   });
 });
 
@@ -90,6 +92,6 @@ describe('cleanMat', () => {
     cleanMat(mat);
     expect(listAttempts(mat)).toEqual([]);
     expect(existsSync(mat)).toBe(true);
-    expect(existsSync(join(mat, '.gitkeep'))).toBe(true);
+    expect(existsSync(path.join(mat, '.gitkeep'))).toBe(true);
   });
 });

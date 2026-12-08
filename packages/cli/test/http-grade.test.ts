@@ -1,12 +1,12 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HttpAcceptance } from '../src/acceptance.ts';
 import type { TreeSource } from '../src/tree.ts';
 
-import { gradeHttpAttempt } from '../src/httpGrade.ts';
+import { gradeHttpAttempt } from '../src/http-grade.ts';
 import { parseManifest } from '../src/tree.ts';
 
 // A small server used as the "solution under test": GET / greets, POST /echo
@@ -81,7 +81,7 @@ const TREE_SERVER = [
 /** An inline tree from a manifest. */
 function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
   const parsed = parseManifest(manifest, 'tree', [], false);
-  if (parsed === null) {
+  if (parsed === undefined) {
     throw new Error('invalid test manifest');
   }
   return { inline: parsed };
@@ -91,7 +91,7 @@ describe('gradeHttpAttempt', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-http-test-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-http-test-'));
   });
 
   afterEach(async () => {
@@ -100,18 +100,25 @@ describe('gradeHttpAttempt', () => {
 
   async function solution(
     source: string,
-  ): Promise<{ fixturesDir: string; solutionDir: string }> {
-    const solutionDir = join(root, 'typescript');
-    const fixturesDir = join(root, 'fixtures');
-    await mkdir(solutionDir, { recursive: true });
-    await mkdir(fixturesDir, { recursive: true });
-    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
-    await writeFile(join(solutionDir, 'solution.ts'), source, 'utf8');
-    return { fixturesDir, solutionDir };
+  ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
+    const solutionDirectory = path.join(root, 'typescript');
+    const fixturesDirectory = path.join(root, 'fixtures');
+    await mkdir(solutionDirectory, { recursive: true });
+    await mkdir(fixturesDirectory, { recursive: true });
+    await writeFile(
+      path.join(solutionDirectory, 'package.json'),
+      '{"type":"module"}\n',
+    );
+    await writeFile(
+      path.join(solutionDirectory, 'solution.ts'),
+      source,
+      'utf8',
+    );
+    return { fixturesDirectory, solutionDirectory };
   }
 
   it('passes a correct server across status, body, and headers', async () => {
-    const { fixturesDir, solutionDir } = await solution(SERVER);
+    const { fixturesDirectory, solutionDirectory } = await solution(SERVER);
     const acceptance: HttpAcceptance = {
       cases: [
         {
@@ -132,15 +139,15 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toEqual(['pass', 'pass']);
   });
 
   it('echoes a POST body back', async () => {
-    const { fixturesDir, solutionDir } = await solution(SERVER);
+    const { fixturesDirectory, solutionDirectory } = await solution(SERVER);
     const acceptance: HttpAcceptance = {
       cases: [
         {
@@ -152,15 +159,15 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('pass');
   });
 
   it('fails a body mismatch and shows both sides', async () => {
-    const { fixturesDir, solutionDir } = await solution(SERVER);
+    const { fixturesDirectory, solutionDirectory } = await solution(SERVER);
     const acceptance: HttpAcceptance = {
       cases: [
         { expect: { body: 'Goodbye\n' }, name: 'root', request: { path: '/' } },
@@ -168,8 +175,8 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -177,7 +184,7 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('fails a wrong status code', async () => {
-    const { fixturesDir, solutionDir } = await solution(SERVER);
+    const { fixturesDirectory, solutionDirectory } = await solution(SERVER);
     const acceptance: HttpAcceptance = {
       cases: [
         { expect: { status: 201 }, name: 'root', request: { path: '/' } },
@@ -185,8 +192,8 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -194,7 +201,7 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('fails a missing header', async () => {
-    const { fixturesDir, solutionDir } = await solution(SERVER);
+    const { fixturesDirectory, solutionDirectory } = await solution(SERVER);
     const acceptance: HttpAcceptance = {
       cases: [
         {
@@ -206,8 +213,8 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -215,7 +222,8 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('reports a server that exits before becoming ready', async () => {
-    const { fixturesDir, solutionDir } = await solution('process.exit(1);\n');
+    const { fixturesDirectory, solutionDirectory } =
+      await solution('process.exit(1);\n');
     const acceptance: HttpAcceptance = {
       cases: [
         { expect: { status: 200 }, name: 'root', request: { path: '/' } },
@@ -223,8 +231,8 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
       { readyTimeoutMs: 1_000 },
     );
@@ -233,7 +241,7 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('reports a server that never binds within the timeout', async () => {
-    const { fixturesDir, solutionDir } = await solution(
+    const { fixturesDirectory, solutionDirectory } = await solution(
       'setTimeout(() => undefined, 10_000);\n',
     );
     const acceptance: HttpAcceptance = {
@@ -243,8 +251,8 @@ describe('gradeHttpAttempt', () => {
     };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
       { readyTimeoutMs: 500 },
     );
@@ -253,11 +261,12 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('starts the server with the spec env and TZ=UTC', async () => {
-    const { fixturesDir, solutionDir } = await solution(OPTIONS_SERVER);
+    const { fixturesDirectory, solutionDirectory } =
+      await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       {
         cases: [
           {
@@ -273,11 +282,12 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('compares a JSON body as a value only when asked', async () => {
-    const { fixturesDir, solutionDir } = await solution(OPTIONS_SERVER);
+    const { fixturesDirectory, solutionDirectory } =
+      await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       {
         cases: [
           {
@@ -297,11 +307,12 @@ describe('gradeHttpAttempt', () => {
   });
 
   it('stops a request at its case time limit', async () => {
-    const { fixturesDir, solutionDir } = await solution(OPTIONS_SERVER);
+    const { fixturesDirectory, solutionDirectory } =
+      await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       {
         cases: [
           {
@@ -322,12 +333,13 @@ describe('gradeHttpAttempt', () => {
     ]);
   });
   it('serves from the spec tree and checks the tree a request leaves', async () => {
-    const { fixturesDir, solutionDir } = await solution(TREE_SERVER);
+    const { fixturesDirectory, solutionDirectory } =
+      await solution(TREE_SERVER);
     const site = { 'public/index.txt': 'hello\n', 'uploads/': {} };
     const report = await gradeHttpAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       {
         cases: [
           {

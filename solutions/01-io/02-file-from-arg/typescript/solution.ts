@@ -7,14 +7,15 @@ async function main(): Promise<void> {
   const filename = process.argv[2];
   if (filename === undefined || filename === '') {
     process.stderr.write('Usage: node solution.ts <filename>\n');
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   try {
     const data = await readFile(filename);
     process.stdout.write(data);
   } catch {
     process.stderr.write(`Error reading file ${filename}\n`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

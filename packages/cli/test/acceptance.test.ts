@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,41 +11,39 @@ import {
   validateAcceptance,
 } from '../src/acceptance.ts';
 
-function dir(name: string): string {
-  return fileURLToPath(
-    new URL(`./fixtures/acceptance/${name}`, import.meta.url),
-  );
+function directory(name: string): string {
+  return fileURLToPath(new URL(`fixtures/acceptance/${name}`, import.meta.url));
 }
 
 describe('validateAcceptance', () => {
   it('accepts a well-formed spec with present fixtures', async () => {
-    expect(await validateAcceptance(dir('good'))).toEqual([]);
+    expect(await validateAcceptance(directory('good'))).toEqual([]);
   });
 
   it('reports a missing acceptance.json', async () => {
-    const errors = await validateAcceptance(dir('does-not-exist'));
+    const errors = await validateAcceptance(directory('does-not-exist'));
     expect(errors).toEqual(['missing acceptance.json']);
   });
 
   it('rejects an unknown mode', async () => {
-    const errors = await validateAcceptance(dir('bad-mode'));
+    const errors = await validateAcceptance(directory('bad-mode'));
     expect(errors.join(' ')).toContain('mode');
   });
 
   it('rejects a case referencing a missing fixture', async () => {
-    const errors = await validateAcceptance(dir('missing-fixture'));
+    const errors = await validateAcceptance(directory('missing-fixture'));
     expect(errors.join(' ')).toContain('missing fixture');
   });
 
   it('rejects an invalid exit expectation', async () => {
-    const errors = await validateAcceptance(dir('bad-exit'));
+    const errors = await validateAcceptance(directory('bad-exit'));
     expect(errors.join(' ')).toContain('exit');
   });
 });
 
 describe('loadAcceptance', () => {
   it('returns the parsed spec for a well-formed file', async () => {
-    const { acceptance, errors } = await loadAcceptance(dir('good'));
+    const { acceptance, errors } = await loadAcceptance(directory('good'));
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
       cases: [{ expect: 'a.out', input: 'a.in', name: 'a' }],
@@ -54,7 +52,7 @@ describe('loadAcceptance', () => {
   });
 
   it('parses a case with args, exit, and stderr expectations', async () => {
-    const { acceptance, errors } = await loadAcceptance(dir('extended'));
+    const { acceptance, errors } = await loadAcceptance(directory('extended'));
     expect(errors).toEqual([]);
     expect(acceptance?.cases[1]).toEqual({
       args: [],
@@ -65,21 +63,23 @@ describe('loadAcceptance', () => {
     });
   });
 
-  it('returns a null spec when the acceptance file is missing', async () => {
-    const result = await loadAcceptance(dir('does-not-exist'));
-    expect(result.acceptance).toBeNull();
+  it('returns no spec when the acceptance file is missing', async () => {
+    const result = await loadAcceptance(directory('does-not-exist'));
+    expect(result.acceptance).toBeUndefined();
     expect(result.errors).toEqual(['missing acceptance.json']);
   });
 
-  it('returns a null spec when the mode is invalid', async () => {
-    const result = await loadAcceptance(dir('bad-mode'));
-    expect(result.acceptance).toBeNull();
+  it('returns no spec when the mode is invalid', async () => {
+    const result = await loadAcceptance(directory('bad-mode'));
+    expect(result.acceptance).toBeUndefined();
   });
 });
 
 describe('loadHttpAcceptance', () => {
   it('parses a well-formed http spec with inline and fixture bodies', async () => {
-    const { acceptance, errors } = await loadHttpAcceptance(dir('http-good'));
+    const { acceptance, errors } = await loadHttpAcceptance(
+      directory('http-good'),
+    );
     expect(errors).toEqual([]);
     expect(acceptance?.readyTimeoutMs).toBe(3_000);
     expect(acceptance?.cases).toEqual([
@@ -102,34 +102,43 @@ describe('loadHttpAcceptance', () => {
 
   it('rejects a request path without a leading slash', async () => {
     const { acceptance, errors } = await loadHttpAcceptance(
-      dir('http-bad-path'),
+      directory('http-bad-path'),
     );
-    expect(acceptance).toBeNull();
+    expect(acceptance).toBeUndefined();
     expect(errors.join(' ')).toContain('request.path');
   });
 
   it('reports a missing body fixture', async () => {
-    const { errors } = await loadHttpAcceptance(dir('http-missing-fixture'));
+    const { errors } = await loadHttpAcceptance(
+      directory('http-missing-fixture'),
+    );
     expect(errors.join(' ')).toContain('missing fixture');
   });
 });
 
 describe('loadAcceptanceByKind', () => {
   it('tags a stdio spec with its kind', async () => {
-    const { acceptance } = await loadAcceptanceByKind(dir('good'), 'stdio');
+    const { acceptance } = await loadAcceptanceByKind(
+      directory('good'),
+      'stdio',
+    );
     expect(acceptance?.kind).toBe('stdio');
   });
 
   it('tags an http spec with its kind', async () => {
-    const { acceptance } = await loadAcceptanceByKind(dir('http-good'), 'http');
+    const { acceptance } = await loadAcceptanceByKind(
+      directory('http-good'),
+      'http',
+    );
     expect(acceptance?.kind).toBe('http');
   });
 
   it('validates http katas when asked for the http kind', async () => {
-    expect(await validateAcceptance(dir('http-good'), 'http')).toEqual([]);
-    expect(
-      (await validateAcceptance(dir('http-bad-path'), 'http')).join(' '),
-    ).toContain('request.path');
+    expect(await validateAcceptance(directory('http-good'), 'http')).toEqual(
+      [],
+    );
+    const errors = await validateAcceptance(directory('http-bad-path'), 'http');
+    expect(errors.join(' ')).toContain('request.path');
   });
 });
 
@@ -137,7 +146,7 @@ describe('case options', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-acceptance-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-acceptance-'));
   });
 
   afterEach(async () => {
@@ -149,10 +158,10 @@ describe('case options', () => {
     spec: unknown,
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<string> {
-    await mkdir(join(root, 'fixtures'), { recursive: true });
-    await writeFile(join(root, 'acceptance.json'), JSON.stringify(spec));
+    await mkdir(path.join(root, 'fixtures'), { recursive: true });
+    await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
     for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(join(root, 'fixtures', name), contents);
+      await writeFile(path.join(root, 'fixtures', name), contents);
     }
     return root;
   }
@@ -182,6 +191,8 @@ describe('case options', () => {
               stderr: ['tool', 'unknown'],
             },
           ],
+
+          // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
           env: { APP_HOME: null },
           mode: 'arg',
         },
@@ -206,6 +217,8 @@ describe('case options', () => {
         },
         { args: ['-x'], exit: 2, name: 'bad', stderr: ['tool', 'unknown'] },
       ],
+
+      // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       env: { APP_HOME: null },
       mode: 'arg',
     });
@@ -271,6 +284,8 @@ describe('case options', () => {
             timeoutMs: 500,
           },
         ],
+
+        // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
         env: { GREETING: 'hi', HOME: null },
       }),
     );
@@ -284,6 +299,8 @@ describe('case options', () => {
           timeoutMs: 500,
         },
       ],
+
+      // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       env: { GREETING: 'hi', HOME: null },
     });
   });
@@ -337,7 +354,7 @@ describe('trees and steps', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-acceptance-trees-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-acceptance-trees-'));
   });
 
   afterEach(async () => {
@@ -349,11 +366,13 @@ describe('trees and steps', () => {
     spec: unknown,
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<string> {
-    await mkdir(join(root, 'fixtures'), { recursive: true });
-    await writeFile(join(root, 'acceptance.json'), JSON.stringify(spec));
+    await mkdir(path.join(root, 'fixtures'), { recursive: true });
+    await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
     for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(dirname(join(root, 'fixtures', name)), { recursive: true });
-      await writeFile(join(root, 'fixtures', name), contents);
+      await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
+        recursive: true,
+      });
+      await writeFile(path.join(root, 'fixtures', name), contents);
     }
     return root;
   }

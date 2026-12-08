@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { LoadedAcceptance } from './acceptance.ts';
 import type { AttemptReport } from './grade.ts';
@@ -7,8 +7,8 @@ import type { Kata, Language } from './kata.ts';
 
 import { loadAcceptanceByKind } from './acceptance.ts';
 import { gradeAttempt } from './grade.ts';
-import { gradeHttpAttempt } from './httpGrade.ts';
-import { katasDir, matDir } from './paths.ts';
+import { gradeHttpAttempt } from './http-grade.ts';
+import { katasDirectory, matDirectory } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
 
 export interface GradeSummary {
@@ -21,53 +21,56 @@ export interface GradeSummary {
 export function gradeAttemptByKind(
   acceptance: LoadedAcceptance,
   language: Language,
-  attemptDir: string,
-  fixturesDir: string,
-  env: NodeJS.ProcessEnv | undefined,
+  attemptDirectory: string,
+  fixturesDirectory: string,
+  environment: NodeJS.ProcessEnv | undefined,
 ): Promise<AttemptReport> {
   if (acceptance.kind === 'http') {
     return gradeHttpAttempt(
       language,
-      attemptDir,
-      fixturesDir,
+      attemptDirectory,
+      fixturesDirectory,
       acceptance.spec,
       {
-        ...(env !== undefined ? { env } : {}),
+        ...(environment !== undefined && { env: environment }),
       },
     );
   }
   return gradeAttempt(
     language,
-    attemptDir,
-    fixturesDir,
+    attemptDirectory,
+    fixturesDirectory,
     acceptance.spec,
-    undefined,
-    env,
+    { environment },
   );
 }
 
 /**
- * Grade one kata's attempts against its acceptance spec, printing a per-language
- * report. Attempts are read from `attemptsRoot` (the mat dir by default; the
- * solutions dir when verifying canonical answers). Absent languages are noted
- * only when `noteAbsent` is set (helpful for a single explicit kata, noise when
- * grading everything).
+ * Grade one kata's attempts against its acceptance spec, printing a
+ * per-language report. Attempts are read from `attemptsRoot` (the mat dir by
+ * default; the solutions dir when verifying canonical answers). Absent
+ * languages are noted only when `shouldNoteAbsent` is set (helpful for a single
+ * explicit kata, noise when grading everything).
  */
 export async function gradeKata(
   kata: Kata,
   root: string,
   requested: readonly string[],
-  env: NodeJS.ProcessEnv | undefined,
+  environment: NodeJS.ProcessEnv | undefined,
   write: (text: string) => void,
-  noteAbsent: boolean,
-  attemptsRoot: string = matDir(root),
+  shouldNoteAbsent: boolean,
+  attemptsRoot: string = matDirectory(root),
 ): Promise<GradeSummary> {
-  const kataDir = join(katasDir(root), kata.chapter, kata.slug);
+  const kataDirectory = path.join(
+    katasDirectory(root),
+    kata.chapter,
+    kata.slug,
+  );
   const { acceptance, errors } = await loadAcceptanceByKind(
-    kataDir,
+    kataDirectory,
     kata.meta.kind,
   );
-  if (acceptance === null || errors.length > 0) {
+  if (acceptance === undefined || errors.length > 0) {
     return { error: `invalid acceptance spec`, failed: 0, graded: 0 };
   }
 
@@ -76,13 +79,18 @@ export async function gradeKata(
     return { error: selection.error, failed: 0, graded: 0 };
   }
 
-  const fixturesDir = join(kataDir, 'fixtures');
+  const fixturesDirectory = path.join(kataDirectory, 'fixtures');
   let graded = 0;
   let failed = 0;
   for (const language of selection.languages) {
-    const attemptDir = join(attemptsRoot, kata.chapter, kata.slug, language);
-    if (!existsSync(attemptDir)) {
-      if (noteAbsent) {
+    const attemptDirectory = path.join(
+      attemptsRoot,
+      kata.chapter,
+      kata.slug,
+      language,
+    );
+    if (!existsSync(attemptDirectory)) {
+      if (shouldNoteAbsent) {
         write(
           `${language}: no attempt (run: dojo new ${kata.id} -l ${language})\n`,
         );
@@ -92,9 +100,9 @@ export async function gradeKata(
     const report = await gradeAttemptByKind(
       acceptance,
       language,
-      attemptDir,
-      fixturesDir,
-      env,
+      attemptDirectory,
+      fixturesDirectory,
+      environment,
     );
     writeReport(kata.id, report, write);
     graded += 1;

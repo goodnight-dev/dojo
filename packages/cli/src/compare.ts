@@ -14,9 +14,13 @@ type JsonParse =
 /**
  * Compare two JSON documents as values, so object key order, whitespace, string
  * escapes, and how a number is written (`1` or `1.0`) do not matter. Returns
- * null when they are equal, or where the first difference is and what it is.
+ * undefined when they are equal, or where the first difference is and what it
+ * is.
  */
-export function compareJson(expected: Buffer, actual: Buffer): null | string {
+export function compareJson(
+  expected: Buffer,
+  actual: Buffer,
+): string | undefined {
   const want = parseJson(expected);
   if (!want.ok) {
     return `expected output is not valid JSON: ${want.error}`;
@@ -29,23 +33,25 @@ export function compareJson(expected: Buffer, actual: Buffer): null | string {
     ].join('\n');
   }
   const difference = valueDifference(want.value, got.value, '$');
-  return difference === null ? null : `JSON mismatch at ${difference}`;
+  return difference === undefined
+    ? undefined
+    : `JSON mismatch at ${difference}`;
 }
 
 /**
  * Compare expected output with actual output, as bytes (the default) or as
- * JSON values. Returns null when they match, or a description of how they
+ * JSON values. Returns undefined when they match, or a description of how they
  * differ.
  */
 export function compareOutput(
   expected: Buffer,
   actual: Buffer,
   compare: Compare = 'bytes',
-): null | string {
+): string | undefined {
   if (compare === 'json') {
     return compareJson(expected, actual);
   }
-  return actual.equals(expected) ? null : describeDiff(expected, actual);
+  return actual.equals(expected) ? undefined : describeDiff(expected, actual);
 }
 
 /** Describe a byte mismatch by the size and start of each side. */
@@ -61,7 +67,7 @@ function arrayDifference(
   want: readonly unknown[],
   got: readonly unknown[],
   path: string,
-): null | string {
+): string | undefined {
   if (want.length !== got.length) {
     return `${path}: expected ${String(want.length)} items, got ${String(got.length)}`;
   }
@@ -71,11 +77,11 @@ function arrayDifference(
       got[index],
       `${path}[${String(index)}]`,
     );
-    if (difference !== null) {
+    if (difference !== undefined) {
       return difference;
     }
   }
-  return null;
+  return undefined;
 }
 
 function isArray(value: unknown): value is readonly unknown[] {
@@ -97,20 +103,20 @@ function objectDifference(
   want: Readonly<Record<string, unknown>>,
   got: Readonly<Record<string, unknown>>,
   path: string,
-): null | string {
+): string | undefined {
   for (const [key, value] of Object.entries(want)) {
     const at = memberPath(path, key);
     if (!Object.hasOwn(got, key)) {
       return `${at}: missing`;
     }
     const difference = valueDifference(value, got[key], at);
-    if (difference !== null) {
+    if (difference !== undefined) {
       return difference;
     }
   }
   const extra = Object.keys(got).find((key) => !Object.hasOwn(want, key));
   return extra === undefined
-    ? null
+    ? undefined
     : `${memberPath(path, extra)}: not expected`;
 }
 
@@ -139,13 +145,13 @@ function show(value: unknown): string {
 
 /**
  * Find the first place two JSON values differ, as a path from the root (`$`)
- * and what differs there. Returns null when the values are equal.
+ * and what differs there. Returns undefined when the values are equal.
  */
 function valueDifference(
   want: unknown,
   got: unknown,
   path: string,
-): null | string {
+): string | undefined {
   if (isArray(want)) {
     return isArray(got)
       ? arrayDifference(want, got, path)
@@ -157,5 +163,5 @@ function valueDifference(
       : mismatch(path, want, got);
   }
   // null, a boolean, a number, or a string. 0 and -0 count as equal.
-  return want === got ? null : mismatch(path, want, got);
+  return want === got ? undefined : mismatch(path, want, got);
 }

@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { CacheEntry, FileStamp } from '../src/cache.ts';
@@ -11,9 +11,10 @@ import {
   parseCache,
   recordGrade,
   serializeCache,
-  stampDir,
+  stampDirectory,
   withoutEntry,
 } from '../src/cache.ts';
+import { byCodeUnit } from '../src/order.ts';
 
 const EPOCH = new Date(0);
 
@@ -24,7 +25,7 @@ describe('fingerprint', () => {
   ];
 
   it('does not depend on the order of the stamps', () => {
-    expect(fingerprint(stamps)).toBe(fingerprint([...stamps].reverse()));
+    expect(fingerprint(stamps)).toBe(fingerprint(stamps.toReversed()));
   });
 
   it('changes when a file mtime changes', () => {
@@ -122,24 +123,25 @@ describe('parseCache', () => {
   });
 });
 
-describe('stampDir', () => {
+describe('stampDirectory', () => {
   it('stamps every file with a path relative to the attempt dir', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dojo-stamp-'));
+    const directory = mkdtempSync(path.join(tmpdir(), 'dojo-stamp-'));
     try {
-      mkdirSync(join(dir, 'ts'));
-      writeFileSync(join(dir, 'ts', 'solution.ts'), 'x');
-      writeFileSync(join(dir, 'cpanfile'), 'y');
+      mkdirSync(path.join(directory, 'ts'));
+      writeFileSync(path.join(directory, 'ts', 'solution.ts'), 'x');
+      writeFileSync(path.join(directory, 'cpanfile'), 'y');
       expect(
-        stampDir(dir)
+        stampDirectory(directory)
           .map((stamp) => stamp.path)
-          .sort(),
+          .toSorted(byCodeUnit),
       ).toEqual(['cpanfile', 'ts/solution.ts']);
     } finally {
-      rmSync(dir, { force: true, recursive: true });
+      rmSync(directory, { force: true, recursive: true });
     }
   });
 
   it('returns nothing for a missing directory', () => {
-    expect(stampDir(join(tmpdir(), 'dojo-missing-xyz'))).toEqual([]);
+    const missing = path.join(tmpdir(), 'dojo-missing-xyz');
+    expect(stampDirectory(missing)).toEqual([]);
   });
 });

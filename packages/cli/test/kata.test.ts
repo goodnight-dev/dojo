@@ -5,11 +5,13 @@ import type { KataResult } from '../src/kata.ts';
 
 import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
-const fixturesDir = fileURLToPath(new URL('./fixtures/katas', import.meta.url));
+const fixturesDirectory = fileURLToPath(
+  new URL('fixtures/katas', import.meta.url),
+);
 
 describe('discoverKatas', () => {
   it('loads a valid kata and reports invalid ones', async () => {
-    const results = await discoverKatas(fixturesDir);
+    const results = await discoverKatas(fixturesDirectory);
     const byId = new Map(
       results.map((result): [string, KataResult] => [result.id, result]),
     );
@@ -19,11 +21,11 @@ describe('discoverKatas', () => {
     expect(valid?.errors).toEqual([]);
 
     const missing = byId.get('01-sample/02-missing-sections');
-    expect(missing?.kata).toBeNull();
+    expect(missing?.kata).toBeUndefined();
     expect(missing?.errors.join(' ')).toContain('Acceptance Criteria');
 
     const badMeta = byId.get('01-sample/03-bad-meta');
-    expect(badMeta?.kata).toBeNull();
+    expect(badMeta?.kata).toBeUndefined();
     expect(badMeta?.errors.join(' ')).toContain('kind');
   });
 });
