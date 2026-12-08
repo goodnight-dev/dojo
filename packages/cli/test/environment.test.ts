@@ -30,6 +30,7 @@ describe('withEnvironment', () => {
       ADD: 'added',
       CHANGE: 'changed',
 
+      // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       DROP: null,
     });
     expect(environment).toEqual({ ADD: 'added', CHANGE: 'changed', KEEP: '1' });
@@ -42,6 +43,7 @@ describe('withEnvironment', () => {
   });
 
   it('ignores removing a variable that is not set', () => {
+    // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
     expect(withEnvironment({ KEEP: '1' }, { MISSING: null })).toEqual({
       KEEP: '1',
     });

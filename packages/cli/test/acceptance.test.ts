@@ -192,6 +192,7 @@ describe('case options', () => {
             },
           ],
 
+          // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
           env: { APP_HOME: null },
           mode: 'arg',
         },
@@ -217,6 +218,7 @@ describe('case options', () => {
         { args: ['-x'], exit: 2, name: 'bad', stderr: ['tool', 'unknown'] },
       ],
 
+      // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       env: { APP_HOME: null },
       mode: 'arg',
     });
@@ -283,6 +285,7 @@ describe('case options', () => {
           },
         ],
 
+        // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
         env: { GREETING: 'hi', HOME: null },
       }),
     );
@@ -297,6 +300,7 @@ describe('case options', () => {
         },
       ],
 
+      // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       env: { GREETING: 'hi', HOME: null },
     });
   });

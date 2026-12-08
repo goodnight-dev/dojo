@@ -386,6 +386,7 @@ describe('gradeAttempt case options (typescript)', () => {
         {
           args: [],
 
+          // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
           env: { CASE: null, SPEC: null },
           expect: 'removed.out',
           name: 'removed',
@@ -393,6 +394,7 @@ describe('gradeAttempt case options (typescript)', () => {
         {
           args: [],
 
+          // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
           env: { CASE: null, TZ: 'Asia/Tokyo' },
           expect: 'zone.out',
           name: 'zone',

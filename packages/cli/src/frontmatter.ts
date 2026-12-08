@@ -74,6 +74,7 @@ function parseValue(raw: string, line: number): FrontmatterValue {
     throw new FrontmatterError('missing value', line);
   }
   if (raw === 'null') {
+    // eslint-disable-next-line unicorn/no-null -- A front-matter null is a value of its own, as in YAML.
     return null;
   }
   if (raw.startsWith('[')) {

@@ -138,6 +138,8 @@ function perlFiles(
   ];
 }
 
+/* eslint-disable unicorn/no-incorrect-template-string-interpolation -- This
+   template is a Perl program, where $ENV{PORT} reads Perl's environment hash. */
 function perlHttpSolution(context: ScaffoldContext): string {
   return `#!/usr/bin/env perl
 ${comment(context, '#', 'PORT=8080 perl solution.pl')}
@@ -165,6 +167,8 @@ sub main {
 main();
 `;
 }
+/* eslint-enable unicorn/no-incorrect-template-string-interpolation -- The
+   Perl program ends here. */
 
 function perlStdioSolution(context: ScaffoldContext): string {
   return `#!/usr/bin/env perl
