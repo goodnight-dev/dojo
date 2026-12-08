@@ -30,3 +30,12 @@ allowed_values = -1 0 1
 # Group the digits of every number from 1_000 up; the default starts at 10_000.
 [ValuesAndExpressions::RequireNumberSeparators]
 min_value = 1000
+
+# Cyclomatic complexity of at most 10, the cap in every language here. A
+# policy may be broken at one site only, a line or a sub, never a file, and a
+# comment beside the `## no critic` says why.
+[Subroutines::ProhibitExcessComplexity]
+max_mccabe = 10
+
+[Modules::ProhibitExcessMainComplexity]
+max_mccabe = 10

@@ -35,6 +35,11 @@ export default tseslint.config(
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     rules: {
+      // Cyclomatic complexity of at most 10, the cap in every language here.
+      // A rule may be broken at one site only, a line or a function, never a
+      // file or the whole repository, and the directive says why after
+      // ` -- `. Performance is a reason; such a directive cites the benchmark.
+      complexity: ['error', { max: 10, variant: 'classic' }],
       'consistent-return': 'error',
       'default-case-last': 'error',
       'default-param-last': 'error',
