@@ -32,7 +32,7 @@ import type { Tree } from '../src/tree.ts';
 
 /** Seconds since the epoch for a UTC time. */
 function utc(text: string): number {
-  return Date.parse(text) / 1000;
+  return Date.parse(text) / 1_000;
 }
 
 describe('readTreeSource', () => {
@@ -304,7 +304,7 @@ describe('trees on disk', () => {
       expect(await mode('run.sh')).toBe(0o755);
 
       const mtime = async (path: string): Promise<number> =>
-        Math.floor((await lstat(join(dest, path))).mtimeMs / 1000);
+        Math.floor((await lstat(join(dest, path))).mtimeMs / 1_000);
       expect(await mtime('a.txt')).toBe(utc('2020-01-02T03:04:05Z'));
       expect(await mtime('docs')).toBe(utc('2024-03-01T00:00:00Z'));
       expect(await mtime('docs/guide.md')).toBe(DEFAULT_MTIME);

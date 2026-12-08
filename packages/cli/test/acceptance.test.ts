@@ -82,7 +82,7 @@ describe('loadHttpAcceptance', () => {
   it('parses a well-formed http spec with inline and fixture bodies', async () => {
     const { acceptance, errors } = await loadHttpAcceptance(dir('http-good'));
     expect(errors).toEqual([]);
-    expect(acceptance?.readyTimeoutMs).toBe(3000);
+    expect(acceptance?.readyTimeoutMs).toBe(3_000);
     expect(acceptance?.cases).toEqual([
       {
         name: 'root',
@@ -169,7 +169,7 @@ describe('case options', () => {
               name: 'help',
               args: ['-h'],
               stdoutContains: 'usage: tool',
-              timeoutMs: 2000,
+              timeoutMs: 2_000,
             },
             {
               name: 'json',
@@ -198,7 +198,7 @@ describe('case options', () => {
           name: 'help',
           args: ['-h'],
           stdoutContains: ['usage: tool'],
-          timeoutMs: 2000,
+          timeoutMs: 2_000,
         },
         {
           name: 'json',

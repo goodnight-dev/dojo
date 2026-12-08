@@ -337,14 +337,14 @@ function parseUtc(text: string): number | null {
   if (!MTIME_PATTERN.test(text)) {
     return null;
   }
-  const seconds = Date.parse(text) / 1000;
+  const seconds = Date.parse(text) / 1_000;
   // A date such as 2024-02-30 may roll over into March; a real one formats
   // back to the same text.
   return Number.isNaN(seconds) || formatUtc(seconds) !== text ? null : seconds;
 }
 
 function formatUtc(seconds: number): string {
-  return `${new Date(seconds * 1000).toISOString().slice(0, 19)}Z`;
+  return `${new Date(seconds * 1_000).toISOString().slice(0, 19)}Z`;
 }
 
 /**
@@ -639,7 +639,7 @@ async function readFound(
     const node = {
       type,
       mode: stats.mode & 0o777,
-      mtime: Math.floor(stats.mtimeMs / 1000),
+      mtime: Math.floor(stats.mtimeMs / 1_000),
     };
     if (type === 'file') {
       nodes.set(path, { ...node, contents: await readFile(full) });

@@ -226,7 +226,7 @@ describe('gradeHttpAttempt', () => {
       solutionDir,
       fixturesDir,
       acceptance,
-      { readyTimeoutMs: 1000 },
+      { readyTimeoutMs: 1_000 },
     );
     expect(report.cases[0]?.status).toBe('fail');
     expect(report.cases[0]?.detail).toContain('exited before becoming ready');

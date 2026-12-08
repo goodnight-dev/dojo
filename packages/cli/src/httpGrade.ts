@@ -18,7 +18,7 @@ const DEFAULT_READY_TIMEOUT_MS = 5_000;
 const READY_POLL_INTERVAL_MS = 100;
 const REQUEST_TIMEOUT_MS = 5_000;
 const SHUTDOWN_GRACE_MS = 1_000;
-const MAX_CAPTURE_BYTES = 64 * 1024;
+const MAX_CAPTURE_BYTES = 64 * 1_024;
 
 export interface HttpGradeOptions {
   readonly env?: NodeJS.ProcessEnv;
