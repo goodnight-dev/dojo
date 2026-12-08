@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { completionScript, COMPLETION_SHELLS } from '../src/completions.ts';
+import { COMPLETION_SHELLS, completionScript } from '../src/completions.ts';
 
 describe('completionScript', () => {
   it('emits a zsh script that completes via dojo list --ids', () => {

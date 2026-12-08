@@ -7,12 +7,12 @@ import { katasDir } from '../paths.ts';
 const CLOSED_BOOK_HIDDEN = ['Stretch Goals', 'References'] as const;
 
 export async function show(argv: readonly string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
     args: [...argv],
     options: {
       closed: { type: 'boolean' },
     },
-    allowPositionals: true,
   });
   const id = positionals[0];
   if (id === undefined) {
@@ -33,7 +33,7 @@ export async function show(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  const { meta, body } = result.kata;
+  const { body, meta } = result.kata;
   const out = process.stdout;
   out.write(`${meta.title}\n`);
   out.write(`id:        ${result.kata.id}\n`);

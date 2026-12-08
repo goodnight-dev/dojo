@@ -4,7 +4,7 @@ import { FrontmatterError, parseFrontmatter } from '../src/frontmatter.ts';
 
 describe('parseFrontmatter', () => {
   it('parses scalars, arrays, and null', () => {
-    const { data, body } = parseFrontmatter(
+    const { body, data } = parseFrontmatter(
       [
         '---',
         'title: Read a File',

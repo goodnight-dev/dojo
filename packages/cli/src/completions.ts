@@ -42,7 +42,7 @@ const BASH = [
 /* eslint-enable no-template-curly-in-string -- The bash script ends here. */
 
 /** The shell completion script for `shell`, or null if it is unsupported. */
-export function completionScript(shell: string): string | null {
+export function completionScript(shell: string): null | string {
   if (shell === 'zsh') {
     return ZSH;
   }

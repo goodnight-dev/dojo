@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 import type { KataResult } from '../src/kata.ts';
+
+import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
 const fixturesDir = fileURLToPath(new URL('./fixtures/katas', import.meta.url));
 

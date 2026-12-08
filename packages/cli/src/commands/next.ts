@@ -2,10 +2,11 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import type { Kata } from '../kata.ts';
+
 import { openCache } from '../cache.ts';
 import { gradeKata } from '../gradeKata.ts';
 import { discoverKatas } from '../kata.ts';
-import type { Kata } from '../kata.ts';
 import { firstUnstarted, selectNext } from '../next.ts';
 import { findRepoRoot, katasDir, matDir } from '../paths.ts';
 import { scaffoldKata } from '../scaffold.ts';
@@ -24,9 +25,9 @@ const silent: Writer = () => undefined;
  */
 export async function next(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
+    allowPositionals: true,
     args: [...argv],
     options: { skip: { type: 'boolean' } },
-    allowPositionals: true,
   });
   const skip = values.skip ?? false;
   const root = findRepoRoot();
@@ -55,7 +56,7 @@ export async function next(argv: readonly string[]): Promise<number> {
   const cache = openCache(root);
   // Resolve the mise toolchain lazily: a full cache hit never grades, so it
   // never needs to shell out to mise.
-  let envPromise: Promise<NodeJS.ProcessEnv | undefined> | null = null;
+  let envPromise: null | Promise<NodeJS.ProcessEnv | undefined> = null;
   const resolveEnv = (): Promise<NodeJS.ProcessEnv | undefined> => {
     envPromise ??= miseEnv(root).then((value) => value ?? undefined);
     return envPromise;
@@ -105,7 +106,7 @@ async function scaffold(
   }
   const destDir = join(matDir(root), kata.chapter, kata.slug);
   const result = await scaffoldKata(
-    { id: kata.id, title: kata.meta.title, kind: kata.meta.kind },
+    { id: kata.id, kind: kata.meta.kind, title: kata.meta.title },
     kata.meta.languages,
     destDir,
   );

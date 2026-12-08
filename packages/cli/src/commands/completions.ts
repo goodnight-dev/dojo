@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { resolveShell } from '../activate.ts';
-import { completionScript, COMPLETION_SHELLS } from '../completions.ts';
+import { COMPLETION_SHELLS, completionScript } from '../completions.ts';
 
 /**
  * Print a shell completion script for kata ids, for use as
@@ -10,8 +10,8 @@ import { completionScript, COMPLETION_SHELLS } from '../completions.ts';
  */
 export function completions(argv: readonly string[]): Promise<number> {
   const { positionals } = parseArgs({
-    args: [...argv],
     allowPositionals: true,
+    args: [...argv],
   });
   const shell = resolveShell(positionals[0], process.env.SHELL);
   if (shell === null) {

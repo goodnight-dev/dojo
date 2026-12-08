@@ -1,13 +1,18 @@
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ALWAYS_KEEP = new Set([
-  'solution.ts',
-  'solution.py',
-  'solution.pl',
   'package.json',
+  'solution.pl',
+  'solution.py',
+  'solution.ts',
   'tsconfig.json',
 ]);
+
+export interface PromotionResult {
+  readonly dropped: readonly string[];
+  readonly kept: readonly string[];
+}
 
 /**
  * Decide whether a scaffolded file earns a place in solutions/. Entrypoints and
@@ -27,24 +32,6 @@ export function carriesContent(name: string, contents: string): boolean {
     return hasPyprojectDependencies(contents);
   }
   return true;
-}
-
-function hasCpanfileRequires(contents: string): boolean {
-  return /^[ \t]*requires\b/mu.test(contents);
-}
-
-function hasPyprojectDependencies(contents: string): boolean {
-  const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
-  if (match === null) {
-    // Not the scaffold shape; keep it rather than guess what it declares.
-    return true;
-  }
-  return /["']/u.test(match[1] ?? '');
-}
-
-export interface PromotionResult {
-  readonly kept: readonly string[];
-  readonly dropped: readonly string[];
 }
 
 /**
@@ -75,5 +62,18 @@ export async function copyPromotion(
       dropped.push(entry.name);
     }
   }
-  return { kept, dropped };
+  return { dropped, kept };
+}
+
+function hasCpanfileRequires(contents: string): boolean {
+  return /^[ \t]*requires\b/mu.test(contents);
+}
+
+function hasPyprojectDependencies(contents: string): boolean {
+  const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
+  if (match === null) {
+    // Not the scaffold shape; keep it rather than guess what it declares.
+    return true;
+  }
+  return /["']/u.test(match[1] ?? '');
 }

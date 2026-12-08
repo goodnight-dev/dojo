@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
+
+import type { CacheEntry, FileStamp } from '../src/cache.ts';
 
 import {
   fingerprint,
@@ -13,14 +14,13 @@ import {
   stampDir,
   withoutEntry,
 } from '../src/cache.ts';
-import type { CacheEntry, FileStamp } from '../src/cache.ts';
 
 const EPOCH = new Date(0);
 
 describe('fingerprint', () => {
   const stamps: FileStamp[] = [
-    { path: 'ts/solution.ts', mtimeMs: 100 },
-    { path: 'py/solution.py', mtimeMs: 200 },
+    { mtimeMs: 100, path: 'ts/solution.ts' },
+    { mtimeMs: 200, path: 'py/solution.py' },
   ];
 
   it('does not depend on the order of the stamps', () => {
@@ -29,23 +29,23 @@ describe('fingerprint', () => {
 
   it('changes when a file mtime changes', () => {
     const touched: FileStamp[] = [
-      { path: 'ts/solution.ts', mtimeMs: 101 },
-      { path: 'py/solution.py', mtimeMs: 200 },
+      { mtimeMs: 101, path: 'ts/solution.ts' },
+      { mtimeMs: 200, path: 'py/solution.py' },
     ];
     expect(fingerprint(touched)).not.toBe(fingerprint(stamps));
   });
 
   it('changes when a path changes', () => {
     const renamed: FileStamp[] = [
-      { path: 'ts/other.ts', mtimeMs: 100 },
-      { path: 'py/solution.py', mtimeMs: 200 },
+      { mtimeMs: 100, path: 'ts/other.ts' },
+      { mtimeMs: 200, path: 'py/solution.py' },
     ];
     expect(fingerprint(renamed)).not.toBe(fingerprint(stamps));
   });
 });
 
 describe('isFresh', () => {
-  const entry: CacheEntry = { pass: true, fingerprint: 'abc', gradedAt: '' };
+  const entry: CacheEntry = { fingerprint: 'abc', gradedAt: '', pass: true };
 
   it('is false when there is no entry', () => {
     expect(isFresh(undefined, 'abc')).toBe(false);
@@ -64,9 +64,9 @@ describe('recordGrade', () => {
   it('stores pass, fingerprint, and an ISO timestamp', () => {
     expect(recordGrade({}, '01-io/01-a', true, 'fp', EPOCH)).toEqual({
       '01-io/01-a': {
-        pass: true,
         fingerprint: 'fp',
         gradedAt: '1970-01-01T00:00:00.000Z',
+        pass: true,
       },
     });
   });
@@ -108,9 +108,9 @@ describe('parseCache', () => {
 
   it('drops entries with missing or mistyped fields', () => {
     const text = JSON.stringify({
-      ok: { pass: true, fingerprint: 'f', gradedAt: 't' },
+      badPass: { fingerprint: 'f', gradedAt: 't', pass: 'yes' },
       noPass: { fingerprint: 'f', gradedAt: 't' },
-      badPass: { pass: 'yes', fingerprint: 'f', gradedAt: 't' },
+      ok: { fingerprint: 'f', gradedAt: 't', pass: true },
     });
     expect(Object.keys(parseCache(text))).toEqual(['ok']);
   });
@@ -135,7 +135,7 @@ describe('stampDir', () => {
           .sort(),
       ).toEqual(['cpanfile', 'ts/solution.ts']);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 

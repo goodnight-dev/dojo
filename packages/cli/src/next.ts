@@ -1,7 +1,20 @@
 export type NextOutcome =
-  | { readonly kind: 'scaffold'; readonly id: string }
-  | { readonly kind: 'open'; readonly id: string }
+  | { readonly id: string; readonly kind: 'open' }
+  | { readonly id: string; readonly kind: 'scaffold' }
   | { readonly kind: 'done' };
+
+/** The first kata not yet started (no mat attempt), used by `--skip`. */
+export function firstUnstarted(
+  ids: readonly string[],
+  started: ReadonlySet<string>,
+): null | string {
+  for (const id of ids) {
+    if (!started.has(id)) {
+      return id;
+    }
+  }
+  return null;
+}
 
 /**
  * Decide the next kata to work on. Walk katas in curriculum order and stop at
@@ -18,24 +31,11 @@ export async function selectNext(
 ): Promise<NextOutcome> {
   for (const id of ids) {
     if (!isStarted(id)) {
-      return { kind: 'scaffold', id };
+      return { id, kind: 'scaffold' };
     }
     if (!(await passes(id))) {
-      return { kind: 'open', id };
+      return { id, kind: 'open' };
     }
   }
   return { kind: 'done' };
-}
-
-/** The first kata not yet started (no mat attempt), used by `--skip`. */
-export function firstUnstarted(
-  ids: readonly string[],
-  started: ReadonlySet<string>,
-): string | null {
-  for (const id of ids) {
-    if (!started.has(id)) {
-      return id;
-    }
-  }
-  return null;
 }

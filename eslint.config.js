@@ -1,10 +1,10 @@
-import js from '@eslint/js';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
-import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
+import tseslint from 'typescript-eslint';
 
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
@@ -26,8 +26,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.{ts,js,mjs,cjs}'],
     extends: [js.configs.recommended, regexp.configs.recommended],
+    files: ['**/*.{ts,js,mjs,cjs}'],
     plugins: { unicorn },
     rules: {
       'consistent-return': 'error',
@@ -90,11 +90,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.ts'],
     extends: [
       ...tseslint.configs.strictTypeChecked,
       ...tseslint.configs.stylisticTypeChecked,
     ],
+    files: ['**/*.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -135,8 +135,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
     extends: [vitest.configs.recommended],
+    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
     rules: {
       'vitest/consistent-test-it': [
         'error',

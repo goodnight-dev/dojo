@@ -1,32 +1,28 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Language } from '../src/kata.ts';
+import type { ScaffoldContext, ScaffoldFile } from '../src/scaffold.ts';
+
 import {
   resolveLanguages,
   scaffoldFiles,
   scaffoldKata,
 } from '../src/scaffold.ts';
-import type { ScaffoldContext, ScaffoldFile } from '../src/scaffold.ts';
 
 const ALL: readonly Language[] = ['typescript', 'python', 'perl'];
 const CONTEXT: ScaffoldContext = {
   id: '01-io/01-read-a-file',
-  title: 'Read a File',
   kind: 'stdio',
+  title: 'Read a File',
 };
 const HTTP_CONTEXT: ScaffoldContext = {
   id: '11-serve/01-hello',
-  title: 'Hello Server',
   kind: 'http',
+  title: 'Hello Server',
 };
-
-function names(language: Language): readonly string[] {
-  return scaffoldFiles(CONTEXT, language).map((file) => file.name);
-}
 
 function contentsOf(language: Language, name: string): string {
   const match = scaffoldFiles(CONTEXT, language).find(
@@ -38,15 +34,19 @@ function contentsOf(language: Language, name: string): string {
   return match.contents;
 }
 
+function names(language: Language): readonly string[] {
+  return scaffoldFiles(CONTEXT, language).map((file) => file.name);
+}
+
 describe('resolveLanguages', () => {
   it('defaults to every declared language when none are requested', () => {
-    expect(resolveLanguages(ALL, [])).toEqual({ ok: true, languages: ALL });
+    expect(resolveLanguages(ALL, [])).toEqual({ languages: ALL, ok: true });
   });
 
   it('keeps a requested subset in the kata order', () => {
     expect(resolveLanguages(ALL, ['perl', 'typescript'])).toEqual({
-      ok: true,
       languages: ['typescript', 'perl'],
+      ok: true,
     });
   });
 
@@ -219,7 +219,7 @@ describe('scaffoldKata', () => {
   });
 
   afterEach(async () => {
-    await rm(dest, { recursive: true, force: true });
+    await rm(dest, { force: true, recursive: true });
   });
 
   it('creates each language directory with its files', async () => {

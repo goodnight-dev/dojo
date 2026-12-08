@@ -1,9 +1,9 @@
-export type FrontmatterValue = string | readonly string[] | null;
-
 export interface Frontmatter {
-  readonly data: Readonly<Record<string, FrontmatterValue>>;
   readonly body: string;
+  readonly data: Readonly<Record<string, FrontmatterValue>>;
 }
+
+export type FrontmatterValue = null | readonly string[] | string;
 
 export class FrontmatterError extends Error {
   readonly line: number | undefined;
@@ -66,7 +66,7 @@ export function parseFrontmatter(source: string): Frontmatter {
     .slice(end + 1)
     .join('\n')
     .replace(/^\n+/u, '');
-  return { data, body };
+  return { body, data };
 }
 
 function parseValue(raw: string, line: number): FrontmatterValue {

@@ -1,7 +1,6 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { attemptEnv, gradingEnv, withEnv } from '../src/env.ts';
@@ -22,10 +21,10 @@ describe('gradingEnv', () => {
 
 describe('withEnv', () => {
   it('sets and removes variables without touching the base', () => {
-    const base: NodeJS.ProcessEnv = { KEEP: '1', DROP: '2', CHANGE: '3' };
-    const env = withEnv(base, { DROP: null, CHANGE: 'changed', ADD: 'added' });
-    expect(env).toEqual({ KEEP: '1', CHANGE: 'changed', ADD: 'added' });
-    expect(base).toEqual({ KEEP: '1', DROP: '2', CHANGE: '3' });
+    const base: NodeJS.ProcessEnv = { CHANGE: '3', DROP: '2', KEEP: '1' };
+    const env = withEnv(base, { ADD: 'added', CHANGE: 'changed', DROP: null });
+    expect(env).toEqual({ ADD: 'added', CHANGE: 'changed', KEEP: '1' });
+    expect(base).toEqual({ CHANGE: '3', DROP: '2', KEEP: '1' });
   });
 
   it('returns the base itself when there are no changes', () => {
@@ -50,7 +49,7 @@ describe('attemptEnv', () => {
       const base: NodeJS.ProcessEnv = { PORT: '1' };
       expect(attemptEnv('perl', dir, base)).toBe(base);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, { force: true, recursive: true });
     }
   });
 
@@ -62,7 +61,7 @@ describe('attemptEnv', () => {
       const result = attemptEnv('perl', dir, { PERL5LIB: '/existing' });
       expect(result.PERL5LIB).toBe(`${lib}${delimiter}/existing`);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, { force: true, recursive: true });
     }
   });
 });

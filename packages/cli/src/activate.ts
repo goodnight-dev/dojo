@@ -8,7 +8,7 @@ import { basename } from 'node:path';
 export function resolveShell(
   explicit: string | undefined,
   shellEnv: string | undefined,
-): string | null {
+): null | string {
   if (explicit !== undefined && explicit !== '') {
     return explicit;
   }

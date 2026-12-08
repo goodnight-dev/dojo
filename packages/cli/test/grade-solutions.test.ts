@@ -1,12 +1,12 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { Kata } from '../src/kata.ts';
 
 import { gradeKata } from '../src/gradeKata.ts';
 import { loadKata } from '../src/kata.ts';
-import type { Kata } from '../src/kata.ts';
 
 const KATA_MD = `---
 title: Valid Sample
@@ -37,8 +37,8 @@ Output equals input byte for byte.
 `;
 
 const ACCEPTANCE = JSON.stringify({
+  cases: [{ expect: 'basic.out', input: 'basic.in', name: 'basic' }],
   mode: 'stdin',
-  cases: [{ name: 'basic', input: 'basic.in', expect: 'basic.out' }],
 });
 
 const STDIN_SOLUTION =
@@ -72,7 +72,7 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   });
 
   async function writeTsAttempt(base: string): Promise<void> {
@@ -96,7 +96,7 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
       true,
       join(root, 'solutions'),
     );
-    expect(summary).toEqual({ graded: 1, failed: 0 });
+    expect(summary).toEqual({ failed: 0, graded: 1 });
     expect(lines.join('')).toContain('PASS  basic');
   });
 

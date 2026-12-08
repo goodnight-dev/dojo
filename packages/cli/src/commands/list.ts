@@ -1,27 +1,28 @@
 import { parseArgs } from 'node:util';
 
-import { discoverKatas } from '../kata.ts';
 import type { Kata } from '../kata.ts';
+
+import { discoverKatas } from '../kata.ts';
 import { katasDir } from '../paths.ts';
 
 interface Filters {
-  readonly kind?: string;
   readonly belt?: string;
-  readonly topic?: string;
+  readonly kind?: string;
   readonly lang?: string;
+  readonly topic?: string;
 }
 
 export async function list(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
+    allowPositionals: false,
     args: [...argv],
     options: {
-      kind: { type: 'string' },
       belt: { type: 'string' },
-      topic: { type: 'string' },
-      lang: { type: 'string' },
       ids: { type: 'boolean' },
+      kind: { type: 'string' },
+      lang: { type: 'string' },
+      topic: { type: 'string' },
     },
-    allowPositionals: false,
   });
 
   const results = await discoverKatas(katasDir());
