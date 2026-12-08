@@ -3,6 +3,10 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
+import type { LoadedAcceptance } from '../acceptance.ts';
+import type { AttemptReport } from '../grade.ts';
+import type { Kata, Language } from '../kata.ts';
+
 import { loadAcceptanceByKind } from '../acceptance.ts';
 import { USAGE_ERROR } from '../exit.ts';
 import { gradeAttemptByKind } from '../grade-kata.ts';
@@ -17,6 +21,25 @@ import { copyPromotion } from '../promote.ts';
 import { resolveLanguages } from '../scaffold.ts';
 import { allInSequence } from '../sequence.ts';
 import { miseEnvironment } from '../toolchain.ts';
+
+/** What one language's promotion came to. */
+type Outcome = 'failed' | 'promoted' | 'skipped';
+
+/** A kata whose acceptance spec loaded, so its attempts can be graded. */
+interface Promotable {
+  readonly acceptance: LoadedAcceptance;
+  readonly fixturesDirectory: string;
+  readonly kata: Kata;
+}
+
+/** Everything a promotion needs beside the language. */
+interface PromotionRun extends Promotable {
+  readonly environment: NodeJS.ProcessEnv | undefined;
+  readonly id: string;
+  readonly isExplicit: boolean;
+  readonly isForced: boolean;
+  readonly root: string;
+}
 
 export async function promote(argv: readonly string[]): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -37,16 +60,57 @@ export async function promote(argv: readonly string[]): Promise<number> {
   }
 
   const root = findRepositoryRoot();
+  const promotable = await loadPromotable(root, id);
+  if (promotable === undefined) {
+    return 1;
+  }
+  const requested = values.language ?? [];
+  const selection = resolveLanguages(promotable.kata.meta.languages, requested);
+  if (!selection.ok) {
+    process.stderr.write(`error: ${selection.error}\n`);
+    return USAGE_ERROR;
+  }
+
+  const run: PromotionRun = {
+    ...promotable,
+    environment: await miseEnvironment(root),
+    id,
+    isExplicit: requested.length > 0,
+    isForced: values.force ?? false,
+    root,
+  };
+  const outcomes = await allInSequence(selection.languages, (language) =>
+    promoteLanguage(run, language),
+  );
+  const failed = outcomes.filter((outcome) => outcome === 'failed').length;
+  const promoted = outcomes.filter((outcome) => outcome === 'promoted').length;
+  if (promoted === 0 && failed === 0) {
+    process.stdout.write(`Nothing to promote for ${id}.\n`);
+  }
+  return failed > 0 ? 1 : 0;
+}
+
+function indent(detail: string): string {
+  return `${detail
+    .split('\n')
+    .map((line) => `      ${line}`)
+    .join('\n')}\n`;
+}
+
+/** Load a kata and its acceptance spec, or report why it cannot be graded. */
+async function loadPromotable(
+  root: string,
+  id: string,
+): Promise<Promotable | undefined> {
   const result = await loadKata(katasDirectory(root), id);
   if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
-    return 1;
+    return undefined;
   }
   if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid; run: dojo validate ${id}\n`);
-    return 1;
+    return undefined;
   }
-
   const { kata } = result;
   const kataDirectory = path.join(
     katasDirectory(root),
@@ -62,101 +126,87 @@ export async function promote(argv: readonly string[]): Promise<number> {
     for (const message of errors) {
       process.stderr.write(`  - ${message}\n`);
     }
-    return 1;
+    return undefined;
+  }
+  return {
+    acceptance,
+    fixturesDirectory: path.join(kataDirectory, 'fixtures'),
+    kata,
+  };
+}
+
+/**
+ * Grade one language's attempt and, if every case passes, copy it into
+ * solutions/, reporting as it goes.
+ */
+async function promoteLanguage(
+  run: PromotionRun,
+  language: Language,
+): Promise<Outcome> {
+  const { id, kata, root } = run;
+  const out = process.stdout;
+  const attemptDirectory = path.join(
+    matDirectory(root),
+    kata.chapter,
+    kata.slug,
+    language,
+  );
+  if (!existsSync(attemptDirectory)) {
+    out.write(`${id}  ${language}\n  no attempt in mat - skipped\n`);
+    return run.isExplicit ? 'failed' : 'skipped';
   }
 
-  const requested = values.language ?? [];
-  const selection = resolveLanguages(kata.meta.languages, requested);
-  if (!selection.ok) {
-    process.stderr.write(`error: ${selection.error}\n`);
-    return USAGE_ERROR;
+  const report = await gradeAttemptByKind(
+    run.acceptance,
+    language,
+    attemptDirectory,
+    run.fixturesDirectory,
+    run.environment,
+  );
+  const passed = report.cases.filter((entry) => entry.status === 'pass').length;
+  const total = report.cases.length;
+  if (passed < total) {
+    out.write(
+      `${id}  ${language}\n  FAIL grade (${String(passed)}/${String(total)}) - not promoted\n`,
+    );
+    reportFailures(report);
+    return 'failed';
   }
 
-  const fixturesDirectory = path.join(kataDirectory, 'fixtures');
-  const toolchainEnvironment = await miseEnvironment(root);
-  const isExplicit = requested.length > 0;
-  const isForced = values.force ?? false;
-
-  let promoted = 0;
-  let failed = 0;
-  await allInSequence(selection.languages, async (language) => {
-    const out = process.stdout;
-    const attemptDirectory = path.join(
-      matDirectory(root),
-      kata.chapter,
-      kata.slug,
-      language,
-    );
-    if (!existsSync(attemptDirectory)) {
-      out.write(`${id}  ${language}\n  no attempt in mat - skipped\n`);
-      if (isExplicit) {
-        failed += 1;
-      }
-      return;
-    }
-
-    const report = await gradeAttemptByKind(
-      acceptance,
-      language,
-      attemptDirectory,
-      fixturesDirectory,
-      toolchainEnvironment,
-    );
-    const passed = report.cases.filter(
-      (entry) => entry.status === 'pass',
-    ).length;
-    const total = report.cases.length;
-    if (passed < total) {
-      out.write(
-        `${id}  ${language}\n  FAIL grade (${String(passed)}/${String(total)}) - not promoted\n`,
-      );
-      for (const entry of report.cases) {
-        if (entry.status === 'fail' && entry.detail !== undefined) {
-          out.write(indent(entry.detail));
-        }
-      }
-      failed += 1;
-      return;
-    }
-
-    const destinationDirectory = path.join(
-      solutionsDirectory(root),
-      kata.chapter,
-      kata.slug,
-      language,
-    );
-    if (!isForced && existsSync(destinationDirectory)) {
+  const destinationDirectory = path.join(
+    solutionsDirectory(root),
+    kata.chapter,
+    kata.slug,
+    language,
+  );
+  if (existsSync(destinationDirectory)) {
+    if (!run.isForced) {
       out.write(
         `${id}  ${language}\n  already in solutions (use --force to overwrite) - skipped\n`,
       );
-      return;
+      return 'skipped';
     }
-    if (existsSync(destinationDirectory)) {
-      await rm(destinationDirectory, { force: true, recursive: true });
-    }
-    const { dropped, kept } = await copyPromotion(
-      attemptDirectory,
-      destinationDirectory,
-    );
-    out.write(
-      `${id}  ${language}\n  promoted ${String(passed)}/${String(total)} -> solutions/${id}/${language}\n`,
-    );
-    out.write(`    kept:    ${kept.join(', ')}\n`);
-    if (dropped.length > 0) {
-      out.write(`    dropped: ${dropped.join(', ')}\n`);
-    }
-    promoted += 1;
-  });
-
-  if (promoted === 0 && failed === 0) {
-    process.stdout.write(`Nothing to promote for ${id}.\n`);
+    await rm(destinationDirectory, { force: true, recursive: true });
   }
-  return failed > 0 ? 1 : 0;
+  const { dropped, kept } = await copyPromotion(
+    attemptDirectory,
+    destinationDirectory,
+  );
+  out.write(
+    `${id}  ${language}\n  promoted ${String(passed)}/${String(total)} -> solutions/${id}/${language}\n`,
+  );
+  out.write(`    kept:    ${kept.join(', ')}\n`);
+  if (dropped.length > 0) {
+    out.write(`    dropped: ${dropped.join(', ')}\n`);
+  }
+  return 'promoted';
 }
 
-function indent(detail: string): string {
-  return `${detail
-    .split('\n')
-    .map((line) => `      ${line}`)
-    .join('\n')}\n`;
+/** Print what each failing case reports, indented under its language. */
+function reportFailures(report: AttemptReport): void {
+  for (const entry of report.cases) {
+    if (entry.status === 'fail' && entry.detail !== undefined) {
+      process.stdout.write(indent(entry.detail));
+    }
+  }
 }

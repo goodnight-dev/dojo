@@ -137,6 +137,22 @@ const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
   symlink: 'a symbolic link',
 };
 
+/** What an object entry in a manifest declares. */
+interface EntryFields {
+  readonly contents: string | undefined;
+  readonly mode: number | undefined;
+  readonly mtime: number | undefined;
+  readonly target: string | undefined;
+}
+
+/** Where an entry sits, and what it may be. */
+interface EntryPlace {
+  readonly entryPath: string;
+  readonly isDirectory: boolean;
+  readonly isMetaAllowed: boolean;
+  readonly label: string;
+}
+
 interface Typed {
   isDirectory: () => boolean;
   isFile: () => boolean;
@@ -540,6 +556,24 @@ async function clearTree(root: string): Promise<void> {
   }
 }
 
+/** How a file's contents differ, if they were read on both sides. */
+function contentsDifference(
+  want: WantedNode,
+  got: FoundNode,
+): string | undefined {
+  if (
+    want.contents === undefined ||
+    got.contents === undefined ||
+    want.contents.equals(got.contents)
+  ) {
+    return undefined;
+  }
+  const at = firstDifference(want.contents, got.contents);
+  return `contents differ at byte ${String(at)} (expected ${String(
+    want.contents.length,
+  )} bytes, got ${String(got.contents.length)})`;
+}
+
 async function copyDirectory(
   source: string,
   destination: string,
@@ -639,6 +673,37 @@ function* drain<T>(stack: T[]): Generator<T, void, undefined> {
   }
 }
 
+/** The entry that an object entry's fields describe, by where it sits. */
+function entryFromFields(
+  fields: EntryFields,
+  place: EntryPlace,
+  errors: string[],
+): TreeEntry | undefined {
+  const { contents, target } = fields;
+  const { entryPath, label } = place;
+  const declared = declaredMeta(fields.mode, fields.mtime);
+  if (place.isDirectory) {
+    if (contents !== undefined || target !== undefined) {
+      errors.push(
+        `${label} is a directory, so it cannot have "contents" or "symlink"`,
+      );
+      return undefined;
+    }
+    return { kind: 'dir', path: entryPath, ...declared };
+  }
+  if (contents !== undefined && target !== undefined) {
+    errors.push(`${label} cannot have both "contents" and "symlink"`);
+    return undefined;
+  }
+  if (target !== undefined) {
+    return readLinkEntry(target, fields, place, errors);
+  }
+  if (contents !== undefined) {
+    return { contents, kind: 'file', path: entryPath, ...declared };
+  }
+  return readMetaEntry(fields, place, errors);
+}
+
 function firstDifference(a: Buffer, b: Buffer): number {
   const length = Math.min(a.length, b.length);
   for (let index = 0; index < length; index += 1) {
@@ -718,29 +783,22 @@ function isTreePath(entryPath: string): boolean {
   );
 }
 
+/** How a link's target differs from the one declared. */
+function linkDifference(want: WantedNode, got: FoundNode): string | undefined {
+  if (want.target === undefined || want.target === got.target) {
+    return undefined;
+  }
+  return `expected a link to ${JSON.stringify(want.target)}, got ${JSON.stringify(
+    got.target ?? '',
+  )}`;
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
-  if (want.type !== got.type) {
-    return `expected ${TYPE_NAMES[want.type]}, got ${TYPE_NAMES[got.type]}`;
-  }
-  if (
-    want.contents !== undefined &&
-    got.contents !== undefined &&
-    !want.contents.equals(got.contents)
-  ) {
-    const at = firstDifference(want.contents, got.contents);
-    return `contents differ at byte ${String(at)} (expected ${String(
-      want.contents.length,
-    )} bytes, got ${String(got.contents.length)})`;
-  }
-  if (want.target !== undefined && want.target !== got.target) {
-    return `expected a link to ${JSON.stringify(want.target)}, got ${JSON.stringify(
-      got.target ?? '',
-    )}`;
-  }
+/** How a declared mode or time differs from the one found. */
+function metaDifference(want: WantedNode, got: FoundNode): string | undefined {
   if (want.mode !== undefined && want.mode !== got.mode) {
     return `expected mode ${octal(want.mode)}, got ${octal(got.mode)}`;
   }
@@ -748,6 +806,14 @@ function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
     return `expected mtime ${formatUtc(want.mtime)}, got ${formatUtc(got.mtime)}`;
   }
   return undefined;
+}
+
+function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
+  return want.type === got.type
+    ? (contentsDifference(want, got) ??
+        linkDifference(want, got) ??
+        metaDifference(want, got))
+    : `expected ${TYPE_NAMES[want.type]}, got ${TYPE_NAMES[got.type]}`;
 }
 
 function nodeType(entry: Typed): NodeType {
@@ -851,13 +917,29 @@ function readEntry(
   const label = `${what} ${JSON.stringify(key)}`;
   const isDirectory = key.endsWith('/');
   const entryPath = isDirectory ? key.slice(0, -1) : key;
-  if (typeof raw === 'string') {
-    if (isDirectory) {
-      errors.push(`${label} is a directory, so it cannot have contents`);
-      return undefined;
-    }
-    return { contents: raw, kind: 'file', path: entryPath };
+  if (typeof raw !== 'string') {
+    const fields = readEntryFields(raw, label, errors);
+    return fields === undefined
+      ? undefined
+      : entryFromFields(
+          fields,
+          { entryPath, isDirectory, isMetaAllowed, label },
+          errors,
+        );
   }
+  if (isDirectory) {
+    errors.push(`${label} is a directory, so it cannot have contents`);
+    return undefined;
+  }
+  return { contents: raw, kind: 'file', path: entryPath };
+}
+
+/** Read the keys of an object entry, reporting each one that is wrong. */
+function readEntryFields(
+  raw: unknown,
+  label: string,
+  errors: string[],
+): EntryFields | undefined {
   if (!isRecord(raw)) {
     errors.push(`${label} must be a string or an object`);
     return undefined;
@@ -876,47 +958,7 @@ function readEntry(
     errors.push(`${label} "contents" and "symlink" must be strings`);
     return undefined;
   }
-  const declared = declaredMeta(mode.value, mtime.value);
-  if (isDirectory) {
-    if (contents !== undefined || target !== undefined) {
-      errors.push(
-        `${label} is a directory, so it cannot have "contents" or "symlink"`,
-      );
-      return undefined;
-    }
-    return { kind: 'dir', path: entryPath, ...declared };
-  }
-  if (contents !== undefined && target !== undefined) {
-    errors.push(`${label} cannot have both "contents" and "symlink"`);
-    return undefined;
-  }
-  if (target !== undefined) {
-    if (mode.value !== undefined) {
-      errors.push(`${label} is a link, so it cannot have a "mode"`);
-      return undefined;
-    }
-    if (!doesStayInside(entryPath, target)) {
-      errors.push(
-        `${label} "symlink" must be a relative path that stays inside the tree`,
-      );
-      return undefined;
-    }
-    return { kind: 'symlink', path: entryPath, target, ...declared };
-  }
-  if (contents !== undefined) {
-    return { contents, kind: 'file', path: entryPath, ...declared };
-  }
-  if (!isMetaAllowed) {
-    errors.push(
-      `${label} needs "contents" or "symlink", or a "/" at the end for a directory`,
-    );
-    return undefined;
-  }
-  if (mode.value === undefined && mtime.value === undefined) {
-    errors.push(`${label} sets nothing; give it a "mode" or an "mtime"`);
-    return undefined;
-  }
-  return { kind: 'meta', path: entryPath, ...declared };
+  return { contents, mode: mode.value, mtime: mtime.value, target };
 }
 
 /**
@@ -986,6 +1028,31 @@ async function readFound(
   return new Map(read);
 }
 
+/** A link entry: it has no mode of its own, and its target stays inside. */
+function readLinkEntry(
+  target: string,
+  fields: EntryFields,
+  { entryPath, label }: EntryPlace,
+  errors: string[],
+): TreeEntry | undefined {
+  if (fields.mode !== undefined) {
+    errors.push(`${label} is a link, so it cannot have a "mode"`);
+    return undefined;
+  }
+  if (!doesStayInside(entryPath, target)) {
+    errors.push(
+      `${label} "symlink" must be a relative path that stays inside the tree`,
+    );
+    return undefined;
+  }
+  return {
+    kind: 'symlink',
+    path: entryPath,
+    target,
+    ...declaredMeta(fields.mode, fields.mtime),
+  };
+}
+
 /** Read and parse the manifest beside a fixture directory; none is empty. */
 async function readManifestFile(
   fixturesDirectory: string,
@@ -1014,6 +1081,29 @@ async function readManifestFile(
     return undefined;
   }
   return parseManifest(parsed, file, errors, true);
+}
+
+/** An entry that only sets the mode or time of a path the fixture has. */
+function readMetaEntry(
+  fields: EntryFields,
+  { entryPath, isMetaAllowed, label }: EntryPlace,
+  errors: string[],
+): TreeEntry | undefined {
+  if (!isMetaAllowed) {
+    errors.push(
+      `${label} needs "contents" or "symlink", or a "/" at the end for a directory`,
+    );
+    return undefined;
+  }
+  if (fields.mode === undefined && fields.mtime === undefined) {
+    errors.push(`${label} sets nothing; give it a "mode" or an "mtime"`);
+    return undefined;
+  }
+  return {
+    kind: 'meta',
+    path: entryPath,
+    ...declaredMeta(fields.mode, fields.mtime),
+  };
 }
 
 function readMode(
