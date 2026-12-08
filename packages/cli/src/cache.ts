@@ -25,8 +25,8 @@ export interface CacheSession {
   drop: (id: string) => void;
   /** Persist accumulated changes to disk. */
   flush: () => void;
-  /** Cached pass result when fresh, else null (the caller must grade). */
-  lookup: (id: string) => null | { readonly pass: boolean };
+  /** Cached pass result when fresh, else undefined (the caller must grade). */
+  lookup: (id: string) => undefined | { readonly pass: boolean };
   /** Store a fresh grade result for `id`. */
   record: (id: string, didPass: boolean) => void;
 }
@@ -78,7 +78,7 @@ export function openCache(root: string): CacheSession {
     },
     lookup(id) {
       const entry = cache[id];
-      return isFresh(entry, stampOf(id)) ? { pass: entry.pass } : null;
+      return isFresh(entry, stampOf(id)) ? { pass: entry.pass } : undefined;
     },
     record(id, pass) {
       cache = recordGrade(cache, id, pass, stampOf(id));
@@ -136,7 +136,7 @@ export function recordGrade(
 }
 
 export function serializeCache(cache: GradeCache): string {
-  return `${JSON.stringify(cache, null, 2)}\n`;
+  return `${JSON.stringify(cache, undefined, 2)}\n`;
 }
 
 /** Stat every file under `directory` (recursively) for fingerprinting. */

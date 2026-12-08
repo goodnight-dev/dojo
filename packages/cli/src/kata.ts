@@ -45,11 +45,11 @@ export interface Kata {
 
 export interface KataMeta {
   readonly belt: Belt;
-  readonly estimate: null | string;
+  readonly estimate: string | undefined;
   readonly kind: Kind;
   readonly languages: readonly Language[];
   readonly services: readonly string[];
-  readonly source: null | string;
+  readonly source: string | undefined;
   readonly title: string;
   readonly topics: readonly string[];
 }
@@ -57,7 +57,7 @@ export interface KataMeta {
 export interface KataResult {
   readonly errors: readonly string[];
   readonly id: string;
-  readonly kata: Kata | null;
+  readonly kata: Kata | undefined;
   readonly path: string;
 }
 
@@ -81,7 +81,7 @@ export function buildKata(
   const parsed = parseOrError(source);
   if (typeof parsed === 'string') {
     errors.push(parsed);
-    return { errors, id, kata: null, path };
+    return { errors, id, kata: undefined, path };
   }
 
   const meta = validateMeta(parsed.data, errors);
@@ -92,8 +92,8 @@ export function buildKata(
     }
   }
 
-  if (meta === null || errors.length > 0) {
-    return { errors, id, kata: null, path };
+  if (meta === undefined || errors.length > 0) {
+    return { errors, id, kata: undefined, path };
   }
   return {
     errors,
@@ -112,12 +112,12 @@ export async function discoverKatas(
     const slugs = [...(await listDirectories(join(directory, chapter)))].sort();
     for (const slug of slugs) {
       const kataPath = join(directory, chapter, slug, 'kata.md');
-      const source = await readFileOrNull(kataPath);
-      if (source === null) {
+      const source = await readFileOrUndefined(kataPath);
+      if (source === undefined) {
         results.push({
           errors: ['missing kata.md'],
           id: `${chapter}/${slug}`,
-          kata: null,
+          kata: undefined,
           path: kataPath,
         });
         continue;
@@ -132,9 +132,9 @@ export async function discoverKatas(
 export async function loadKata(
   directory: string,
   id: string,
-): Promise<KataResult | null> {
+): Promise<KataResult | undefined> {
   const results = await discoverKatas(directory);
-  return results.find((result) => result.id === id) ?? null;
+  return results.find((result) => result.id === id);
 }
 
 /**
@@ -145,17 +145,17 @@ export async function loadKata(
 export function omitSections(body: string, names: readonly string[]): string {
   const omitted = new Set(names);
   const kept: string[] = [];
-  let fence: null | string = null;
+  let fence: string | undefined;
   let isSkipping = false;
   for (const line of body.split('\n')) {
-    if (fence === null) {
+    if (fence === undefined) {
       const heading = headingText(line);
       if (heading !== undefined) {
         isSkipping = omitted.has(heading);
       }
-      fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1] ?? null;
+      fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
     } else if (doesCloseFence(line, fence)) {
-      fence = null;
+      fence = undefined;
     }
     if (!isSkipping) {
       kept.push(line);
@@ -201,7 +201,7 @@ function parseOrError(source: string): Frontmatter | string {
 function validateMeta(
   data: Readonly<Record<string, FrontmatterValue>>,
   errors: string[],
-): KataMeta | null {
+): KataMeta | undefined {
   const known = new Set<string>(KNOWN_KEYS);
   for (const key of Object.keys(data)) {
     if (!known.has(key)) {
@@ -219,13 +219,13 @@ function validateMeta(
   const source = asOptionalString(data, 'source', errors);
 
   if (
-    title === null ||
-    kind === null ||
-    belt === null ||
-    topics === null ||
-    languages === null
+    title === undefined ||
+    kind === undefined ||
+    belt === undefined ||
+    topics === undefined ||
+    languages === undefined
   ) {
-    return null;
+    return undefined;
   }
   return { belt, estimate, kind, languages, services, source, title, topics };
 }
@@ -242,7 +242,7 @@ async function withAcceptance(
   if (extra.length === 0) {
     return base;
   }
-  return { ...base, errors: [...base.errors, ...extra], kata: null };
+  return { ...base, errors: [...base.errors, ...extra], kata: undefined };
 }
 
 const KNOWN_KEYS = [
@@ -261,15 +261,15 @@ function asEnum<T extends string>(
   key: string,
   allowed: readonly T[],
   errors: string[],
-): null | T {
+): T | undefined {
   const value = data[key];
   if (value === undefined) {
     errors.push(`missing required key "${key}"`);
-    return null;
+    return undefined;
   }
   if (typeof value !== 'string' || !isMember(allowed, value)) {
     errors.push(`"${key}" must be one of: ${allowed.join(', ')}`);
-    return null;
+    return undefined;
   }
   return value;
 }
@@ -278,15 +278,15 @@ function asLanguageArray(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
   errors: string[],
-): null | readonly Language[] {
+): readonly Language[] | undefined {
   const value = asStringArray(data, key, errors, true);
-  if (value === null) {
-    return null;
+  if (value === undefined) {
+    return undefined;
   }
   const invalid = value.filter((item) => !isMember(LANGUAGES, item));
   if (invalid.length > 0) {
     errors.push(`"${key}" has unknown languages: ${invalid.join(', ')}`);
-    return null;
+    return undefined;
   }
   // Every item is a language now; the filter narrows the type to match.
   return value.filter((item) => isMember(LANGUAGES, item));
@@ -296,14 +296,14 @@ function asOptionalString(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
   errors: string[],
-): null | string {
+): string | undefined {
   const value = data[key];
   if (value === undefined || value === null) {
-    return null;
+    return undefined;
   }
   if (typeof value !== 'string') {
     errors.push(`"${key}" must be a string or null`);
-    return null;
+    return undefined;
   }
   return value;
 }
@@ -312,19 +312,19 @@ function asString(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
   errors: string[],
-): null | string {
+): string | undefined {
   const value = data[key];
   if (value === undefined) {
     errors.push(`missing required key "${key}"`);
-    return null;
+    return undefined;
   }
   if (typeof value !== 'string') {
     errors.push(`"${key}" must be a string`);
-    return null;
+    return undefined;
   }
   if (value === '') {
     errors.push(`"${key}" must not be empty`);
-    return null;
+    return undefined;
   }
   return value;
 }
@@ -334,21 +334,21 @@ function asStringArray(
   key: string,
   errors: string[],
   isRequired: boolean,
-): null | readonly string[] {
+): readonly string[] | undefined {
   const value = data[key];
   if (value === undefined) {
     if (isRequired) {
       errors.push(`missing required key "${key}"`);
     }
-    return null;
+    return undefined;
   }
   if (typeof value === 'string' || value === null) {
     errors.push(`"${key}" must be an array`);
-    return null;
+    return undefined;
   }
   if (isRequired && value.length === 0) {
     errors.push(`"${key}" must not be empty`);
-    return null;
+    return undefined;
   }
   return value;
 }
@@ -371,10 +371,10 @@ async function listDirectories(directory: string): Promise<readonly string[]> {
   }
 }
 
-async function readFileOrNull(path: string): Promise<null | string> {
+async function readFileOrUndefined(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, 'utf8');
   } catch {
-    return null;
+    return undefined;
   }
 }

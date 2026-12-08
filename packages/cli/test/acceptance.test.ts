@@ -65,15 +65,15 @@ describe('loadAcceptance', () => {
     });
   });
 
-  it('returns a null spec when the acceptance file is missing', async () => {
+  it('returns no spec when the acceptance file is missing', async () => {
     const result = await loadAcceptance(directory('does-not-exist'));
-    expect(result.acceptance).toBeNull();
+    expect(result.acceptance).toBeUndefined();
     expect(result.errors).toEqual(['missing acceptance.json']);
   });
 
-  it('returns a null spec when the mode is invalid', async () => {
+  it('returns no spec when the mode is invalid', async () => {
     const result = await loadAcceptance(directory('bad-mode'));
-    expect(result.acceptance).toBeNull();
+    expect(result.acceptance).toBeUndefined();
   });
 });
 
@@ -106,7 +106,7 @@ describe('loadHttpAcceptance', () => {
     const { acceptance, errors } = await loadHttpAcceptance(
       directory('http-bad-path'),
     );
-    expect(acceptance).toBeNull();
+    expect(acceptance).toBeUndefined();
     expect(errors.join(' ')).toContain('request.path');
   });
 

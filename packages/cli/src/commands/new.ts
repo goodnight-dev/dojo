@@ -25,11 +25,11 @@ export async function create(argv: readonly string[]): Promise<number> {
 
   const root = findRepositoryRoot();
   const result = await loadKata(katasDirectory(root), id);
-  if (result === null) {
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid; run: dojo validate ${id}\n`);
     return 1;
   }

@@ -17,7 +17,7 @@ export async function activate(argv: readonly string[]): Promise<number> {
     args: [...argv],
   });
   const shell = resolveShell(positionals[0], process.env.SHELL);
-  if (shell === null) {
+  if (shell === undefined) {
     process.stderr.write(
       'Could not detect your shell. Pass one, e.g.: dojo activate zsh\n',
     );

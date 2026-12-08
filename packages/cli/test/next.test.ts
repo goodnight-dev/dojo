@@ -44,7 +44,7 @@ describe('firstUnstarted', () => {
     expect(firstUnstarted(IDS, new Set(['01-io/01-a']))).toBe('01-io/02-b');
   });
 
-  it('returns null when every kata is started', () => {
-    expect(firstUnstarted(IDS, new Set(IDS))).toBeNull();
+  it('returns undefined when every kata is started', () => {
+    expect(firstUnstarted(IDS, new Set(IDS))).toBeUndefined();
   });
 });

@@ -126,7 +126,7 @@ export function evaluate(
   }
   if (expected !== undefined) {
     const mismatch = compareOutput(expected, outcome.stdout, testCase.compare);
-    if (mismatch !== null) {
+    if (mismatch !== undefined) {
       return { detail: mismatch, name, status: 'fail' };
     }
   }
@@ -157,8 +157,8 @@ export function evaluate(
 /**
  * Grade every case of one attempt directory against the acceptance spec. Each
  * case runs in a new directory holding its tree, if it has one, and in the
- * grading environment (see `gradingEnvironment`), changed by the spec's `env`, the
- * case's, and a step's, in that order. A run's limit is its own `timeoutMs`
+ * grading environment (see `gradingEnvironment`), changed by the spec's `env`,
+ * the case's, and a step's, in that order. A run's limit is its own `timeoutMs`
  * or the default.
  */
 export async function gradeAttempt(
@@ -228,7 +228,7 @@ export function runnerCommand(
   const pathValue = environment?.PATH ?? process.env.PATH ?? '';
   const command = resolveCommand(
     runner.command,
-    (name) => findOnPath(name, pathValue) !== null,
+    (name) => findOnPath(name, pathValue) !== undefined,
   );
   return {
     command: findOnPath(command, pathValue) ?? command,
@@ -243,7 +243,7 @@ export function stderrTail(stderr: Buffer): string {
 
 function describeExit(
   expected: 'nonzero' | number | undefined,
-  code: null | number,
+  code: number | undefined,
 ): string {
   const want =
     expected === 'nonzero'
@@ -255,7 +255,7 @@ function describeExit(
 /** Whether the exit code matches the case's expectation (0 unless stated). */
 function doesExitMatch(
   expected: 'nonzero' | number | undefined,
-  code: null | number,
+  code: number | undefined,
 ): boolean {
   if (expected === 'nonzero') {
     return code !== 0;
@@ -279,8 +279,8 @@ function excerpt(output: Buffer, end: 'head' | 'tail'): string {
   return `\n    ${shown.split('\n').join('\n    ')}`;
 }
 
-/** The first executable file by this name on the given PATH, or null. */
-function findOnPath(command: string, pathValue: string): null | string {
+/** The first executable file by this name on the given PATH, or undefined. */
+function findOnPath(command: string, pathValue: string): string | undefined {
   for (const directory of pathValue.split(delimiter)) {
     if (directory === '') {
       continue;
@@ -290,7 +290,7 @@ function findOnPath(command: string, pathValue: string): null | string {
       return candidate;
     }
   }
-  return null;
+  return undefined;
 }
 
 /** The first of `texts` that `output` does not contain, if any. */
@@ -333,7 +333,7 @@ function isExecutableFile(path: string): boolean {
 
 /** Whether an executable by this name is on the ambient PATH. */
 function isOnPath(command: string): boolean {
-  return findOnPath(command, process.env.PATH ?? '') !== null;
+  return findOnPath(command, process.env.PATH ?? '') !== undefined;
 }
 
 /**
@@ -436,7 +436,7 @@ async function runStep(
     await loadTree(fixturesDirectory, step.expectTree),
     step.ignore,
   );
-  return mismatch === null
+  return mismatch === undefined
     ? result
     : { detail: mismatch, name, status: 'fail' };
 }

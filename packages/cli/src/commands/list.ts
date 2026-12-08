@@ -28,7 +28,7 @@ export async function list(argv: readonly string[]): Promise<number> {
   const results = await discoverKatas(katasDirectory());
   const katas = results
     .map((result) => result.kata)
-    .filter((kata): kata is Kata => kata !== null)
+    .filter((kata): kata is Kata => kata !== undefined)
     .filter((kata) => doesMatch(kata, values));
 
   if (values.ids === true) {

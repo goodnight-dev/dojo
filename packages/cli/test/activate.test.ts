@@ -16,8 +16,8 @@ describe('resolveShell', () => {
     expect(resolveShell('', '/bin/zsh')).toBe('zsh');
   });
 
-  it('returns null when neither is available', () => {
-    expect(resolveShell(undefined, undefined)).toBeNull();
-    expect(resolveShell(undefined, '')).toBeNull();
+  it('returns undefined when neither is available', () => {
+    expect(resolveShell(undefined, undefined)).toBeUndefined();
+    expect(resolveShell(undefined, '')).toBeUndefined();
   });
 });

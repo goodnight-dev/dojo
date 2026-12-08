@@ -7,7 +7,7 @@ describe('parseMiseEnvironment', () => {
     const environment = parseMiseEnvironment(
       '{"PATH":"/mise/bin:/usr/bin","FOO":"bar"}',
     );
-    expect(environment).not.toBeNull();
+    expect(environment).toBeDefined();
     expect(environment?.PATH).toBe('/mise/bin:/usr/bin');
     expect(environment?.FOO).toBe('bar');
   });
@@ -17,13 +17,13 @@ describe('parseMiseEnvironment', () => {
     expect(environment?.PATH).toBe(process.env.PATH);
   });
 
-  it('returns null for a non-object payload', () => {
-    expect(parseMiseEnvironment('"a string"')).toBeNull();
-    expect(parseMiseEnvironment('42')).toBeNull();
+  it('returns undefined for a non-object payload', () => {
+    expect(parseMiseEnvironment('"a string"')).toBeUndefined();
+    expect(parseMiseEnvironment('42')).toBeUndefined();
   });
 
-  it('returns null for invalid JSON', () => {
-    expect(parseMiseEnvironment('not json')).toBeNull();
+  it('returns undefined for invalid JSON', () => {
+    expect(parseMiseEnvironment('not json')).toBeUndefined();
   });
 
   it('ignores non-string values', () => {

@@ -8,7 +8,7 @@ export interface RunOptions {
 }
 
 export interface RunOutcome {
-  readonly code: null | number;
+  readonly code: number | undefined;
   readonly spawnError?: string;
   readonly stderr: Buffer;
   readonly stdout: Buffer;
@@ -43,7 +43,7 @@ export function runProcess(
     child.on('error', (error: Error) => {
       clearTimeout(timer);
       resolve({
-        code: null,
+        code: undefined,
         spawnError: error.message,
         stderr: Buffer.concat(stderr),
         stdout: Buffer.concat(stdout),
@@ -53,7 +53,8 @@ export function runProcess(
     child.on('close', (code) => {
       clearTimeout(timer);
       resolve({
-        code,
+        // Node reports a null code when a signal ended the process.
+        code: code ?? undefined,
         stderr: Buffer.concat(stderr),
         stdout: Buffer.concat(stdout),
         timedOut: hasTimedOut,

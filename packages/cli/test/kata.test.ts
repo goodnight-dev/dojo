@@ -21,11 +21,11 @@ describe('discoverKatas', () => {
     expect(valid?.errors).toEqual([]);
 
     const missing = byId.get('01-sample/02-missing-sections');
-    expect(missing?.kata).toBeNull();
+    expect(missing?.kata).toBeUndefined();
     expect(missing?.errors.join(' ')).toContain('Acceptance Criteria');
 
     const badMeta = byId.get('01-sample/03-bad-meta');
-    expect(badMeta?.kata).toBeNull();
+    expect(badMeta?.kata).toBeUndefined();
     expect(badMeta?.errors.join(' ')).toContain('kind');
   });
 });

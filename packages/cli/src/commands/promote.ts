@@ -36,11 +36,11 @@ export async function promote(argv: readonly string[]): Promise<number> {
 
   const root = findRepositoryRoot();
   const result = await loadKata(katasDirectory(root), id);
-  if (result === null) {
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid; run: dojo validate ${id}\n`);
     return 1;
   }
@@ -51,7 +51,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
     kataDirectory,
     kata.meta.kind,
   );
-  if (acceptance === null || errors.length > 0) {
+  if (acceptance === undefined || errors.length > 0) {
     process.stderr.write(`Kata "${id}" has an invalid acceptance spec:\n`);
     for (const message of errors) {
       process.stderr.write(`  - ${message}\n`);
@@ -67,7 +67,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
   }
 
   const fixturesDirectory = join(kataDirectory, 'fixtures');
-  const toolchainEnvironment = (await miseEnvironment(root)) ?? undefined;
+  const toolchainEnvironment = await miseEnvironment(root);
   const isExplicit = requested.length > 0;
   const isForced = values.force ?? false;
 

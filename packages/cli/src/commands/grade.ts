@@ -19,7 +19,7 @@ import { miseEnvironment } from '../toolchain.ts';
 /** Shared context for one grade run: where attempts live, and how to report. */
 interface GradeRun {
   readonly attemptsRoot: string;
-  readonly cache: CacheSession | null;
+  readonly cache: CacheSession | undefined;
   readonly env: NodeJS.ProcessEnv | undefined;
   readonly out: (text: string) => void;
   readonly requested: readonly string[];
@@ -45,8 +45,8 @@ export async function grade(argv: readonly string[]): Promise<number> {
       : matDirectory(root),
     // The grade cache memoises the practice loop against mat mtimes; it has no
     // meaning when grading canonical solutions, so skip it in --solutions mode.
-    cache: shouldGradeSolutions ? null : openCache(root),
-    env: (await miseEnvironment(root)) ?? undefined,
+    cache: shouldGradeSolutions ? undefined : openCache(root),
+    env: await miseEnvironment(root),
     out: (text) => {
       process.stdout.write(text);
     },
@@ -67,7 +67,7 @@ async function gradeAll(run: GradeRun): Promise<number> {
   const results = await discoverKatas(katasDirectory(root));
   const attempted = results
     .map((result) => result.kata)
-    .filter((kata): kata is Kata => kata !== null)
+    .filter((kata): kata is Kata => kata !== undefined)
     .filter((kata) => existsSync(join(attemptsRoot, kata.chapter, kata.slug)));
 
   if (attempted.length === 0) {
@@ -109,11 +109,11 @@ async function gradeAll(run: GradeRun): Promise<number> {
 async function gradeSingle(run: GradeRun, id: string): Promise<number> {
   const { attemptsRoot, cache, env, out, requested, root, solutions } = run;
   const result = await loadKata(katasDirectory(root), id);
-  if (result === null) {
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid; run: dojo validate ${id}\n`);
     return 1;
   }

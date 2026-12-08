@@ -138,7 +138,7 @@ describe('evaluate', () => {
     const result = evaluate(
       { name: 'basic' },
       Buffer.alloc(0),
-      outcome({ code: null, timedOut: true }),
+      outcome({ code: undefined, timedOut: true }),
     );
     expect(result.status).toBe('fail');
     expect(result.detail).toContain('timed out');
@@ -148,7 +148,7 @@ describe('evaluate', () => {
     const result = evaluate(
       { name: 'slow' },
       undefined,
-      outcome({ code: null, timedOut: true }),
+      outcome({ code: undefined, timedOut: true }),
       250,
     );
     expect(result.detail).toBe('timed out after 250ms');

@@ -47,11 +47,11 @@ export function gradeAttemptByKind(
 }
 
 /**
- * Grade one kata's attempts against its acceptance spec, printing a per-language
- * report. Attempts are read from `attemptsRoot` (the mat dir by default; the
- * solutions dir when verifying canonical answers). Absent languages are noted
- * only when `shouldNoteAbsent` is set (helpful for a single explicit kata, noise when
- * grading everything).
+ * Grade one kata's attempts against its acceptance spec, printing a
+ * per-language report. Attempts are read from `attemptsRoot` (the mat dir by
+ * default; the solutions dir when verifying canonical answers). Absent
+ * languages are noted only when `shouldNoteAbsent` is set (helpful for a single
+ * explicit kata, noise when grading everything).
  */
 export async function gradeKata(
   kata: Kata,
@@ -67,7 +67,7 @@ export async function gradeKata(
     kataDirectory,
     kata.meta.kind,
   );
-  if (acceptance === null || errors.length > 0) {
+  if (acceptance === undefined || errors.length > 0) {
     return { error: `invalid acceptance spec`, failed: 0, graded: 0 };
   }
 

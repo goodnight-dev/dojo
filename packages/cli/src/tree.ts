@@ -70,7 +70,7 @@ export type NodeType = 'dir' | 'file' | 'other' | 'symlink';
 /** A tree ready to copy into a directory or to compare with one. */
 export interface Tree {
   /** The fixture directory to copy, if the tree has one. */
-  readonly dir: null | string;
+  readonly dir: string | undefined;
   readonly manifest: Manifest;
 }
 
@@ -108,7 +108,7 @@ interface EntryBase {
   readonly path: string;
 }
 
-/** An optional field's parsed value; the parsers return null when invalid. */
+/** An optional field's parsed value; a parser returns undefined if invalid. */
 interface Optional<T> {
   readonly value: T | undefined;
 }
@@ -141,8 +141,8 @@ export async function checkFixtureTree(
   errors: string[],
 ): Promise<void> {
   const directory = join(fixturesDirectory, name);
-  const stats = await lstat(directory).catch(() => null);
-  if (stats === null) {
+  const stats = await lstat(directory).catch(() => undefined);
+  if (stats === undefined) {
     errors.push(`missing fixture tree "${name}"`);
     return;
   }
@@ -170,14 +170,14 @@ export async function checkFixtureTree(
 
 /**
  * Compare the tree under `root` with an expected tree, leaving out paths that
- * match an `ignore` pattern. Returns null when they match, or the differences,
- * listed by path.
+ * match an `ignore` pattern. Returns undefined when they match, or the
+ * differences, listed by path.
  */
 export async function compareTree(
   root: string,
   expected: Tree,
   ignore: readonly string[] = [],
-): Promise<null | string> {
+): Promise<string | undefined> {
   let differences: TreeDifference[];
   try {
     differences = diffTrees(
@@ -187,7 +187,9 @@ export async function compareTree(
   } catch (error) {
     return `could not read the tree: ${message(error)}`;
   }
-  return differences.length === 0 ? null : describeTreeDifferences(differences);
+  return differences.length === 0
+    ? undefined
+    : describeTreeDifferences(differences);
 }
 
 /** Summarize tree differences: counts, then up to MAX_LISTED paths. */
@@ -249,7 +251,7 @@ export function diffTrees(
       continue;
     }
     const detail = nodeDifference(want, got);
-    if (detail !== null) {
+    if (detail !== undefined) {
       differences.push({
         change: 'changed',
         detail,
@@ -278,7 +280,7 @@ export async function loadTree(
   source: TreeSource,
 ): Promise<Tree> {
   if ('inline' in source) {
-    return { dir: null, manifest: source.inline };
+    return { dir: undefined, manifest: source.inline };
   }
   const errors: string[] = [];
   const manifest = await readManifestFile(
@@ -286,7 +288,7 @@ export async function loadTree(
     source.fixture,
     errors,
   );
-  if (manifest === null) {
+  if (manifest === undefined) {
     throw new Error(errors.join('\n'));
   }
   return { dir: join(fixturesDirectory, source.fixture), manifest };
@@ -298,14 +300,15 @@ export function manifestFile(name: string): string {
 }
 
 /**
- * Copy a tree into `destination`, then normalize it: files get mode 644, directories
- * 755, and every path DEFAULT_MTIME, unless the manifest says otherwise.
+ * Copy a tree into `destination`, then normalize it: files get mode 644,
+ * directories 755, and every path DEFAULT_MTIME, unless the manifest says
+ * otherwise.
  */
 export async function materializeTree(
   tree: Tree,
   destination: string,
 ): Promise<void> {
-  if (tree.dir !== null) {
+  if (tree.dir !== undefined) {
     await copyDirectory(tree.dir, destination);
   }
   for (const entry of tree.manifest) {
@@ -318,27 +321,28 @@ export async function materializeTree(
  * Parse a manifest: an object mapping relative paths to entries. A path that
  * ends in "/" is a directory. A string is a file's text; an object can give a
  * file's `contents`, a link's `symlink` target, a `mode` (three octal digits),
- * and an `mtime` (UTC, to the second). With `isMetaAllowed`, as beside a fixture
- * directory, an entry may set only the mode or time of a file already there.
+ * and an `mtime` (UTC, to the second). With `isMetaAllowed`, as beside a
+ * fixture directory, an entry may set only the mode or time of a file already
+ * there.
  */
 export function parseManifest(
   value: Readonly<Record<string, unknown>>,
   what: string,
   errors: string[],
   isMetaAllowed: boolean,
-): Manifest | null {
+): Manifest | undefined {
   const entries: TreeEntry[] = [];
   let isValid = true;
   for (const [key, raw] of Object.entries(value)) {
     const entry = readEntry(key, raw, what, errors, isMetaAllowed);
-    if (entry === null) {
+    if (entry === undefined) {
       isValid = false;
     } else {
       entries.push(entry);
     }
   }
   if (!isValid || !hasValidShape(entries, what, errors)) {
-    return null;
+    return undefined;
   }
   return entries.sort((a, b) => byteOrder(a.path, b.path));
 }
@@ -351,7 +355,7 @@ export function readIgnore(
   value: unknown,
   what: string,
   errors: string[],
-): null | Optional<readonly string[]> {
+): Optional<readonly string[]> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -366,7 +370,7 @@ export function readIgnore(
   errors.push(
     `${what} must be a glob pattern or a list of them, such as "**/*.log"`,
   );
-  return null;
+  return undefined;
 }
 
 /**
@@ -377,7 +381,7 @@ export function readTreeSource(
   value: unknown,
   what: string,
   errors: string[],
-): null | Optional<TreeSource> {
+): Optional<TreeSource> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -388,14 +392,14 @@ export function readTreeSource(
     errors.push(
       `${what} must name a directory under fixtures/, such as "root"`,
     );
-    return null;
+    return undefined;
   }
   if (isRecord(value)) {
     const manifest = parseManifest(value, what, errors, false);
-    return manifest === null ? null : { value: { inline: manifest } };
+    return manifest === undefined ? undefined : { value: { inline: manifest } };
   }
   errors.push(`${what} must name a fixture directory or map paths to entries`);
-  return null;
+  return undefined;
 }
 
 /**
@@ -643,7 +647,7 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function nodeDifference(want: WantedNode, got: FoundNode): null | string {
+function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
   if (want.type !== got.type) {
     return `expected ${TYPE_NAMES[want.type]}, got ${TYPE_NAMES[got.type]}`;
   }
@@ -668,7 +672,7 @@ function nodeDifference(want: WantedNode, got: FoundNode): null | string {
   if (want.mtime !== undefined && want.mtime !== got.mtime) {
     return `expected mtime ${formatUtc(want.mtime)}, got ${formatUtc(got.mtime)}`;
   }
-  return null;
+  return undefined;
 }
 
 function nodeType(entry: Typed): NodeType {
@@ -711,15 +715,17 @@ function octal(mode: number): string {
   return mode.toString(8).padStart(3, '0');
 }
 
-/** Seconds since the epoch for a time written YYYY-MM-DDTHH:MM:SSZ, or null. */
-function parseUtc(text: string): null | number {
+/** Epoch seconds for a time written YYYY-MM-DDTHH:MM:SSZ, or undefined. */
+function parseUtc(text: string): number | undefined {
   if (!MTIME_PATTERN.test(text)) {
-    return null;
+    return undefined;
   }
   const seconds = Date.parse(text) / 1_000;
   // A date such as 2024-02-30 may roll over into March; a real one formats
   // back to the same text.
-  return Number.isNaN(seconds) || formatUtc(seconds) !== text ? null : seconds;
+  return Number.isNaN(seconds) || formatUtc(seconds) !== text
+    ? undefined
+    : seconds;
 }
 
 function readEntry(
@@ -728,10 +734,10 @@ function readEntry(
   what: string,
   errors: string[],
   isMetaAllowed: boolean,
-): null | TreeEntry {
+): TreeEntry | undefined {
   if (!isTreePath(key)) {
     errors.push(`${what} has an invalid path ${JSON.stringify(key)}`);
-    return null;
+    return undefined;
   }
   const label = `${what} ${JSON.stringify(key)}`;
   const isDirectory = key.endsWith('/');
@@ -739,13 +745,13 @@ function readEntry(
   if (typeof raw === 'string') {
     if (isDirectory) {
       errors.push(`${label} is a directory, so it cannot have contents`);
-      return null;
+      return undefined;
     }
     return { contents: raw, kind: 'file', path };
   }
   if (!isRecord(raw)) {
     errors.push(`${label} must be a string or an object`);
-    return null;
+    return undefined;
   }
   const unknown = Object.keys(raw).filter((name) => !ENTRY_KEYS.includes(name));
   for (const name of unknown) {
@@ -754,12 +760,12 @@ function readEntry(
   const mode = readMode(raw.mode, label, errors);
   const mtime = readMtime(raw.mtime, label, errors);
   const { contents, symlink: target } = raw;
-  if (unknown.length > 0 || mode === null || mtime === null) {
-    return null;
+  if (unknown.length > 0 || mode === undefined || mtime === undefined) {
+    return undefined;
   }
   if (!isOptionalString(contents) || !isOptionalString(target)) {
     errors.push(`${label} "contents" and "symlink" must be strings`);
-    return null;
+    return undefined;
   }
   const declared = declaredMeta(mode.value, mtime.value);
   if (isDirectory) {
@@ -767,24 +773,24 @@ function readEntry(
       errors.push(
         `${label} is a directory, so it cannot have "contents" or "symlink"`,
       );
-      return null;
+      return undefined;
     }
     return { kind: 'dir', path, ...declared };
   }
   if (contents !== undefined && target !== undefined) {
     errors.push(`${label} cannot have both "contents" and "symlink"`);
-    return null;
+    return undefined;
   }
   if (target !== undefined) {
     if (mode.value !== undefined) {
       errors.push(`${label} is a link, so it cannot have a "mode"`);
-      return null;
+      return undefined;
     }
     if (!doesStayInside(path, target)) {
       errors.push(
         `${label} "symlink" must be a relative path that stays inside the tree`,
       );
-      return null;
+      return undefined;
     }
     return { kind: 'symlink', path, target, ...declared };
   }
@@ -795,11 +801,11 @@ function readEntry(
     errors.push(
       `${label} needs "contents" or "symlink", or a "/" at the end for a directory`,
     );
-    return null;
+    return undefined;
   }
   if (mode.value === undefined && mtime.value === undefined) {
     errors.push(`${label} sets nothing; give it a "mode" or an "mtime"`);
-    return null;
+    return undefined;
   }
   return { kind: 'meta', path, ...declared };
 }
@@ -814,7 +820,7 @@ async function readExpected(
   ignore: readonly string[],
 ): Promise<Map<string, WantedNode>> {
   const nodes = new Map<string, WantedNode>();
-  if (tree.dir !== null) {
+  if (tree.dir !== undefined) {
     for (const [path, type] of await walk(tree.dir)) {
       nodes.set(
         path,
@@ -886,7 +892,7 @@ async function readManifestFile(
   fixturesDirectory: string,
   name: string,
   errors: string[],
-): Promise<Manifest | null> {
+): Promise<Manifest | undefined> {
   const file = manifestFile(name);
   let raw: string;
   try {
@@ -902,11 +908,11 @@ async function readManifestFile(
     parsed = JSON.parse(raw);
   } catch (error) {
     errors.push(`${file} is not valid JSON: ${message(error)}`);
-    return null;
+    return undefined;
   }
   if (!isRecord(parsed)) {
     errors.push(`${file} must be a JSON object`);
-    return null;
+    return undefined;
   }
   return parseManifest(parsed, file, errors, true);
 }
@@ -915,7 +921,7 @@ function readMode(
   value: unknown,
   label: string,
   errors: string[],
-): null | Optional<number> {
+): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -923,25 +929,25 @@ function readMode(
     return { value: Number.parseInt(value, 8) };
   }
   errors.push(`${label} "mode" must be three octal digits, such as "644"`);
-  return null;
+  return undefined;
 }
 
 function readMtime(
   value: unknown,
   label: string,
   errors: string[],
-): null | Optional<number> {
+): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };
   }
-  const seconds = typeof value === 'string' ? parseUtc(value) : null;
-  if (seconds !== null) {
+  const seconds = typeof value === 'string' ? parseUtc(value) : undefined;
+  if (seconds !== undefined) {
     return { value: seconds };
   }
   errors.push(
     `${label} "mtime" must be a UTC time such as "2024-03-01T12:00:00Z"`,
   );
-  return null;
+  return undefined;
 }
 
 function segmentPattern(segment: string): RegExp {

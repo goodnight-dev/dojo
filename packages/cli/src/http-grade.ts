@@ -51,8 +51,8 @@ interface HttpCaseDirectories {
  * Grade one http attempt: start the solution as a server on a free `$PORT`,
  * wait for it to accept connections, run each request/response case against it,
  * then tear it down. Every case shares one server instance, which runs in the
- * grading environment (see `gradingEnvironment`) changed by the spec's `env`, in a
- * directory holding the spec's `tree`, if it has one.
+ * grading environment (see `gradingEnvironment`) changed by the spec's `env`,
+ * in a directory holding the spec's `tree`, if it has one.
  */
 export async function gradeHttpAttempt(
   language: Language,
@@ -310,7 +310,7 @@ async function evaluateHttp(
   );
   if (expected !== undefined) {
     const mismatch = compareOutput(expected, actual, expect.compare);
-    if (mismatch !== null) {
+    if (mismatch !== undefined) {
       return { detail: mismatch, name, status: 'fail' };
     }
   }
@@ -391,7 +391,7 @@ async function runHttpCase(
       await loadTree(fixturesDirectory, testCase.expectTree),
       testCase.ignore,
     );
-    return mismatch === null
+    return mismatch === undefined
       ? result
       : { detail: mismatch, name, status: 'fail' };
   } catch (error) {

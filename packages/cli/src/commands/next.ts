@@ -38,7 +38,7 @@ export async function next(argv: readonly string[]): Promise<number> {
   const results = await discoverKatas(katasDirectory(root));
   const katas = results
     .map((result) => result.kata)
-    .filter((kata): kata is Kata => kata !== null);
+    .filter((kata): kata is Kata => kata !== undefined);
   const byId = new Map(katas.map((kata): [string, Kata] => [kata.id, kata]));
   const ids = katas.map((kata) => kata.id);
   const isStarted = (id: string): boolean =>
@@ -47,7 +47,7 @@ export async function next(argv: readonly string[]): Promise<number> {
   if (shouldSkip) {
     const started = new Set(ids.filter((id) => isStarted(id)));
     const target = firstUnstarted(ids, started);
-    if (target === null) {
+    if (target === undefined) {
       out('Every kata is already started.\n');
       return 0;
     }
@@ -57,16 +57,14 @@ export async function next(argv: readonly string[]): Promise<number> {
   const cache = openCache(root);
   // Resolve the mise toolchain lazily: a full cache hit never grades, so it
   // never needs to shell out to mise.
-  let environmentPromise: null | Promise<NodeJS.ProcessEnv | undefined> = null;
+  let environmentPromise: Promise<NodeJS.ProcessEnv | undefined> | undefined;
   const resolveEnvironment = (): Promise<NodeJS.ProcessEnv | undefined> => {
-    environmentPromise ??= miseEnvironment(root).then(
-      (value) => value ?? undefined,
-    );
+    environmentPromise ??= miseEnvironment(root);
     return environmentPromise;
   };
   const doesPass = async (id: string): Promise<boolean> => {
     const hit = cache.lookup(id);
-    if (hit !== null) {
+    if (hit !== undefined) {
       out(`  ${hit.pass ? 'pass' : 'fail'}  ${id}  (cached)\n`);
       return hit.pass;
     }

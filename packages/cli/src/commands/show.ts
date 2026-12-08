@@ -21,11 +21,11 @@ export async function show(argv: readonly string[]): Promise<number> {
   }
 
   const result = await loadKata(katasDirectory(), id);
-  if (result === null) {
+  if (result === undefined) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;
   }
-  if (result.kata === null) {
+  if (result.kata === undefined) {
     process.stderr.write(`Kata "${id}" is invalid:\n`);
     for (const message of result.errors) {
       process.stderr.write(`  - ${message}\n`);

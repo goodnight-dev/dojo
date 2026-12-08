@@ -8,7 +8,7 @@ import type { RunOutcome } from '../src/process.ts';
 
 import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
 
-function outcome(code: null | number): RunOutcome {
+function outcome(code: number | undefined): RunOutcome {
   return {
     code,
     stderr: Buffer.alloc(0),
@@ -120,7 +120,7 @@ describe('runTasks', () => {
   });
 });
 
-/** Write a TypeScript project, a Python file, and a Perl file in `directory/mat`. */
+/** Write a TypeScript project, a Python file, and a Perl file in `mat/`. */
 function writeSources(directory: string): void {
   const mat = join(directory, 'mat');
   mkdirSync(mat, { recursive: true });

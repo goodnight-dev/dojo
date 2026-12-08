@@ -72,8 +72,8 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
     );
 
     const result = await loadKata(join(root, 'katas'), '01-sample/01-valid');
-    const loaded = result?.kata ?? null;
-    if (loaded === null) {
+    const loaded = result?.kata;
+    if (loaded === undefined) {
       throw new Error('fixture kata failed to load');
     }
     kata = loaded;

@@ -6,8 +6,9 @@ import type { Language } from './kata.ts';
 
 /**
  * Build the environment for an attempt. For Perl, put a kata-local CPAN install
- * (`<attemptDirectory>/local/lib/perl5`, where `cpm install` writes) on `PERL5LIB`, so
- * a solution's declared modules resolve. Other languages run unchanged.
+ * (`<attemptDirectory>/local/lib/perl5`, where `cpm install` writes) on
+ * `PERL5LIB`, so a solution's declared modules resolve. Other languages run
+ * unchanged.
  */
 export function attemptEnvironment(
   language: Language,

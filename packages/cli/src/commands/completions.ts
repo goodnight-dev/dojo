@@ -14,7 +14,7 @@ export function completions(argv: readonly string[]): Promise<number> {
     args: [...argv],
   });
   const shell = resolveShell(positionals[0], process.env.SHELL);
-  if (shell === null) {
+  if (shell === undefined) {
     process.stderr.write(
       'Could not detect your shell. Pass one: dojo completions zsh|bash\n',
     );
@@ -22,7 +22,7 @@ export function completions(argv: readonly string[]): Promise<number> {
   }
 
   const script = completionScript(shell);
-  if (script === null) {
+  if (script === undefined) {
     process.stderr.write(
       `Unsupported shell "${shell}". Supported: ${COMPLETION_SHELLS.join(', ')}.\n`,
     );

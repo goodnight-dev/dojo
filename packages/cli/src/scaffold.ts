@@ -89,8 +89,8 @@ export function scaffoldFiles(
 }
 
 /**
- * Write starter files for each language into `destinationDirectory/<language>`. An
- * existing language directory is left untouched, so work in progress is
+ * Write starter files for each language into `destinationDirectory/<language>`.
+ * An existing language directory is left untouched, so work in progress is
  * never clobbered.
  */
 export async function scaffoldKata(
