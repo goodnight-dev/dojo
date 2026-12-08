@@ -41,6 +41,7 @@ export default tseslint.config(
       eqeqeq: ['error', 'always'],
       // unicorn/logical-assignment-operators replaces this core rule.
       'logical-assignment-operators': 'off',
+      'no-await-in-loop': 'error',
       'no-caller': 'error',
       'no-console': 'error',
       'no-constructor-return': 'error',

@@ -18,6 +18,7 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
+import { allInSequence } from './sequence.ts';
 import {
   compareTree,
   loadTree,
@@ -120,26 +121,20 @@ export async function gradeHttpAttempt(
   let cases: readonly CaseResult[];
   try {
     const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
-    if (isReady) {
-      const results: CaseResult[] = [];
-      for (const testCase of acceptance.cases) {
-        results.push(
-          await runHttpCase(
+    cases = isReady
+      ? await allInSequence(acceptance.cases, (testCase) =>
+          runHttpCase(
             port,
             testCase,
             { cwd, fixturesDirectory },
             testCase.timeoutMs ?? requestTimeoutMs,
           ),
-        );
-      }
-      cases = results;
-    } else {
-      cases = allFail(
-        language,
-        acceptance.cases,
-        bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
-      ).cases;
-    }
+        )
+      : allFail(
+          language,
+          acceptance.cases,
+          bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
+        ).cases;
   } catch (error) {
     await shutdown(child, exit);
     await removeTreeQuietly(cwd);

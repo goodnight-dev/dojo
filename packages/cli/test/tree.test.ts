@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Tree } from '../src/tree.ts';
 
+import { allInSequence } from '../src/sequence.ts';
 import {
   checkFixtureTree,
   compareTree,
@@ -245,12 +246,14 @@ async function write(
   directory: string,
   files: Readonly<Record<string, string>>,
 ): Promise<void> {
-  for (const [filePath, contents] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(directory, filePath)), {
-      recursive: true,
-    });
-    await writeFile(path.join(directory, filePath), contents);
-  }
+  await Promise.all(
+    Object.entries(files).map(async ([filePath, contents]) => {
+      await mkdir(path.dirname(path.join(directory, filePath)), {
+        recursive: true,
+      });
+      await writeFile(path.join(directory, filePath), contents);
+    }),
+  );
 }
 
 describe('trees on disk', () => {
@@ -503,7 +506,7 @@ describe('trees on disk', () => {
       await write(destination, { [`${name}/bottom.txt`]: 'b' });
       // Nest the tree one level deeper each time by renaming at the top, so
       // that no call here needs a long path. It ends up over 6000 bytes deep.
-      for (let level = 0; level < 30; level += 1) {
+      await allInSequence(Array.from({ length: 30 }), async () => {
         await mkdir(path.join(destination, 'next'));
         await rename(
           path.join(destination, name),
@@ -513,7 +516,7 @@ describe('trees on disk', () => {
           path.join(destination, 'next'),
           path.join(destination, name),
         );
-      }
+      });
       await chmod(path.join(destination, name, name), 0o500);
       await removeTree(destination);
       await expect(lstat(destination)).rejects.toThrow();

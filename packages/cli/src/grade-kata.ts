@@ -10,6 +10,7 @@ import { gradeAttempt } from './grade.ts';
 import { gradeHttpAttempt } from './http-grade.ts';
 import { katasDirectory, matDirectory } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
+import { allInSequence } from './sequence.ts';
 
 export interface GradeSummary {
   readonly error?: string;
@@ -82,7 +83,7 @@ export async function gradeKata(
   const fixturesDirectory = path.join(kataDirectory, 'fixtures');
   let graded = 0;
   let failed = 0;
-  for (const language of selection.languages) {
+  await allInSequence(selection.languages, async (language) => {
     const attemptDirectory = path.join(
       attemptsRoot,
       kata.chapter,
@@ -95,7 +96,7 @@ export async function gradeKata(
           `${language}: no attempt (run: dojo new ${kata.id} -l ${language})\n`,
         );
       }
-      continue;
+      return;
     }
     const report = await gradeAttemptByKind(
       acceptance,
@@ -109,7 +110,7 @@ export async function gradeKata(
     if (report.cases.some((entry) => entry.status === 'fail')) {
       failed += 1;
     }
-  }
+  });
   return { failed, graded };
 }
 

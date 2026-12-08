@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Kind } from './kata.ts';
 import type { TreeSource } from './tree.ts';
 
+import { allInSequence } from './sequence.ts';
 import { checkFixtureTree, readIgnore, readTreeSource } from './tree.ts';
 
 export const MODES = ['stdin', 'arg', 'fixed'] as const;
@@ -293,7 +294,7 @@ export async function loadHttpAcceptance(
   }
   await checkTrees(kataDirectory, trees, errors);
   if (cases !== undefined) {
-    for (const entry of cases) {
+    await allInSequence(cases, async (entry) => {
       const { expect, request } = entry;
       if (request.bodyFixture !== undefined) {
         await checkFixture(
@@ -305,7 +306,7 @@ export async function loadHttpAcceptance(
         );
       }
       if (expect.bodyFixture === undefined) {
-        continue;
+        return;
       }
       const isJson = expect.compare === 'json';
       await checkFixture(
@@ -315,7 +316,7 @@ export async function loadHttpAcceptance(
         isJson,
         errors,
       );
-    }
+    });
   }
 
   const acceptance =
@@ -367,10 +368,10 @@ async function checkCaseFixtures(
     }
   };
   noteTree(specTree);
-  for (const entry of cases) {
+  await allInSequence(cases, async (entry) => {
     noteTree(entry.tree);
     const steps = entry.steps ?? [entry];
-    for (const step of steps) {
+    await allInSequence(steps, async (step) => {
       if (step.input !== undefined) {
         await checkFixture(
           kataDirectory,
@@ -391,8 +392,8 @@ async function checkCaseFixtures(
         );
       }
       noteTree(step.expectTree);
-    }
-  }
+    });
+  });
   await checkTrees(kataDirectory, trees, errors);
 }
 
@@ -425,9 +426,9 @@ async function checkTrees(
   trees: ReadonlySet<string>,
   errors: string[],
 ): Promise<void> {
-  for (const name of trees) {
+  await allInSequence(trees, async (name) => {
     await checkFixtureTree(path.join(kataDirectory, 'fixtures'), name, errors);
-  }
+  });
 }
 
 async function doesFileExist(filePath: string): Promise<boolean> {

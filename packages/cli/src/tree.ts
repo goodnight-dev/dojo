@@ -19,6 +19,8 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
+import { allInSequence, inSequence } from './sequence.ts';
+
 /**
  * The modification time of every path in a copied tree unless its manifest
  * sets one: 2000-01-01T00:00:00Z, in seconds since the epoch.
@@ -321,9 +323,9 @@ export async function materializeTree(
   if (tree.dir !== undefined) {
     await copyDirectory(tree.dir, destination);
   }
-  for (const entry of tree.manifest) {
-    await createEntry(destination, entry);
-  }
+  await Promise.all(
+    tree.manifest.map((entry) => createEntry(destination, entry)),
+  );
   await normalize(destination, tree.manifest);
 }
 
@@ -485,31 +487,47 @@ function checkAgainstDirectory(
 }
 
 /**
+ * Restore the owner's access to `directory`, and return its subdirectories,
+ * each moved up to the top of `root` first if its path has grown too long.
+ */
+async function clearDirectory(
+  root: string,
+  directory: string,
+): Promise<string[]> {
+  await chmod(directory, 0o700);
+  const names = await readdir(directory);
+  const subdirectories = await allInSequence(
+    names,
+    async (name): Promise<string | undefined> => {
+      const fullPath = path.join(directory, name);
+      const stats = await lstat(fullPath);
+      if (!stats.isDirectory()) {
+        return undefined;
+      }
+      if (Buffer.byteLength(fullPath) <= MAX_CLEARED_PATH) {
+        return fullPath;
+      }
+      const moved = path.join(await mkdtemp(path.join(root, 'deep-')), name);
+      await rename(fullPath, moved);
+      return moved;
+    },
+  );
+  return subdirectories.filter((entry) => entry !== undefined);
+}
+
+/**
  * Restore the owner's access to every directory under `root`, and move each
  * directory nested past MAX_CLEARED_PATH up into a new directory at the top,
  * so that no path left to delete is too long for the system.
  */
 async function clearTree(root: string): Promise<void> {
   const pending = [root];
-  let directory = pending.pop();
-  while (directory !== undefined) {
-    await chmod(directory, 0o700);
-    const names = await readdir(directory);
-    for (const name of names) {
-      const fullPath = path.join(directory, name);
-      const stats = await lstat(fullPath);
-      if (!stats.isDirectory()) {
-        continue;
-      }
-      if (Buffer.byteLength(fullPath) <= MAX_CLEARED_PATH) {
-        pending.push(fullPath);
-      } else {
-        const moved = path.join(await mkdtemp(path.join(root, 'deep-')), name);
-        await rename(fullPath, moved);
-        pending.push(moved);
-      }
-    }
-    directory = pending.pop();
+  // Each directory's subdirectories join the stack before the next is taken.
+  const cleared = inSequence(drain(pending), (directory) =>
+    clearDirectory(root, directory),
+  );
+  for await (const subdirectories of cleared) {
+    pending.push(...subdirectories);
   }
 }
 
@@ -518,16 +536,18 @@ async function copyDirectory(
   destination: string,
 ): Promise<void> {
   const entries = await readdir(source, { withFileTypes: true });
-  for (const entry of entries) {
-    const from = path.join(source, entry.name);
-    const to = path.join(destination, entry.name);
-    if (entry.isDirectory()) {
-      await mkdir(to, { recursive: true });
-      await copyDirectory(from, to);
-    } else if (entry.isFile()) {
-      await copyFile(from, to);
-    }
-  }
+  await Promise.all(
+    entries.map(async (entry) => {
+      const from = path.join(source, entry.name);
+      const to = path.join(destination, entry.name);
+      if (entry.isDirectory()) {
+        await mkdir(to, { recursive: true });
+        await copyDirectory(from, to);
+      } else if (entry.isFile()) {
+        await copyFile(from, to);
+      }
+    }),
+  );
 }
 
 async function createEntry(root: string, entry: TreeEntry): Promise<void> {
@@ -601,6 +621,13 @@ function doesStayInside(entryPath: string, target: string): boolean {
     path.posix.join(path.posix.dirname(entryPath), target),
   );
   return resolved !== '..' && !resolved.startsWith('../');
+}
+
+/** Take items off the end of `stack` until it is empty, new ones included. */
+function* drain<T>(stack: T[]): Generator<T, void, undefined> {
+  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    yield item;
+  }
 }
 
 function firstDifference(a: Buffer, b: Buffer): number {
@@ -727,28 +754,28 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   const paths = [...(await walk(root))];
   // Times first: setting a mode never changes a time, and a directory whose
   // new mode shuts out its owner would block the paths below it.
-  for (const [entryPath, type] of paths) {
-    const seconds = declared.get(entryPath)?.mtime ?? DEFAULT_MTIME;
-    const full = path.join(root, entryPath);
-    if (type === 'symlink') {
-      await lutimes(full, seconds, seconds);
-    } else {
-      await utimes(full, seconds, seconds);
-    }
-  }
+  await Promise.all(
+    paths.map(([entryPath, type]) => {
+      const seconds = declared.get(entryPath)?.mtime ?? DEFAULT_MTIME;
+      const full = path.join(root, entryPath);
+      return type === 'symlink'
+        ? lutimes(full, seconds, seconds)
+        : utimes(full, seconds, seconds);
+    }),
+  );
   await utimes(root, DEFAULT_MTIME, DEFAULT_MTIME);
   // Deepest first, so a directory's mode is set after its contents' modes.
   paths.sort(([a], [b]) => depth(b) - depth(a));
-  for (const [entryPath, type] of paths) {
+  await allInSequence(paths, async ([entryPath, type]) => {
     if (type === 'symlink') {
-      continue;
+      return;
     }
     const fallback = type === 'dir' ? DEFAULT_DIR_MODE : DEFAULT_FILE_MODE;
     await chmod(
       path.join(root, entryPath),
       declared.get(entryPath)?.mode ?? fallback,
     );
-  }
+  });
 }
 
 /** Record what a manifest entry declares in the expected nodes. */
@@ -892,14 +919,24 @@ async function readExpected(
 ): Promise<Map<string, WantedNode>> {
   const nodes = new Map<string, WantedNode>();
   if (tree.dir !== undefined) {
-    const walked = await walk(tree.dir);
-    for (const [entryPath, type] of walked) {
-      nodes.set(
-        entryPath,
-        type === 'file'
-          ? { contents: await readFile(path.join(tree.dir, entryPath)), type }
-          : { type },
-      );
+    const directory = tree.dir;
+    const walked = await walk(directory);
+    const read = await Promise.all(
+      Array.from(
+        walked,
+        async ([entryPath, type]): Promise<[string, WantedNode]> => [
+          entryPath,
+          type === 'file'
+            ? {
+                contents: await readFile(path.join(directory, entryPath)),
+                type,
+              }
+            : { type },
+        ],
+      ),
+    );
+    for (const [entryPath, node] of read) {
+      nodes.set(entryPath, node);
     }
   }
   for (const entry of tree.manifest) {
@@ -925,25 +962,17 @@ async function readFound(
   root: string,
   ignore: readonly string[],
 ): Promise<Map<string, FoundNode>> {
-  const nodes = new Map<string, FoundNode>();
   const walked = await walk(root, ignore);
-  for (const [entryPath, type] of walked) {
-    const full = path.join(root, entryPath);
-    const stats = await lstat(full);
-    const node = {
-      mode: stats.mode & 0o777,
-      mtime: Math.floor(stats.mtimeMs / 1_000),
-      type,
-    };
-    if (type === 'file') {
-      nodes.set(entryPath, { ...node, contents: await readFile(full) });
-    } else if (type === 'symlink') {
-      nodes.set(entryPath, { ...node, target: await readlink(full) });
-    } else {
-      nodes.set(entryPath, node);
-    }
-  }
-  return nodes;
+  const read = await Promise.all(
+    Array.from(
+      walked,
+      async ([entryPath, type]): Promise<[string, FoundNode]> => [
+        entryPath,
+        await readNode(path.join(root, entryPath), type),
+      ],
+    ),
+  );
+  return new Map(read);
 }
 
 /** Read and parse the manifest beside a fixture directory; none is empty. */
@@ -1009,6 +1038,23 @@ function readMtime(
   return undefined;
 }
 
+/** One path's type, mode, and time, with a file's bytes or a link's target. */
+async function readNode(full: string, type: NodeType): Promise<FoundNode> {
+  const stats = await lstat(full);
+  const node = {
+    mode: stats.mode & 0o777,
+    mtime: Math.floor(stats.mtimeMs / 1_000),
+    type,
+  };
+  if (type === 'file') {
+    return { ...node, contents: await readFile(full) };
+  }
+  if (type === 'symlink') {
+    return { ...node, target: await readlink(full) };
+  }
+  return node;
+}
+
 function segmentPattern(segment: string): RegExp {
   let source = '';
   for (const char of segment) {
@@ -1040,18 +1086,18 @@ async function walk(
   const visit = async (relative: string): Promise<void> => {
     const directory = relative === '' ? root : path.join(root, relative);
     const entries = await readdir(directory, { withFileTypes: true });
-    for (const entry of entries) {
+    await allInSequence(entries, async (entry) => {
       const entryPath =
         relative === '' ? entry.name : `${relative}/${entry.name}`;
       if (ignore.some((pattern) => doesMatchGlob(pattern, entryPath))) {
-        continue;
+        return;
       }
       const type = nodeType(entry);
       found.set(entryPath, type);
       if (type === 'dir') {
         await visit(entryPath);
       }
-    }
+    });
   };
   await visit('');
   return found;

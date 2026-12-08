@@ -160,9 +160,11 @@ describe('case options', () => {
   ): Promise<string> {
     await mkdir(path.join(root, 'fixtures'), { recursive: true });
     await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(path.join(root, 'fixtures', name), contents);
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(([name, contents]) =>
+        writeFile(path.join(root, 'fixtures', name), contents),
+      ),
+    );
     return root;
   }
 
@@ -368,12 +370,14 @@ describe('trees and steps', () => {
   ): Promise<string> {
     await mkdir(path.join(root, 'fixtures'), { recursive: true });
     await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
-        recursive: true,
-      });
-      await writeFile(path.join(root, 'fixtures', name), contents);
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(async ([name, contents]) => {
+        await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
+          recursive: true,
+        });
+        await writeFile(path.join(root, 'fixtures', name), contents);
+      }),
+    );
     return root;
   }
 

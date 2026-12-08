@@ -14,6 +14,7 @@ import {
   matDirectory,
   solutionsDirectory,
 } from '../paths.ts';
+import { allInSequence } from '../sequence.ts';
 import { miseEnvironment } from '../toolchain.ts';
 
 /** Shared context for one grade run: where attempts live, and how to report. */
@@ -83,7 +84,7 @@ async function gradeAll(run: GradeRun): Promise<number> {
 
   let graded = 0;
   let failed = 0;
-  for (const kata of attempted) {
+  await allInSequence(attempted, async (kata) => {
     const summary = await gradeKata(
       kata,
       root,
@@ -95,14 +96,14 @@ async function gradeAll(run: GradeRun): Promise<number> {
     );
     if (summary.error !== undefined) {
       out(`${kata.id}: skipped (${summary.error})\n`);
-      continue;
+      return;
     }
     graded += summary.graded;
     failed += summary.failed;
     if (summary.graded > 0) {
       cache?.record(kata.id, summary.failed === 0);
     }
-  }
+  });
   const noun = solutions ? 'solution' : 'attempt';
   out(`\n${String(graded)} ${noun}(s) graded, ${String(failed)} failing.\n`);
   return failed > 0 ? 1 : 0;

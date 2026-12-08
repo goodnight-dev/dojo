@@ -14,6 +14,7 @@ import {
 } from '../paths.ts';
 import { copyPromotion } from '../promote.ts';
 import { resolveLanguages } from '../scaffold.ts';
+import { allInSequence } from '../sequence.ts';
 import { miseEnvironment } from '../toolchain.ts';
 
 export async function promote(argv: readonly string[]): Promise<number> {
@@ -77,7 +78,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
 
   let promoted = 0;
   let failed = 0;
-  for (const language of selection.languages) {
+  await allInSequence(selection.languages, async (language) => {
     const out = process.stdout;
     const attemptDirectory = path.join(
       matDirectory(root),
@@ -90,7 +91,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
       if (isExplicit) {
         failed += 1;
       }
-      continue;
+      return;
     }
 
     const report = await gradeAttemptByKind(
@@ -114,7 +115,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
         }
       }
       failed += 1;
-      continue;
+      return;
     }
 
     const destinationDirectory = path.join(
@@ -127,7 +128,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
       out.write(
         `${id}  ${language}\n  already in solutions (use --force to overwrite) - skipped\n`,
       );
-      continue;
+      return;
     }
     if (existsSync(destinationDirectory)) {
       await rm(destinationDirectory, { force: true, recursive: true });
@@ -144,7 +145,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
       out.write(`    dropped: ${dropped.join(', ')}\n`);
     }
     promoted += 1;
-  }
+  });
 
   if (promoted === 0 && failed === 0) {
     process.stdout.write(`Nothing to promote for ${id}.\n`);

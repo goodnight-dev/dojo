@@ -358,9 +358,11 @@ describe('gradeAttempt case options (typescript)', () => {
       solution,
       'utf8',
     );
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(([name, contents]) =>
+        writeFile(path.join(fixturesDirectory, name), contents, 'utf8'),
+      ),
+    );
     return { fixturesDirectory, solutionDirectory };
   }
 
@@ -495,12 +497,14 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       path.join(solutionDirectory, 'solution.ts'),
       lines.join('\n'),
     );
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(path.dirname(path.join(fixturesDirectory, name)), {
-        recursive: true,
-      });
-      await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(async ([name, contents]) => {
+        await mkdir(path.dirname(path.join(fixturesDirectory, name)), {
+          recursive: true,
+        });
+        await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
+      }),
+    );
     return { fixturesDirectory, solutionDirectory };
   }
 
