@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import type { Kata } from '../kata.ts';
 
 import { discoverKatas } from '../kata.ts';
-import { katasDir } from '../paths.ts';
+import { katasDirectory } from '../paths.ts';
 
 interface Filters {
   readonly belt?: string;
@@ -25,11 +25,11 @@ export async function list(argv: readonly string[]): Promise<number> {
     },
   });
 
-  const results = await discoverKatas(katasDir());
+  const results = await discoverKatas(katasDirectory());
   const katas = results
     .map((result) => result.kata)
     .filter((kata): kata is Kata => kata !== null)
-    .filter((kata) => matches(kata, values));
+    .filter((kata) => doesMatch(kata, values));
 
   if (values.ids === true) {
     for (const kata of katas) {
@@ -50,7 +50,7 @@ export async function list(argv: readonly string[]): Promise<number> {
   return 0;
 }
 
-function matches(kata: Kata, filters: Filters): boolean {
+function doesMatch(kata: Kata, filters: Filters): boolean {
   const { meta } = kata;
   if (filters.kind !== undefined && meta.kind !== filters.kind) {
     return false;

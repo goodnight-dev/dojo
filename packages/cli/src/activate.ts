@@ -7,13 +7,13 @@ import { basename } from 'node:path';
  */
 export function resolveShell(
   explicit: string | undefined,
-  shellEnv: string | undefined,
+  shellEnvironment: string | undefined,
 ): null | string {
   if (explicit !== undefined && explicit !== '') {
     return explicit;
   }
-  if (shellEnv !== undefined && shellEnv !== '') {
-    return basename(shellEnv);
+  if (shellEnvironment !== undefined && shellEnvironment !== '') {
+    return basename(shellEnvironment);
   }
   return null;
 }

@@ -18,19 +18,19 @@ export interface RunOutcome {
 /** Spawn a process, capture stdout/stderr, and resolve with the outcome. */
 export function runProcess(
   command: string,
-  args: readonly string[],
+  commandArguments: readonly string[],
   options: RunOptions,
 ): Promise<RunOutcome> {
   return new Promise<RunOutcome>((resolve) => {
-    const child = spawn(command, [...args], {
+    const child = spawn(command, [...commandArguments], {
       cwd: options.cwd,
       env: options.env,
     });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
-    let timedOut = false;
+    let hasTimedOut = false;
     const timer = setTimeout(() => {
-      timedOut = true;
+      hasTimedOut = true;
       child.kill('SIGKILL');
     }, options.timeoutMs);
 
@@ -47,7 +47,7 @@ export function runProcess(
         spawnError: error.message,
         stderr: Buffer.concat(stderr),
         stdout: Buffer.concat(stdout),
-        timedOut,
+        timedOut: hasTimedOut,
       });
     });
     child.on('close', (code) => {
@@ -56,7 +56,7 @@ export function runProcess(
         code,
         stderr: Buffer.concat(stderr),
         stdout: Buffer.concat(stdout),
-        timedOut,
+        timedOut: hasTimedOut,
       });
     });
 

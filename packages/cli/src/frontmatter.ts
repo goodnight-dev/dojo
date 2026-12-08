@@ -31,9 +31,9 @@ export function parseFrontmatter(source: string): Frontmatter {
   }
 
   let end = -1;
-  for (let i = 1; i < lines.length; i += 1) {
-    if (lines[i]?.trim() === DELIMITER) {
-      end = i;
+  for (let index = 1; index < lines.length; index += 1) {
+    if (lines[index]?.trim() === DELIMITER) {
+      end = index;
       break;
     }
   }
@@ -42,24 +42,24 @@ export function parseFrontmatter(source: string): Frontmatter {
   }
 
   const data: Record<string, FrontmatterValue> = {};
-  for (let i = 1; i < end; i += 1) {
-    const raw = lines[i];
+  for (let index = 1; index < end; index += 1) {
+    const raw = lines[index];
     if (raw === undefined || raw.trim() === '') {
       continue;
     }
     const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
     if (match === null) {
-      throw new FrontmatterError('expected "key: value"', i + 1);
+      throw new FrontmatterError('expected "key: value"', index + 1);
     }
     const key = match[1];
     const rawValue = match[2];
     if (key === undefined || rawValue === undefined) {
-      throw new FrontmatterError('malformed line', i + 1);
+      throw new FrontmatterError('malformed line', index + 1);
     }
     if (Object.hasOwn(data, key)) {
-      throw new FrontmatterError(`duplicate key "${key}"`, i + 1);
+      throw new FrontmatterError(`duplicate key "${key}"`, index + 1);
     }
-    data[key] = parseValue(rawValue.trim(), i + 1);
+    data[key] = parseValue(rawValue.trim(), index + 1);
   }
 
   const body = lines
@@ -96,8 +96,8 @@ function parseValue(raw: string, line: number): FrontmatterValue {
 }
 
 function unquote(value: string): string {
-  const quoted =
+  const isQuoted =
     (value.startsWith('"') && value.endsWith('"')) ||
     (value.startsWith("'") && value.endsWith("'"));
-  return quoted ? value.slice(1, -1) : value;
+  return isQuoted ? value.slice(1, -1) : value;
 }

@@ -10,7 +10,9 @@ const MISE_TIMEOUT_MS = 10_000;
  * working directory. Returns null when mise is absent or the project is not set
  * up, in which case callers use the ambient environment.
  */
-export async function miseEnv(root: string): Promise<NodeJS.ProcessEnv | null> {
+export async function miseEnvironment(
+  root: string,
+): Promise<NodeJS.ProcessEnv | null> {
   const outcome = await runProcess('mise', ['env', '-J'], {
     cwd: root,
     input: undefined,
@@ -19,7 +21,7 @@ export async function miseEnv(root: string): Promise<NodeJS.ProcessEnv | null> {
   if (outcome.spawnError !== undefined || outcome.code !== 0) {
     return null;
   }
-  return parseMiseEnv(outcome.stdout.toString('utf8'));
+  return parseMiseEnvironment(outcome.stdout.toString('utf8'));
 }
 
 /**
@@ -27,7 +29,9 @@ export async function miseEnv(root: string): Promise<NodeJS.ProcessEnv | null> {
  * the payload is not a JSON object, so callers fall back to the ambient
  * environment rather than a half-built one.
  */
-export function parseMiseEnv(payload: string): NodeJS.ProcessEnv | null {
+export function parseMiseEnvironment(
+  payload: string,
+): NodeJS.ProcessEnv | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(payload);

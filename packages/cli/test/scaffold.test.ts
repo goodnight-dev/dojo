@@ -75,12 +75,12 @@ describe('scaffoldFiles', () => {
   });
 
   it('derives a valid package name and embeds the kata id', () => {
-    const pkg = contentsOf('typescript', 'package.json');
+    const manifest = contentsOf('typescript', 'package.json');
     expect(() => {
-      JSON.parse(pkg);
+      JSON.parse(manifest);
     }).not.toThrow();
-    expect(pkg).toContain('"name": "dojo-01-io-01-read-a-file"');
-    expect(pkg).toContain('"type": "module"');
+    expect(manifest).toContain('"name": "dojo-01-io-01-read-a-file"');
+    expect(manifest).toContain('"type": "module"');
     expect(contentsOf('typescript', 'solution.ts')).toContain(
       '01-io/01-read-a-file: Read a File',
     );
@@ -201,8 +201,8 @@ describe('scaffoldFiles (bare)', () => {
   it('keeps every manifest as a full scaffold writes it', () => {
     for (const context of [CONTEXT, HTTP_CONTEXT]) {
       for (const language of ALL) {
-        const manifests = (bare: boolean): readonly ScaffoldFile[] =>
-          scaffoldFiles(context, language, { bare }).filter(
+        const manifests = (isBare: boolean): readonly ScaffoldFile[] =>
+          scaffoldFiles(context, language, { bare: isBare }).filter(
             (file) => !file.name.startsWith('solution.'),
           );
         expect(manifests(true)).toEqual(manifests(false));
@@ -212,28 +212,31 @@ describe('scaffoldFiles (bare)', () => {
 });
 
 describe('scaffoldKata', () => {
-  let dest: string;
+  let destination: string;
 
   beforeEach(async () => {
-    dest = await mkdtemp(join(tmpdir(), 'dojo-scaffold-'));
+    destination = await mkdtemp(join(tmpdir(), 'dojo-scaffold-'));
   });
 
   afterEach(async () => {
-    await rm(dest, { force: true, recursive: true });
+    await rm(destination, { force: true, recursive: true });
   });
 
   it('creates each language directory with its files', async () => {
-    const result = await scaffoldKata(CONTEXT, ALL, dest);
+    const result = await scaffoldKata(CONTEXT, ALL, destination);
     expect(result.created.map((entry) => entry.language)).toEqual(ALL);
     expect(result.skipped).toEqual([]);
-    const solution = await readFile(join(dest, 'perl', 'solution.pl'), 'utf8');
+    const solution = await readFile(
+      join(destination, 'perl', 'solution.pl'),
+      'utf8',
+    );
     expect(solution).toContain('use v5.42;');
   });
 
   it('writes bare entrypoints when asked', async () => {
-    await scaffoldKata(CONTEXT, ['python'], dest, { bare: true });
+    await scaffoldKata(CONTEXT, ['python'], destination, { bare: true });
     const solution = await readFile(
-      join(dest, 'python', 'solution.py'),
+      join(destination, 'python', 'solution.py'),
       'utf8',
     );
     expect(solution).toBe(
@@ -247,17 +250,25 @@ describe('scaffoldKata', () => {
   });
 
   it('skips an existing language directory without clobbering it', async () => {
-    await mkdir(join(dest, 'typescript'), { recursive: true });
-    await writeFile(join(dest, 'typescript', 'solution.ts'), 'mine', 'utf8');
+    await mkdir(join(destination, 'typescript'), { recursive: true });
+    await writeFile(
+      join(destination, 'typescript', 'solution.ts'),
+      'mine',
+      'utf8',
+    );
 
-    const result = await scaffoldKata(CONTEXT, ['typescript', 'python'], dest);
+    const result = await scaffoldKata(
+      CONTEXT,
+      ['typescript', 'python'],
+      destination,
+    );
     expect(result.created.map((entry) => entry.language)).toEqual(['python']);
     expect(result.skipped.map((entry) => entry.language)).toEqual([
       'typescript',
     ]);
 
     const kept = await readFile(
-      join(dest, 'typescript', 'solution.ts'),
+      join(destination, 'typescript', 'solution.ts'),
       'utf8',
     );
     expect(kept).toBe('mine');

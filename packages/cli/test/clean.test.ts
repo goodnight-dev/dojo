@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  cleanAttempt,
   cleanMat,
+  didCleanAttempt,
   isAffirmative,
   listAttempts,
 } from '../src/clean.ts';
@@ -63,24 +63,24 @@ describe('listAttempts', () => {
   });
 });
 
-describe('cleanAttempt', () => {
+describe('didCleanAttempt', () => {
   it('removes one attempt but keeps its siblings', () => {
     const mat = fakeMat();
-    expect(cleanAttempt(mat, '01-io/01-a')).toBe(true);
+    expect(didCleanAttempt(mat, '01-io/01-a')).toBe(true);
     expect(existsSync(join(mat, '01-io', '01-a'))).toBe(false);
     expect(existsSync(join(mat, '01-io', '02-b'))).toBe(true);
   });
 
   it('prunes the chapter directory once its last attempt is gone', () => {
     const mat = fakeMat();
-    cleanAttempt(mat, '01-io/01-a');
-    cleanAttempt(mat, '01-io/02-b');
+    didCleanAttempt(mat, '01-io/01-a');
+    didCleanAttempt(mat, '01-io/02-b');
     expect(existsSync(join(mat, '01-io'))).toBe(false);
     expect(existsSync(join(mat, '.gitkeep'))).toBe(true);
   });
 
   it('returns false when the attempt does not exist', () => {
-    expect(cleanAttempt(fakeMat(), '09-z/09-z')).toBe(false);
+    expect(didCleanAttempt(fakeMat(), '09-z/09-z')).toBe(false);
   });
 });
 

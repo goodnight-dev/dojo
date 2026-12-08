@@ -6,10 +6,15 @@ import type { CacheSession } from '../cache.ts';
 import type { Kata } from '../kata.ts';
 
 import { openCache } from '../cache.ts';
-import { gradeKata } from '../gradeKata.ts';
+import { gradeKata } from '../grade-kata.ts';
 import { discoverKatas, loadKata } from '../kata.ts';
-import { findRepoRoot, katasDir, matDir, solutionsDir } from '../paths.ts';
-import { miseEnv } from '../toolchain.ts';
+import {
+  findRepositoryRoot,
+  katasDirectory,
+  matDirectory,
+  solutionsDirectory,
+} from '../paths.ts';
+import { miseEnvironment } from '../toolchain.ts';
 
 /** Shared context for one grade run: where attempts live, and how to report. */
 interface GradeRun {
@@ -32,20 +37,22 @@ export async function grade(argv: readonly string[]): Promise<number> {
     },
   });
 
-  const solutions = values.solutions ?? false;
-  const root = findRepoRoot();
+  const shouldGradeSolutions = values.solutions ?? false;
+  const root = findRepositoryRoot();
   const run: GradeRun = {
-    attemptsRoot: solutions ? solutionsDir(root) : matDir(root),
+    attemptsRoot: shouldGradeSolutions
+      ? solutionsDirectory(root)
+      : matDirectory(root),
     // The grade cache memoises the practice loop against mat mtimes; it has no
     // meaning when grading canonical solutions, so skip it in --solutions mode.
-    cache: solutions ? null : openCache(root),
-    env: (await miseEnv(root)) ?? undefined,
+    cache: shouldGradeSolutions ? null : openCache(root),
+    env: (await miseEnvironment(root)) ?? undefined,
     out: (text) => {
       process.stdout.write(text);
     },
     requested: values.language ?? [],
     root,
-    solutions,
+    solutions: shouldGradeSolutions,
   };
 
   const id = positionals[0];
@@ -57,7 +64,7 @@ export async function grade(argv: readonly string[]): Promise<number> {
 
 async function gradeAll(run: GradeRun): Promise<number> {
   const { attemptsRoot, cache, env, out, requested, root, solutions } = run;
-  const results = await discoverKatas(katasDir(root));
+  const results = await discoverKatas(katasDirectory(root));
   const attempted = results
     .map((result) => result.kata)
     .filter((kata): kata is Kata => kata !== null)
@@ -101,7 +108,7 @@ async function gradeAll(run: GradeRun): Promise<number> {
 
 async function gradeSingle(run: GradeRun, id: string): Promise<number> {
   const { attemptsRoot, cache, env, out, requested, root, solutions } = run;
-  const result = await loadKata(katasDir(root), id);
+  const result = await loadKata(katasDirectory(root), id);
   if (result === null) {
     process.stderr.write(`Kata not found: ${id}\n`);
     return 1;

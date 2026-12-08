@@ -5,11 +5,13 @@ import type { KataResult } from '../src/kata.ts';
 
 import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
-const fixturesDir = fileURLToPath(new URL('./fixtures/katas', import.meta.url));
+const fixturesDirectory = fileURLToPath(
+  new URL('./fixtures/katas', import.meta.url),
+);
 
 describe('discoverKatas', () => {
   it('loads a valid kata and reports invalid ones', async () => {
-    const results = await discoverKatas(fixturesDir);
+    const results = await discoverKatas(fixturesDirectory);
     const byId = new Map(
       results.map((result): [string, KataResult] => [result.id, result]),
     );

@@ -104,14 +104,14 @@ export function buildKata(
 }
 
 export async function discoverKatas(
-  dir: string,
+  directory: string,
 ): Promise<readonly KataResult[]> {
   const results: KataResult[] = [];
-  const chapters = [...(await listDirs(dir))].sort();
+  const chapters = [...(await listDirectories(directory))].sort();
   for (const chapter of chapters) {
-    const slugs = [...(await listDirs(join(dir, chapter)))].sort();
+    const slugs = [...(await listDirectories(join(directory, chapter)))].sort();
     for (const slug of slugs) {
-      const kataPath = join(dir, chapter, slug, 'kata.md');
+      const kataPath = join(directory, chapter, slug, 'kata.md');
       const source = await readFileOrNull(kataPath);
       if (source === null) {
         results.push({
@@ -123,17 +123,17 @@ export async function discoverKatas(
         continue;
       }
       const base = buildKata(chapter, slug, kataPath, source);
-      results.push(await withAcceptance(base, join(dir, chapter, slug)));
+      results.push(await withAcceptance(base, join(directory, chapter, slug)));
     }
   }
   return results;
 }
 
 export async function loadKata(
-  dir: string,
+  directory: string,
   id: string,
 ): Promise<KataResult | null> {
-  const results = await discoverKatas(dir);
+  const results = await discoverKatas(directory);
   return results.find((result) => result.id === id) ?? null;
 }
 
@@ -146,18 +146,18 @@ export function omitSections(body: string, names: readonly string[]): string {
   const omitted = new Set(names);
   const kept: string[] = [];
   let fence: null | string = null;
-  let skipping = false;
+  let isSkipping = false;
   for (const line of body.split('\n')) {
     if (fence === null) {
       const heading = headingText(line);
       if (heading !== undefined) {
-        skipping = omitted.has(heading);
+        isSkipping = omitted.has(heading);
       }
       fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1] ?? null;
-    } else if (closesFence(line, fence)) {
+    } else if (doesCloseFence(line, fence)) {
       fence = null;
     }
-    if (!skipping) {
+    if (!isSkipping) {
       kept.push(line);
     }
   }
@@ -176,7 +176,7 @@ export function parseSections(body: string): readonly string[] {
 }
 
 /** Whether `line` closes a code block opened by `fence`, such as "```". */
-function closesFence(line: string, fence: string): boolean {
+function doesCloseFence(line: string, fence: string): boolean {
   const marker = fence.charAt(0);
   const run = /^ {0,3}(`+|~+)\s*$/u.exec(line)?.[1];
   return run?.startsWith(marker) === true && run.length >= fence.length;
@@ -232,13 +232,13 @@ function validateMeta(
 
 async function withAcceptance(
   base: KataResult,
-  kataDir: string,
+  kataDirectory: string,
 ): Promise<KataResult> {
   const kind = base.kata?.meta.kind;
   if (kind === undefined) {
     return base;
   }
-  const extra = await validateAcceptance(kataDir, kind);
+  const extra = await validateAcceptance(kataDirectory, kind);
   if (extra.length === 0) {
     return base;
   }
@@ -333,11 +333,11 @@ function asStringArray(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
   errors: string[],
-  required: boolean,
+  isRequired: boolean,
 ): null | readonly string[] {
   const value = data[key];
   if (value === undefined) {
-    if (required) {
+    if (isRequired) {
       errors.push(`missing required key "${key}"`);
     }
     return null;
@@ -346,7 +346,7 @@ function asStringArray(
     errors.push(`"${key}" must be an array`);
     return null;
   }
-  if (required && value.length === 0) {
+  if (isRequired && value.length === 0) {
     errors.push(`"${key}" must not be empty`);
     return null;
   }
@@ -360,9 +360,9 @@ function isMember<T extends string>(
   return (allowed as readonly string[]).includes(value);
 }
 
-async function listDirs(dir: string): Promise<readonly string[]> {
+async function listDirectories(directory: string): Promise<readonly string[]> {
   try {
-    const entries = await readdir(dir, { withFileTypes: true });
+    const entries = await readdir(directory, { withFileTypes: true });
     return entries
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);

@@ -19,7 +19,7 @@ export const MAX_TIMEOUT_MS = 60_000;
 
 export interface Acceptance {
   readonly cases: readonly AcceptanceCase[];
-  readonly env?: EnvChanges;
+  readonly env?: EnvironmentChanges;
   readonly mode?: Mode;
   readonly tree?: TreeSource;
 }
@@ -43,11 +43,11 @@ export interface AcceptanceResult {
  * Changes to a graded process's environment: a string sets a variable, and
  * null removes it.
  */
-export type EnvChanges = Readonly<Record<string, null | string>>;
+export type EnvironmentChanges = Readonly<Record<string, null | string>>;
 
 export interface HttpAcceptance {
   readonly cases: readonly HttpCase[];
-  readonly env?: EnvChanges;
+  readonly env?: EnvironmentChanges;
   readonly readyTimeoutMs?: number;
   readonly tree?: TreeSource;
 }
@@ -97,7 +97,7 @@ export interface LoadedAcceptanceResult {
 export interface Step {
   readonly args?: readonly string[];
   readonly compare?: Compare;
-  readonly env?: EnvChanges;
+  readonly env?: EnvironmentChanges;
   readonly exit?: 'nonzero' | number;
   readonly expect?: string;
   readonly expectTree?: TreeSource;
@@ -166,40 +166,47 @@ interface SpecRead {
  * whose referenced fixtures are missing.
  */
 export async function loadAcceptance(
-  kataDir: string,
+  kataDirectory: string,
 ): Promise<AcceptanceResult> {
-  const { errors, spec } = await readSpec(kataDir);
+  const { errors, spec } = await readSpec(kataDirectory);
   if (spec === null) {
     return { acceptance: null, errors };
   }
 
-  const known = hasOnlyKeys(spec, SPEC_KEYS, 'acceptance.json', errors);
+  const hasOnlyKnownKeys = hasOnlyKeys(
+    spec,
+    SPEC_KEYS,
+    'acceptance.json',
+    errors,
+  );
   const mode = readMode(spec.mode, errors);
-  const env = readEnv(spec.env, '"env"', errors);
+  const environment = readEnvironment(spec.env, '"env"', errors);
   const tree = readTreeSource(spec.tree, '"tree"', errors);
   const cases = readCases(spec.cases, errors);
 
   // A mode says how a case's input reaches the solution, so only a spec with
   // an input needs one.
-  const modeMissing =
+  const isModeMissing =
     mode !== null && mode.value === undefined && (cases ?? []).some(hasInput);
-  if (modeMissing) {
+  if (isModeMissing) {
     errors.push(
       `a case has an "input", so "mode" must be one of: ${MODES.join(', ')}`,
     );
   }
-  await checkCaseFixtures(kataDir, tree?.value, cases ?? [], errors);
+  await checkCaseFixtures(kataDirectory, tree?.value, cases ?? [], errors);
 
   const acceptance =
-    known &&
-    !modeMissing &&
+    hasOnlyKnownKeys &&
+    !isModeMissing &&
     mode !== null &&
-    env !== null &&
+    environment !== null &&
     tree !== null &&
     cases !== null
       ? {
           ...(mode.value !== undefined ? { mode: mode.value } : {}),
-          ...(env.value !== undefined ? { env: env.value } : {}),
+          ...(environment.value !== undefined
+            ? { env: environment.value }
+            : {}),
           ...(tree.value !== undefined ? { tree: tree.value } : {}),
           cases,
         }
@@ -212,17 +219,17 @@ export async function loadAcceptance(
  * callers can dispatch grading without re-reading the kata's kind.
  */
 export async function loadAcceptanceByKind(
-  kataDir: string,
+  kataDirectory: string,
   kind: Kind,
 ): Promise<LoadedAcceptanceResult> {
   if (kind === 'http') {
-    const { acceptance, errors } = await loadHttpAcceptance(kataDir);
+    const { acceptance, errors } = await loadHttpAcceptance(kataDirectory);
     return {
       acceptance: acceptance !== null ? { kind, spec: acceptance } : null,
       errors,
     };
   }
-  const { acceptance, errors } = await loadAcceptance(kataDir);
+  const { acceptance, errors } = await loadAcceptance(kataDirectory);
   return {
     acceptance:
       acceptance !== null ? { kind: 'stdio', spec: acceptance } : null,
@@ -237,14 +244,19 @@ export async function loadAcceptanceByKind(
  * including cases whose referenced body fixtures are missing.
  */
 export async function loadHttpAcceptance(
-  kataDir: string,
+  kataDirectory: string,
 ): Promise<HttpAcceptanceResult> {
-  const { errors, spec } = await readSpec(kataDir);
+  const { errors, spec } = await readSpec(kataDirectory);
   if (spec === null) {
     return { acceptance: null, errors };
   }
 
-  const known = hasOnlyKeys(spec, HTTP_SPEC_KEYS, 'acceptance.json', errors);
+  const hasOnlyKnownKeys = hasOnlyKeys(
+    spec,
+    HTTP_SPEC_KEYS,
+    'acceptance.json',
+    errors,
+  );
 
   let readyTimeoutMs: number | undefined;
   if (spec.readyTimeoutMs !== undefined) {
@@ -255,7 +267,12 @@ export async function loadHttpAcceptance(
     }
   }
 
-  const env = readEnv(spec.env, '"env"', errors, HTTP_RESERVED_ENV);
+  const environment = readEnvironment(
+    spec.env,
+    '"env"',
+    errors,
+    HTTP_RESERVED_ENV,
+  );
   const tree = readTreeSource(spec.tree, '"tree"', errors);
   const cases = readHttpCases(spec.cases, errors);
   const trees = new Set<string>();
@@ -264,13 +281,13 @@ export async function loadHttpAcceptance(
       trees.add(source.fixture);
     }
   }
-  await checkTrees(kataDir, trees, errors);
+  await checkTrees(kataDirectory, trees, errors);
   if (cases !== null) {
     for (const entry of cases) {
       const { expect, request } = entry;
       if (request.bodyFixture !== undefined) {
         await checkFixture(
-          kataDir,
+          kataDirectory,
           entry.name,
           request.bodyFixture,
           false,
@@ -278,12 +295,12 @@ export async function loadHttpAcceptance(
         );
       }
       if (expect.bodyFixture !== undefined) {
-        const json = expect.compare === 'json';
+        const isJson = expect.compare === 'json';
         await checkFixture(
-          kataDir,
+          kataDirectory,
           entry.name,
           expect.bodyFixture,
-          json,
+          isJson,
           errors,
         );
       }
@@ -291,10 +308,12 @@ export async function loadHttpAcceptance(
   }
 
   const acceptance =
-    known && env !== null && tree !== null && cases !== null
+    hasOnlyKnownKeys && environment !== null && tree !== null && cases !== null
       ? {
           cases,
-          ...(env.value !== undefined ? { env: env.value } : {}),
+          ...(environment.value !== undefined
+            ? { env: environment.value }
+            : {}),
           ...(tree.value !== undefined ? { tree: tree.value } : {}),
           ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}),
         }
@@ -308,10 +327,10 @@ export async function loadHttpAcceptance(
  * valid).
  */
 export async function validateAcceptance(
-  kataDir: string,
+  kataDirectory: string,
   kind: Kind = 'stdio',
 ): Promise<string[]> {
-  return [...(await loadAcceptanceByKind(kataDir, kind)).errors];
+  return [...(await loadAcceptanceByKind(kataDirectory, kind)).errors];
 }
 
 function caseTree(entry: HttpCase): TreeSource | undefined {
@@ -323,7 +342,7 @@ function caseTree(entry: HttpCase): TreeSource | undefined {
  * and fixture trees, each tree checked once.
  */
 async function checkCaseFixtures(
-  kataDir: string,
+  kataDirectory: string,
   specTree: TreeSource | undefined,
   cases: readonly AcceptanceCase[],
   errors: string[],
@@ -339,32 +358,44 @@ async function checkCaseFixtures(
     noteTree(entry.tree);
     for (const step of entry.steps ?? [entry]) {
       if (step.input !== undefined) {
-        await checkFixture(kataDir, entry.name, step.input, false, errors);
+        await checkFixture(
+          kataDirectory,
+          entry.name,
+          step.input,
+          false,
+          errors,
+        );
       }
       if (step.expect !== undefined) {
-        const json = step.compare === 'json';
-        await checkFixture(kataDir, entry.name, step.expect, json, errors);
+        const isJson = step.compare === 'json';
+        await checkFixture(
+          kataDirectory,
+          entry.name,
+          step.expect,
+          isJson,
+          errors,
+        );
       }
       noteTree(step.expectTree);
     }
   }
-  await checkTrees(kataDir, trees, errors);
+  await checkTrees(kataDirectory, trees, errors);
 }
 
 /** Confirm a case's fixture exists and, when compared as JSON, parses. */
 async function checkFixture(
-  kataDir: string,
+  kataDirectory: string,
   caseName: string,
   file: string,
-  json: boolean,
+  isJson: boolean,
   errors: string[],
 ): Promise<void> {
-  const path = join(kataDir, 'fixtures', file);
-  if (!(await fileExists(path))) {
+  const path = join(kataDirectory, 'fixtures', file);
+  if (!(await doesFileExist(path))) {
     errors.push(`case "${caseName}": missing fixture "${file}"`);
     return;
   }
-  if (!json) {
+  if (!isJson) {
     return;
   }
   const parsed = parseJsonSafely(await readFile(path, 'utf8'));
@@ -376,16 +407,16 @@ async function checkFixture(
 }
 
 async function checkTrees(
-  kataDir: string,
+  kataDirectory: string,
   trees: ReadonlySet<string>,
   errors: string[],
 ): Promise<void> {
   for (const name of trees) {
-    await checkFixtureTree(join(kataDir, 'fixtures'), name, errors);
+    await checkFixtureTree(join(kataDirectory, 'fixtures'), name, errors);
   }
 }
 
-async function fileExists(path: string): Promise<boolean> {
+async function doesFileExist(path: string): Promise<boolean> {
   try {
     await access(path);
     return true;
@@ -495,15 +526,20 @@ function readCase(
   for (const key of stray) {
     errors.push(`${label} has "steps", so "${key}" belongs in a step`);
   }
-  const env = readEnv(value.env, `${label} "env"`, errors);
+  const environment = readEnvironment(value.env, `${label} "env"`, errors);
   const steps = readSteps(value.steps, label, errors);
-  if (stray.length > 0 || tree === null || env === null || steps === null) {
+  if (
+    stray.length > 0 ||
+    tree === null ||
+    environment === null ||
+    steps === null
+  ) {
     return null;
   }
   return {
     name,
     ...(tree.value !== undefined ? { tree: tree.value } : {}),
-    ...(env.value !== undefined ? { env: env.value } : {}),
+    ...(environment.value !== undefined ? { env: environment.value } : {}),
     steps,
   };
 }
@@ -549,12 +585,12 @@ function readCompare(
  * Parse an optional `env`: an object of variable names, each mapped to a
  * string to set it or null to remove it. Names in `reserved` are refused.
  */
-function readEnv(
+function readEnvironment(
   value: unknown,
   what: string,
   errors: string[],
   reserved: readonly string[] = [],
-): null | Optional<EnvChanges> {
+): null | Optional<EnvironmentChanges> {
   if (value === undefined) {
     return { value: undefined };
   }
@@ -562,25 +598,25 @@ function readEnv(
     errors.push(`${what} must be an object`);
     return null;
   }
-  const env: Record<string, null | string> = {};
-  let valid = true;
+  const environment: Record<string, null | string> = {};
+  let isValid = true;
   for (const [key, entry] of Object.entries(value)) {
     if (!ENV_NAME.test(key)) {
       errors.push(
         `${what} has an invalid variable name ${JSON.stringify(key)}`,
       );
-      valid = false;
+      isValid = false;
     } else if (reserved.includes(key)) {
       errors.push(`${what} cannot set ${key}, which the grader sets`);
-      valid = false;
+      isValid = false;
     } else if (typeof entry === 'string' || entry === null) {
-      env[key] = entry;
+      environment[key] = entry;
     } else {
       errors.push(`${what} must map ${key} to a string, or to null`);
-      valid = false;
+      isValid = false;
     }
   }
-  return valid ? { value: env } : null;
+  return isValid ? { value: environment } : null;
 }
 
 async function readFileOrNull(path: string): Promise<null | string> {
@@ -821,8 +857,8 @@ function readMode(value: unknown, errors: string[]): null | Optional<Mode> {
 }
 
 /** Read acceptance.json and check that it holds a JSON object. */
-async function readSpec(kataDir: string): Promise<SpecRead> {
-  const raw = await readFileOrNull(join(kataDir, 'acceptance.json'));
+async function readSpec(kataDirectory: string): Promise<SpecRead> {
+  const raw = await readFileOrNull(join(kataDirectory, 'acceptance.json'));
   if (raw === null) {
     return { errors: ['missing acceptance.json'], spec: null };
   }
@@ -858,7 +894,7 @@ function readStep(
     errors.push(`${label} "exit" must be a number or "nonzero"`);
     return null;
   }
-  const env = readEnv(value.env, `${label} "env"`, errors);
+  const environment = readEnvironment(value.env, `${label} "env"`, errors);
   const compare = readCompare(value.compare, `${label} "compare"`, errors);
   const stdoutContains = readTexts(
     value.stdoutContains,
@@ -878,7 +914,7 @@ function readStep(
   );
   const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
   if (
-    env === null ||
+    environment === null ||
     compare === null ||
     stdoutContains === null ||
     stderr === null ||
@@ -899,7 +935,7 @@ function readStep(
   return {
     ...(input !== undefined ? { input } : {}),
     ...(args !== undefined ? { args } : {}),
-    ...(env.value !== undefined ? { env: env.value } : {}),
+    ...(environment.value !== undefined ? { env: environment.value } : {}),
     ...(expect !== undefined ? { expect } : {}),
     ...(compare.value !== undefined ? { compare: compare.value } : {}),
     ...(stdoutContains.value !== undefined

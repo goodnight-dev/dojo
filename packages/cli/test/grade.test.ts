@@ -199,19 +199,21 @@ describe('resolveCommand', () => {
 
 describe('runnerCommand', () => {
   it('returns the interpreter as an absolute path from the given PATH', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dojo-runner-'));
+    const directory = await mkdtemp(join(tmpdir(), 'dojo-runner-'));
     try {
-      await mkdir(join(dir, 'node'));
-      const bin = join(dir, 'bin');
+      await mkdir(join(directory, 'node'));
+      const bin = join(directory, 'bin');
       await mkdir(bin);
       await writeFile(join(bin, 'perl'), '#!/bin/sh\n', { mode: 0o755 });
       expect(
-        runnerCommand('perl', { PATH: [dir, bin].join(delimiter) }),
+        runnerCommand('perl', { PATH: [directory, bin].join(delimiter) }),
       ).toEqual({ command: join(bin, 'perl'), file: 'solution.pl' });
       // A directory that shares the interpreter's name is not a match.
-      expect(runnerCommand('typescript', { PATH: dir }).command).toBe('node');
+      expect(runnerCommand('typescript', { PATH: directory }).command).toBe(
+        'node',
+      );
     } finally {
-      await rm(dir, { force: true, recursive: true });
+      await rm(directory, { force: true, recursive: true });
     }
   });
 });
@@ -232,49 +234,64 @@ describe('gradeAttempt (typescript)', () => {
     solution: string,
   ): Promise<{
     acceptance: Acceptance;
-    fixturesDir: string;
-    solutionDir: string;
+    fixturesDirectory: string;
+    solutionDirectory: string;
   }> {
-    const solutionDir = join(root, 'typescript');
-    const fixturesDir = join(root, 'fixtures');
-    await mkdir(solutionDir, { recursive: true });
-    await mkdir(fixturesDir, { recursive: true });
-    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
-    await writeFile(join(solutionDir, 'solution.ts'), solution, 'utf8');
-    await writeFile(join(fixturesDir, 'basic.in'), 'hello\nworld\n', 'utf8');
-    await writeFile(join(fixturesDir, 'basic.out'), 'hello\nworld\n', 'utf8');
+    const solutionDirectory = join(root, 'typescript');
+    const fixturesDirectory = join(root, 'fixtures');
+    await mkdir(solutionDirectory, { recursive: true });
+    await mkdir(fixturesDirectory, { recursive: true });
+    await writeFile(
+      join(solutionDirectory, 'package.json'),
+      '{"type":"module"}\n',
+    );
+    await writeFile(join(solutionDirectory, 'solution.ts'), solution, 'utf8');
+    await writeFile(
+      join(fixturesDirectory, 'basic.in'),
+      'hello\nworld\n',
+      'utf8',
+    );
+    await writeFile(
+      join(fixturesDirectory, 'basic.out'),
+      'hello\nworld\n',
+      'utf8',
+    );
     const acceptance: Acceptance = {
       cases: [{ expect: 'basic.out', input: 'basic.in', name: 'basic' }],
       mode,
     };
-    return { acceptance, fixturesDir, solutionDir };
+    return {
+      acceptance,
+      fixturesDirectory,
+      solutionDirectory,
+    };
   }
 
   it('passes a correct stdin solution', async () => {
-    const { acceptance, fixturesDir, solutionDir } = await setup(
+    const { acceptance, fixturesDirectory, solutionDirectory } = await setup(
       'stdin',
       "import { readFileSync } from 'node:fs';\n" +
         'process.stdout.write(readFileSync(0));\n',
     );
     const report = await gradeAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toEqual(['pass']);
   });
 
   it('passes a correct arg solution', async () => {
-    const { acceptance, fixturesDir, solutionDir } = await setup(
+    const { acceptance, fixturesDirectory, solutionDirectory } = await setup(
       'arg',
       "import { readFileSync } from 'node:fs';\n" +
         'process.stdout.write(readFileSync(process.argv[2]));\n',
     );
     const report = await gradeAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toEqual(['pass']);
@@ -288,21 +305,21 @@ describe('gradeAttempt (typescript)', () => {
     );
     const okReport = await gradeAttempt(
       'typescript',
-      good.solutionDir,
-      good.fixturesDir,
+      good.solutionDirectory,
+      good.fixturesDirectory,
       good.acceptance,
     );
     expect(okReport.cases[0]?.status).toBe('pass');
 
     await writeFile(
-      join(good.solutionDir, 'solution.ts'),
+      join(good.solutionDirectory, 'solution.ts'),
       "process.stdout.write('nope');\n",
       'utf8',
     );
     const badReport = await gradeAttempt(
       'typescript',
-      good.solutionDir,
-      good.fixturesDir,
+      good.solutionDirectory,
+      good.fixturesDirectory,
       good.acceptance,
     );
     expect(badReport.cases[0]?.status).toBe('fail');
@@ -323,21 +340,24 @@ describe('gradeAttempt case options (typescript)', () => {
   async function attempt(
     solution: string,
     fixtures: Readonly<Record<string, string>> = {},
-  ): Promise<{ fixturesDir: string; solutionDir: string }> {
-    const solutionDir = join(root, 'typescript');
-    const fixturesDir = join(root, 'fixtures');
-    await mkdir(solutionDir, { recursive: true });
-    await mkdir(fixturesDir, { recursive: true });
-    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
-    await writeFile(join(solutionDir, 'solution.ts'), solution, 'utf8');
+  ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
+    const solutionDirectory = join(root, 'typescript');
+    const fixturesDirectory = join(root, 'fixtures');
+    await mkdir(solutionDirectory, { recursive: true });
+    await mkdir(fixturesDirectory, { recursive: true });
+    await writeFile(
+      join(solutionDirectory, 'package.json'),
+      '{"type":"module"}\n',
+    );
+    await writeFile(join(solutionDirectory, 'solution.ts'), solution, 'utf8');
     for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(join(fixturesDir, name), contents, 'utf8');
+      await writeFile(join(fixturesDirectory, name), contents, 'utf8');
     }
-    return { fixturesDir, solutionDir };
+    return { fixturesDirectory, solutionDirectory };
   }
 
   it('layers the spec env and the case env over TZ=UTC', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       'const { SPEC, CASE, TZ } = process.env;\n' +
         // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
         "process.stdout.write(`${SPEC ?? '-'} ${CASE ?? '-'} ${TZ ?? '-'}\\n`);\n",
@@ -373,8 +393,8 @@ describe('gradeAttempt case options (typescript)', () => {
     };
     const report = await gradeAttempt(
       'typescript',
-      solutionDir,
-      fixturesDir,
+      solutionDirectory,
+      fixturesDirectory,
       acceptance,
     );
     expect(report.cases).toEqual([
@@ -385,33 +405,43 @@ describe('gradeAttempt case options (typescript)', () => {
   });
 
   it('finds the interpreter before a case changes PATH', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       // eslint-disable-next-line no-template-curly-in-string -- ${...} here is a template literal in the generated solution.
       "process.stdout.write(`${process.env.PATH ?? '-'}\\n`);\n",
       { 'path.out': '/nowhere\n' },
     );
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [
-        {
-          args: [],
-          env: { PATH: '/nowhere' },
-          expect: 'path.out',
-          name: 'path',
-        },
-      ],
-      mode: 'arg',
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [
+          {
+            args: [],
+            env: { PATH: '/nowhere' },
+            expect: 'path.out',
+            name: 'path',
+          },
+        ],
+        mode: 'arg',
+      },
+    );
     expect(report.cases).toEqual([{ name: 'path', status: 'pass' }]);
   });
 
   it('stops a case at its own time limit', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       'setTimeout(() => undefined, 5_000);\n',
     );
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [{ args: [], name: 'slow', timeoutMs: 300 }],
-      mode: 'arg',
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [{ args: [], name: 'slow', timeoutMs: 300 }],
+        mode: 'arg',
+      },
+    );
     expect(report.cases).toEqual([
       { detail: 'timed out after 300ms', name: 'slow', status: 'fail' },
     ]);
@@ -432,18 +462,21 @@ describe('gradeAttempt trees and steps (typescript)', () => {
   async function attempt(
     lines: readonly string[],
     fixtures: Readonly<Record<string, string>> = {},
-  ): Promise<{ fixturesDir: string; solutionDir: string }> {
-    const solutionDir = join(root, 'typescript');
-    const fixturesDir = join(root, 'fixtures');
-    await mkdir(solutionDir, { recursive: true });
-    await mkdir(fixturesDir, { recursive: true });
-    await writeFile(join(solutionDir, 'package.json'), '{"type":"module"}\n');
-    await writeFile(join(solutionDir, 'solution.ts'), lines.join('\n'));
+  ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
+    const solutionDirectory = join(root, 'typescript');
+    const fixturesDirectory = join(root, 'fixtures');
+    await mkdir(solutionDirectory, { recursive: true });
+    await mkdir(fixturesDirectory, { recursive: true });
+    await writeFile(
+      join(solutionDirectory, 'package.json'),
+      '{"type":"module"}\n',
+    );
+    await writeFile(join(solutionDirectory, 'solution.ts'), lines.join('\n'));
     for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(dirname(join(fixturesDir, name)), { recursive: true });
-      await writeFile(join(fixturesDir, name), contents, 'utf8');
+      await mkdir(dirname(join(fixturesDirectory, name)), { recursive: true });
+      await writeFile(join(fixturesDirectory, name), contents, 'utf8');
     }
-    return { fixturesDir, solutionDir };
+    return { fixturesDirectory, solutionDirectory };
   }
 
   /** An inline tree from a manifest. */
@@ -455,7 +488,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
   }
 
   it('starts each case from a fresh copy of its tree', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       [
         "import { readdirSync, rmSync, statSync } from 'node:fs';",
         "const paths = readdirSync('.', { recursive: true, encoding: 'utf8' });",
@@ -472,19 +505,24 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         'project/docs/b.md': 'b\n',
       },
     );
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [
-        {
-          args: [],
-          expect: 'list.out',
-          expectTree: tree({}),
-          name: 'first',
-        },
-        { args: [], expect: 'list.out', name: 'again' },
-        { args: [], expect: 'empty.out', name: 'own-tree', tree: tree({}) },
-      ],
-      tree: { fixture: 'project' },
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [
+          {
+            args: [],
+            expect: 'list.out',
+            expectTree: tree({}),
+            name: 'first',
+          },
+          { args: [], expect: 'list.out', name: 'again' },
+          { args: [], expect: 'empty.out', name: 'own-tree', tree: tree({}) },
+        ],
+        tree: { fixture: 'project' },
+      },
+    );
     expect(report.cases).toEqual([
       { name: 'first', status: 'pass' },
       { name: 'again', status: 'pass' },
@@ -493,31 +531,36 @@ describe('gradeAttempt trees and steps (typescript)', () => {
   });
 
   it('checks the tree a run leaves behind', async () => {
-    const { fixturesDir, solutionDir } = await attempt([
+    const { fixturesDirectory, solutionDirectory } = await attempt([
       "import { renameSync } from 'node:fs';",
       "renameSync('a.txt', 'b.txt');",
     ]);
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [
-        {
-          args: [],
-          expectTree: tree({ 'b.txt': 'alpha\n' }),
-          name: 'renamed',
-        },
-        {
-          args: [],
-          expectTree: tree({ 'c.txt': 'alpha\n' }),
-          name: 'wrong',
-        },
-        {
-          args: [],
-          expectTree: tree({}),
-          ignore: ['*.txt'],
-          name: 'ignored',
-        },
-      ],
-      tree: tree({ 'a.txt': 'alpha\n' }),
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [
+          {
+            args: [],
+            expectTree: tree({ 'b.txt': 'alpha\n' }),
+            name: 'renamed',
+          },
+          {
+            args: [],
+            expectTree: tree({ 'c.txt': 'alpha\n' }),
+            name: 'wrong',
+          },
+          {
+            args: [],
+            expectTree: tree({}),
+            ignore: ['*.txt'],
+            name: 'ignored',
+          },
+        ],
+        tree: tree({ 'a.txt': 'alpha\n' }),
+      },
+    );
     expect(report.cases).toEqual([
       { name: 'renamed', status: 'pass' },
       {
@@ -534,7 +577,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
   });
 
   it('runs steps in one directory and names the step that fails', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       [
         "import { existsSync, readFileSync, writeFileSync } from 'node:fs';",
         "const before = existsSync('count.txt')",
@@ -547,38 +590,43 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       ],
       { 'one.out': '1 case\n', 'two.out': '2 step\n' },
     );
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [
-        {
-          env: { WHO: 'case' },
-          name: 'counts',
-          steps: [
-            { args: [], expect: 'one.out' },
-            {
-              args: [],
-              env: { WHO: 'step' },
-              expect: 'two.out',
-              expectTree: tree({ 'count.txt': '2\n' }),
-            },
-          ],
-        },
-        {
-          env: { WHO: 'case' },
-          name: 'repeats',
-          steps: [
-            { args: [], expect: 'one.out' },
-            { args: [], expect: 'one.out' },
-          ],
-        },
-      ],
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [
+          {
+            env: { WHO: 'case' },
+            name: 'counts',
+            steps: [
+              { args: [], expect: 'one.out' },
+              {
+                args: [],
+                env: { WHO: 'step' },
+                expect: 'two.out',
+                expectTree: tree({ 'count.txt': '2\n' }),
+              },
+            ],
+          },
+          {
+            env: { WHO: 'case' },
+            name: 'repeats',
+            steps: [
+              { args: [], expect: 'one.out' },
+              { args: [], expect: 'one.out' },
+            ],
+          },
+        ],
+      },
+    );
     expect(report.cases[0]).toEqual({ name: 'counts', status: 'pass' });
     expect(report.cases[1]?.status).toBe('fail');
     expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/u);
   });
 
   it('gives every tree the same modes and times on any machine', async () => {
-    const { fixturesDir, solutionDir } = await attempt(
+    const { fixturesDirectory, solutionDirectory } = await attempt(
       [
         "import { statSync } from 'node:fs';",
         "for (const name of ['a.txt', 'old.txt', 'dir']) {",
@@ -593,25 +641,30 @@ describe('gradeAttempt trees and steps (typescript)', () => {
           'a.txt 644 946684800\nold.txt 600 1577836800\ndir 755 946684800\n',
       },
     );
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [{ args: [], expect: 'stat.out', name: 'stat' }],
-      tree: tree({
-        'a.txt': 'a',
-        'dir/': {},
-        'old.txt': {
-          contents: 'o',
-          mode: '600',
-          mtime: '2020-01-01T00:00:00Z',
-        },
-      }),
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [{ args: [], expect: 'stat.out', name: 'stat' }],
+        tree: tree({
+          'a.txt': 'a',
+          'dir/': {},
+          'old.txt': {
+            contents: 'o',
+            mode: '600',
+            mtime: '2020-01-01T00:00:00Z',
+          },
+        }),
+      },
+    );
     expect(report.cases).toEqual([{ name: 'stat', status: 'pass' }]);
   });
 
   it('removes a case directory nested past the system path limit', async () => {
     // A copy that runs into itself through relative paths leaves a tree like
     // this: deeper than any absolute path to it can reach.
-    const { fixturesDir, solutionDir } = await attempt([
+    const { fixturesDirectory, solutionDirectory } = await attempt([
       "import { mkdirSync, renameSync, writeFileSync } from 'node:fs';",
       "const name = 'd'.repeat(200);",
       'mkdirSync(name);',
@@ -624,10 +677,15 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       "writeFileSync(process.env['MARKER'] ?? '', process.cwd());",
     ]);
     const marker = join(root, 'cwd.txt');
-    const report = await gradeAttempt('typescript', solutionDir, fixturesDir, {
-      cases: [{ args: [], name: 'deep' }],
-      env: { MARKER: marker },
-    });
+    const report = await gradeAttempt(
+      'typescript',
+      solutionDirectory,
+      fixturesDirectory,
+      {
+        cases: [{ args: [], name: 'deep' }],
+        env: { MARKER: marker },
+      },
+    );
     expect(report.cases).toEqual([{ name: 'deep', status: 'pass' }]);
     await expect(lstat(await readFile(marker, 'utf8'))).rejects.toThrow();
   });
@@ -646,31 +704,33 @@ describe('cleanUpCase', () => {
   });
 
   it('keeps the result once the directory is gone', async () => {
-    const dir = join(root, 'case');
-    await mkdir(join(dir, 'sub'), { recursive: true });
-    expect(await cleanUpCase({ name: 'a', status: 'pass' }, dir)).toEqual({
-      name: 'a',
-      status: 'pass',
-    });
-    await expect(lstat(dir)).rejects.toThrow();
+    const directory = join(root, 'case');
+    await mkdir(join(directory, 'sub'), { recursive: true });
+    expect(await cleanUpCase({ name: 'a', status: 'pass' }, directory)).toEqual(
+      {
+        name: 'a',
+        status: 'pass',
+      },
+    );
+    await expect(lstat(directory)).rejects.toThrow();
   });
 
   it.skipIf(process.getuid?.() === 0)(
     'fails the case, naming the directory it could not remove',
     async () => {
       const parent = join(root, 'parent');
-      const dir = join(parent, 'case');
-      await mkdir(dir, { recursive: true });
+      const directory = join(parent, 'case');
+      await mkdir(directory, { recursive: true });
       await chmod(parent, 0o500);
       const result = await cleanUpCase(
         { detail: 'expected exit 0, got 1', name: 'a', status: 'fail' },
-        dir,
+        directory,
       );
       expect(result.status).toBe('fail');
       expect(result.detail).toContain(
-        `expected exit 0, got 1\ncould not remove ${dir}: `,
+        `expected exit 0, got 1\ncould not remove ${directory}: `,
       );
-      await expect(lstat(dir)).resolves.toBeDefined();
+      await expect(lstat(directory)).resolves.toBeDefined();
     },
   );
 });

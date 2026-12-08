@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { discoverKatas } from '../kata.ts';
-import { katasDir } from '../paths.ts';
+import { katasDirectory } from '../paths.ts';
 
 export async function validate(argv: readonly string[]): Promise<number> {
   const { positionals } = parseArgs({
@@ -10,7 +10,7 @@ export async function validate(argv: readonly string[]): Promise<number> {
   });
   const only = positionals[0];
 
-  const results = await discoverKatas(katasDir());
+  const results = await discoverKatas(katasDirectory());
   const scoped =
     only === undefined
       ? results

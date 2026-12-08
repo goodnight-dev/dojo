@@ -17,7 +17,7 @@ export interface ScaffoldContext {
 }
 
 export interface ScaffoldEntry {
-  readonly dir: string;
+  readonly directory: string;
   readonly language: Language;
 }
 
@@ -89,49 +89,49 @@ export function scaffoldFiles(
 }
 
 /**
- * Write starter files for each language into `destDir/<language>`. An
+ * Write starter files for each language into `destinationDirectory/<language>`. An
  * existing language directory is left untouched, so work in progress is
  * never clobbered.
  */
 export async function scaffoldKata(
   context: ScaffoldContext,
   languages: readonly Language[],
-  destDir: string,
+  destinationDirectory: string,
   options: ScaffoldOptions = {},
 ): Promise<ScaffoldResult> {
   const created: ScaffoldEntry[] = [];
   const skipped: ScaffoldEntry[] = [];
   for (const language of languages) {
-    const dir = join(destDir, language);
-    if (await pathExists(dir)) {
-      skipped.push({ dir, language });
+    const directory = join(destinationDirectory, language);
+    if (await doesPathExist(directory)) {
+      skipped.push({ directory, language });
       continue;
     }
-    await mkdir(dir, { recursive: true });
+    await mkdir(directory, { recursive: true });
     for (const file of scaffoldFiles(context, language, options)) {
-      await writeFile(join(dir, file.name), file.contents, 'utf8');
+      await writeFile(join(directory, file.name), file.contents, 'utf8');
     }
-    created.push({ dir, language });
+    created.push({ directory, language });
   }
   return { created, skipped };
 }
 
 function perlFiles(
   context: ScaffoldContext,
-  bare: boolean,
+  isBare: boolean,
 ): readonly ScaffoldFile[] {
-  const http = context.kind === 'http';
+  const isHttp = context.kind === 'http';
   let solution: string;
-  if (bare) {
+  if (isBare) {
     solution = `#!/usr/bin/env perl\n${comment(context, '#', runLine(context, 'perl solution.pl'))}\n`;
-  } else if (http) {
+  } else if (isHttp) {
     solution = perlHttpSolution(context);
   } else {
     solution = perlStdioSolution(context);
   }
   return [
     {
-      contents: http ? PERL_HTTP_CPANFILE : PERL_STDIO_CPANFILE,
+      contents: isHttp ? PERL_HTTP_CPANFILE : PERL_STDIO_CPANFILE,
       name: 'cpanfile',
     },
     { contents: solution, name: 'solution.pl' },
@@ -183,10 +183,10 @@ main();
 
 function pythonFiles(
   context: ScaffoldContext,
-  bare: boolean,
+  isBare: boolean,
 ): readonly ScaffoldFile[] {
   let solution: string;
-  if (bare) {
+  if (isBare) {
     solution = `${comment(context, '#', runLine(context, 'python solution.py'))}\n`;
   } else if (context.kind === 'http') {
     solution = pythonHttpSolution(context);
@@ -246,10 +246,10 @@ if __name__ == "__main__":
 
 function typescriptFiles(
   context: ScaffoldContext,
-  bare: boolean,
+  isBare: boolean,
 ): readonly ScaffoldFile[] {
   let solution: string;
-  if (bare) {
+  if (isBare) {
     solution = `${comment(context, '//', runLine(context, 'node solution.ts'))}\n`;
   } else if (context.kind === 'http') {
     solution = typescriptHttpSolution(context);
@@ -332,21 +332,21 @@ function comment(
     .join('\n');
 }
 
-function isLanguage(value: string): value is Language {
-  return (LANGUAGES as readonly string[]).includes(value);
-}
-
-function packageName(id: string): string {
-  return `dojo-${kebabCase(id)}`;
-}
-
-async function pathExists(path: string): Promise<boolean> {
+async function doesPathExist(path: string): Promise<boolean> {
   try {
     await access(path);
     return true;
   } catch {
     return false;
   }
+}
+
+function isLanguage(value: string): value is Language {
+  return (LANGUAGES as readonly string[]).includes(value);
+}
+
+function packageName(id: string): string {
+  return `dojo-${kebabCase(id)}`;
 }
 
 /** The command that runs an entrypoint by hand; a server needs a port. */

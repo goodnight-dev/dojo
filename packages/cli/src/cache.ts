@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import { matDir, stateFile } from './paths.ts';
+import { matDirectory, stateFile } from './paths.ts';
 
 export interface CacheEntry {
   readonly fingerprint: string;
@@ -28,7 +28,7 @@ export interface CacheSession {
   /** Cached pass result when fresh, else null (the caller must grade). */
   lookup: (id: string) => null | { readonly pass: boolean };
   /** Store a fresh grade result for `id`. */
-  record: (id: string, pass: boolean) => void;
+  record: (id: string, didPass: boolean) => void;
 }
 
 export interface FileStamp {
@@ -65,7 +65,7 @@ export function openCache(root: string): CacheSession {
   const file = stateFile(root);
   let cache = readCache(file);
   const stampOf = (id: string): string =>
-    fingerprint(stampDir(join(matDir(root), id)));
+    fingerprint(stampDirectory(join(matDirectory(root), id)));
   return {
     clear() {
       cache = {};
@@ -121,13 +121,17 @@ export function readCache(file: string): GradeCache {
 export function recordGrade(
   cache: GradeCache,
   id: string,
-  pass: boolean,
+  didPass: boolean,
   fingerprintValue: string,
   now: Date = new Date(),
 ): GradeCache {
   return {
     ...cache,
-    [id]: { fingerprint: fingerprintValue, gradedAt: now.toISOString(), pass },
+    [id]: {
+      fingerprint: fingerprintValue,
+      gradedAt: now.toISOString(),
+      pass: didPass,
+    },
   };
 }
 
@@ -135,9 +139,9 @@ export function serializeCache(cache: GradeCache): string {
   return `${JSON.stringify(cache, null, 2)}\n`;
 }
 
-/** Stat every file under `dir` (recursively) for fingerprinting. */
-export function stampDir(dir: string): FileStamp[] {
-  if (!existsSync(dir)) {
+/** Stat every file under `directory` (recursively) for fingerprinting. */
+export function stampDirectory(directory: string): FileStamp[] {
+  if (!existsSync(directory)) {
     return [];
   }
   const stamps: FileStamp[] = [];
@@ -149,12 +153,12 @@ export function stampDir(dir: string): FileStamp[] {
       } else if (entry.isFile()) {
         stamps.push({
           mtimeMs: statSync(full).mtimeMs,
-          path: relative(dir, full),
+          path: relative(directory, full),
         });
       }
     }
   };
-  walk(dir);
+  walk(directory);
   return stamps;
 }
 

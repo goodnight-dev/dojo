@@ -19,7 +19,7 @@ export function firstUnstarted(
 /**
  * Decide the next kata to work on. Walk katas in curriculum order and stop at
  * the first that is unstarted (scaffold it) or whose attempt does not pass
- * (open - keep working on it). Grading is lazy via `passes`, so katas past your
+ * (open - keep working on it). Grading is lazy via `doesPass`, so katas past your
  * frontier are never graded. Returns `done` only when every kata is started and
  * passing. A canonical answer in `solutions/` is deliberately ignored: it is a
  * reference key, not a signal that today's practice is finished.
@@ -27,13 +27,13 @@ export function firstUnstarted(
 export async function selectNext(
   ids: readonly string[],
   isStarted: (id: string) => boolean,
-  passes: (id: string) => Promise<boolean>,
+  doesPass: (id: string) => Promise<boolean>,
 ): Promise<NextOutcome> {
   for (const id of ids) {
     if (!isStarted(id)) {
       return { id, kind: 'scaffold' };
     }
-    if (!(await passes(id))) {
+    if (!(await doesPass(id))) {
       return { id, kind: 'open' };
     }
   }

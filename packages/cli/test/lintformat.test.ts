@@ -120,9 +120,9 @@ describe('runTasks', () => {
   });
 });
 
-/** Write a TypeScript project, a Python file, and a Perl file in `dir/mat`. */
-function writeSources(dir: string): void {
-  const mat = join(dir, 'mat');
+/** Write a TypeScript project, a Python file, and a Perl file in `directory/mat`. */
+function writeSources(directory: string): void {
+  const mat = join(directory, 'mat');
   mkdirSync(mat, { recursive: true });
   writeFileSync(join(mat, 'tsconfig.json'), '{}\n');
   writeFileSync(join(mat, 'solution.py'), '');

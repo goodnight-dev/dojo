@@ -9,7 +9,11 @@ import type { RunOutcome } from './process.ts';
 import type { TreeSource } from './tree.ts';
 
 import { compareOutput } from './compare.ts';
-import { attemptEnv, gradingEnv, withEnv } from './env.ts';
+import {
+  attemptEnvironment,
+  gradingEnvironment,
+  withEnvironment,
+} from './environment.ts';
 import { runProcess } from './process.ts';
 import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
 
@@ -50,7 +54,7 @@ export type CaseStatus = 'fail' | 'pass';
 interface CaseContext {
   readonly command: string;
   readonly env: NodeJS.ProcessEnv;
-  readonly fixturesDir: string;
+  readonly fixturesDirectory: string;
   readonly mode: Mode | undefined;
   readonly solutionPath: string;
   readonly timeoutMs: number;
@@ -68,14 +72,14 @@ interface Invocation {
  */
 export async function cleanUpCase(
   result: CaseResult,
-  dir: string,
+  directory: string,
 ): Promise<CaseResult> {
   try {
-    await removeTree(dir);
+    await removeTree(directory);
     return result;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    const problem = `could not remove ${dir}: ${reason}`;
+    const problem = `could not remove ${directory}: ${reason}`;
     return {
       detail:
         result.detail === undefined ? problem : `${result.detail}\n${problem}`,
@@ -111,7 +115,7 @@ export function evaluate(
         : `timed out after ${String(timeoutMs)}ms`;
     return { detail, name, status: 'fail' };
   }
-  if (!exitMatches(testCase.exit, outcome.code)) {
+  if (!doesExitMatch(testCase.exit, outcome.code)) {
     return {
       detail: `${describeExit(testCase.exit, outcome.code)}${stderrTail(
         outcome.stderr,
@@ -126,10 +130,10 @@ export function evaluate(
       return { detail: mismatch, name, status: 'fail' };
     }
   }
-  const missingOut = firstMissing(testCase.stdoutContains, outcome.stdout);
-  if (missingOut !== undefined) {
+  const missingStdout = firstMissing(testCase.stdoutContains, outcome.stdout);
+  if (missingStdout !== undefined) {
     return {
-      detail: `stdout did not contain ${JSON.stringify(missingOut)}${excerpt(
+      detail: `stdout did not contain ${JSON.stringify(missingStdout)}${excerpt(
         outcome.stdout,
         'head',
       )}`,
@@ -137,10 +141,10 @@ export function evaluate(
       status: 'fail',
     };
   }
-  const missingErr = firstMissing(testCase.stderr, outcome.stderr);
-  if (missingErr !== undefined) {
+  const missingStderr = firstMissing(testCase.stderr, outcome.stderr);
+  if (missingStderr !== undefined) {
     return {
-      detail: `stderr did not contain ${JSON.stringify(missingErr)}${stderrTail(
+      detail: `stderr did not contain ${JSON.stringify(missingStderr)}${stderrTail(
         outcome.stderr,
       )}`,
       name,
@@ -153,28 +157,32 @@ export function evaluate(
 /**
  * Grade every case of one attempt directory against the acceptance spec. Each
  * case runs in a new directory holding its tree, if it has one, and in the
- * grading environment (see `gradingEnv`), changed by the spec's `env`, the
+ * grading environment (see `gradingEnvironment`), changed by the spec's `env`, the
  * case's, and a step's, in that order. A run's limit is its own `timeoutMs`
  * or the default.
  */
 export async function gradeAttempt(
   language: Language,
-  solutionDir: string,
-  fixturesDir: string,
+  solutionDirectory: string,
+  fixturesDirectory: string,
   acceptance: Acceptance,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
-  env?: NodeJS.ProcessEnv,
+  environment?: NodeJS.ProcessEnv,
 ): Promise<AttemptReport> {
-  const { command, file } = runnerCommand(language, env);
+  const { command, file } = runnerCommand(language, environment);
   const context: CaseContext = {
     command,
-    env: withEnv(
-      attemptEnv(language, solutionDir, gradingEnv(env)),
+    env: withEnvironment(
+      attemptEnvironment(
+        language,
+        solutionDirectory,
+        gradingEnvironment(environment),
+      ),
       acceptance.env,
     ),
-    fixturesDir,
+    fixturesDirectory,
     mode: acceptance.mode,
-    solutionPath: join(solutionDir, file),
+    solutionPath: join(solutionDirectory, file),
     timeoutMs,
   };
   const cases: CaseResult[] = [];
@@ -194,13 +202,13 @@ export async function gradeAttempt(
  */
 export function resolveCommand(
   command: string,
-  onPath: (name: string) => boolean = isOnPath,
+  isCommandOnPath: (name: string) => boolean = isOnPath,
 ): string {
-  if (onPath(command)) {
+  if (isCommandOnPath(command)) {
     return command;
   }
   const fallback = FALLBACKS[command];
-  if (fallback !== undefined && onPath(fallback)) {
+  if (fallback !== undefined && isCommandOnPath(fallback)) {
     return fallback;
   }
   return command;
@@ -214,10 +222,10 @@ export function resolveCommand(
  */
 export function runnerCommand(
   language: Language,
-  env?: NodeJS.ProcessEnv,
+  environment?: NodeJS.ProcessEnv,
 ): { readonly command: string; readonly file: string } {
   const runner = RUNNERS[language];
-  const pathValue = env?.PATH ?? process.env.PATH ?? '';
+  const pathValue = environment?.PATH ?? process.env.PATH ?? '';
   const command = resolveCommand(
     runner.command,
     (name) => findOnPath(name, pathValue) !== null,
@@ -244,6 +252,17 @@ function describeExit(
   return `expected ${want}, got ${String(code)}`;
 }
 
+/** Whether the exit code matches the case's expectation (0 unless stated). */
+function doesExitMatch(
+  expected: 'nonzero' | number | undefined,
+  code: null | number,
+): boolean {
+  if (expected === 'nonzero') {
+    return code !== 0;
+  }
+  return code === (expected ?? 0);
+}
+
 /** An indented excerpt of captured output: its start or its end. */
 function excerpt(output: Buffer, end: 'head' | 'tail'): string {
   const text = output.toString('utf8').trim();
@@ -260,24 +279,13 @@ function excerpt(output: Buffer, end: 'head' | 'tail'): string {
   return `\n    ${shown.split('\n').join('\n    ')}`;
 }
 
-/** Whether the exit code matches the case's expectation (0 unless stated). */
-function exitMatches(
-  expected: 'nonzero' | number | undefined,
-  code: null | number,
-): boolean {
-  if (expected === 'nonzero') {
-    return code !== 0;
-  }
-  return code === (expected ?? 0);
-}
-
 /** The first executable file by this name on the given PATH, or null. */
 function findOnPath(command: string, pathValue: string): null | string {
-  for (const dir of pathValue.split(delimiter)) {
-    if (dir === '') {
+  for (const directory of pathValue.split(delimiter)) {
+    if (directory === '') {
       continue;
     }
-    const candidate = join(dir, command);
+    const candidate = join(directory, command);
     if (isExecutableFile(candidate)) {
       return candidate;
     }
@@ -340,14 +348,14 @@ async function runCase(
 ): Promise<CaseResult> {
   const { name } = testCase;
   if (tree !== undefined) {
-    await materializeTree(await loadTree(context.fixturesDir, tree), cwd);
+    await materializeTree(await loadTree(context.fixturesDirectory, tree), cwd);
   }
   if (testCase.steps === undefined) {
     return runStep(name, testCase, cwd, context.env, context);
   }
-  const caseEnv = withEnv(context.env, testCase.env);
+  const caseEnvironment = withEnvironment(context.env, testCase.env);
   for (const [index, step] of testCase.steps.entries()) {
-    const result = await runStep(name, step, cwd, caseEnv, context);
+    const result = await runStep(name, step, cwd, caseEnvironment, context);
     if (result.status === 'fail') {
       const detail = result.detail ?? 'failed';
       return {
@@ -370,14 +378,14 @@ async function runInvocation(
   invocation: Invocation,
   cwd: string,
   timeoutMs: number,
-  env: NodeJS.ProcessEnv,
+  environment: NodeJS.ProcessEnv,
 ): Promise<RunOutcome> {
-  const { args: explicitArgs, inputPath, mode } = invocation;
-  const args: string[] = [solutionPath];
-  if (explicitArgs !== undefined) {
-    args.push(...explicitArgs);
+  const { args: explicitArguments, inputPath, mode } = invocation;
+  const commandArguments: string[] = [solutionPath];
+  if (explicitArguments !== undefined) {
+    commandArguments.push(...explicitArguments);
   } else if (mode === 'arg' && inputPath !== undefined) {
-    args.push(inputPath);
+    commandArguments.push(inputPath);
   }
   let input: Buffer | undefined;
   if (inputPath !== undefined) {
@@ -387,7 +395,12 @@ async function runInvocation(
       input = await readFile(inputPath);
     }
   }
-  return runProcess(command, args, { cwd, env, input, timeoutMs });
+  return runProcess(command, commandArguments, {
+    cwd,
+    env: environment,
+    input,
+    timeoutMs,
+  });
 }
 
 /** Run the solution once in `cwd`, then check the run and the tree it left. */
@@ -395,16 +408,16 @@ async function runStep(
   name: string,
   step: Step,
   cwd: string,
-  env: NodeJS.ProcessEnv,
+  environment: NodeJS.ProcessEnv,
   context: CaseContext,
 ): Promise<CaseResult> {
-  const { fixturesDir } = context;
+  const { fixturesDirectory } = context;
   const expected =
     step.expect !== undefined
-      ? await readFile(join(fixturesDir, step.expect))
+      ? await readFile(join(fixturesDirectory, step.expect))
       : undefined;
   const inputPath =
-    step.input !== undefined ? join(fixturesDir, step.input) : undefined;
+    step.input !== undefined ? join(fixturesDirectory, step.input) : undefined;
   const limit = step.timeoutMs ?? context.timeoutMs;
   const outcome = await runInvocation(
     context.command,
@@ -412,7 +425,7 @@ async function runStep(
     { args: step.args, inputPath, mode: context.mode },
     cwd,
     limit,
-    withEnv(env, step.env),
+    withEnvironment(environment, step.env),
   );
   const result = evaluate({ ...step, name }, expected, outcome, limit);
   if (result.status === 'fail' || step.expectTree === undefined) {
@@ -420,7 +433,7 @@ async function runStep(
   }
   const mismatch = await compareTree(
     cwd,
-    await loadTree(fixturesDir, step.expectTree),
+    await loadTree(fixturesDirectory, step.expectTree),
     step.ignore,
   );
   return mismatch === null

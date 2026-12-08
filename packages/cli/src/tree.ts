@@ -33,7 +33,7 @@ const MAX_LISTED = 10;
  */
 const MAX_CLEARED_PATH = 512;
 
-export interface DirEntry extends EntryBase {
+export interface DirectoryEntry extends EntryBase {
   readonly kind: 'dir';
 }
 
@@ -81,7 +81,7 @@ export interface TreeDifference {
   readonly path: string;
 }
 
-export type TreeEntry = DirEntry | FileEntry | LinkEntry | MetaEntry;
+export type TreeEntry = DirectoryEntry | FileEntry | LinkEntry | MetaEntry;
 
 /**
  * Where a tree comes from: a directory under fixtures/, with the manifest
@@ -136,12 +136,12 @@ interface Typed {
  * directory.
  */
 export async function checkFixtureTree(
-  fixturesDir: string,
+  fixturesDirectory: string,
   name: string,
   errors: string[],
 ): Promise<void> {
-  const dir = join(fixturesDir, name);
-  const stats = await lstat(dir).catch(() => null);
+  const directory = join(fixturesDirectory, name);
+  const stats = await lstat(directory).catch(() => null);
   if (stats === null) {
     errors.push(`missing fixture tree "${name}"`);
     return;
@@ -150,7 +150,7 @@ export async function checkFixtureTree(
     errors.push(`fixture tree "${name}" is not a directory`);
     return;
   }
-  const found = await walk(dir);
+  const found = await walk(directory);
   for (const [path, type] of found) {
     if (type === 'symlink') {
       errors.push(
@@ -162,7 +162,7 @@ export async function checkFixtureTree(
       );
     }
   }
-  const manifest = await readManifestFile(fixturesDir, name, errors);
+  const manifest = await readManifestFile(fixturesDirectory, name, errors);
   for (const entry of manifest ?? []) {
     checkAgainstDirectory(entry, found, manifestFile(name), errors);
   }
@@ -263,20 +263,33 @@ export function diffTrees(
   return differences;
 }
 
+/**
+ * Whether a relative path matches a glob pattern. `*` and `?` match within a
+ * path segment, `**` matches any number of whole segments, and both match
+ * names that start with a dot. Everything else matches itself.
+ */
+export function doesMatchGlob(pattern: string, path: string): boolean {
+  return doesMatchSegments(pattern.split('/'), path.split('/'));
+}
+
 /** Load a tree for grading. Its spec was validated, so a bad manifest throws. */
 export async function loadTree(
-  fixturesDir: string,
+  fixturesDirectory: string,
   source: TreeSource,
 ): Promise<Tree> {
   if ('inline' in source) {
     return { dir: null, manifest: source.inline };
   }
   const errors: string[] = [];
-  const manifest = await readManifestFile(fixturesDir, source.fixture, errors);
+  const manifest = await readManifestFile(
+    fixturesDirectory,
+    source.fixture,
+    errors,
+  );
   if (manifest === null) {
     throw new Error(errors.join('\n'));
   }
-  return { dir: join(fixturesDir, source.fixture), manifest };
+  return { dir: join(fixturesDirectory, source.fixture), manifest };
 }
 
 /** The manifest file that sits beside a fixture directory. */
@@ -285,52 +298,46 @@ export function manifestFile(name: string): string {
 }
 
 /**
- * Whether a relative path matches a glob pattern. `*` and `?` match within a
- * path segment, `**` matches any number of whole segments, and both match
- * names that start with a dot. Everything else matches itself.
- */
-export function matchesGlob(pattern: string, path: string): boolean {
-  return matchSegments(pattern.split('/'), path.split('/'));
-}
-
-/**
- * Copy a tree into `dest`, then normalize it: files get mode 644, directories
+ * Copy a tree into `destination`, then normalize it: files get mode 644, directories
  * 755, and every path DEFAULT_MTIME, unless the manifest says otherwise.
  */
-export async function materializeTree(tree: Tree, dest: string): Promise<void> {
+export async function materializeTree(
+  tree: Tree,
+  destination: string,
+): Promise<void> {
   if (tree.dir !== null) {
-    await copyDirectory(tree.dir, dest);
+    await copyDirectory(tree.dir, destination);
   }
   for (const entry of tree.manifest) {
-    await createEntry(dest, entry);
+    await createEntry(destination, entry);
   }
-  await normalize(dest, tree.manifest);
+  await normalize(destination, tree.manifest);
 }
 
 /**
  * Parse a manifest: an object mapping relative paths to entries. A path that
  * ends in "/" is a directory. A string is a file's text; an object can give a
  * file's `contents`, a link's `symlink` target, a `mode` (three octal digits),
- * and an `mtime` (UTC, to the second). With `allowMeta`, as beside a fixture
+ * and an `mtime` (UTC, to the second). With `isMetaAllowed`, as beside a fixture
  * directory, an entry may set only the mode or time of a file already there.
  */
 export function parseManifest(
   value: Readonly<Record<string, unknown>>,
   what: string,
   errors: string[],
-  allowMeta: boolean,
+  isMetaAllowed: boolean,
 ): Manifest | null {
   const entries: TreeEntry[] = [];
-  let valid = true;
+  let isValid = true;
   for (const [key, raw] of Object.entries(value)) {
-    const entry = readEntry(key, raw, what, errors, allowMeta);
+    const entry = readEntry(key, raw, what, errors, isMetaAllowed);
     if (entry === null) {
-      valid = false;
+      isValid = false;
     } else {
       entries.push(entry);
     }
   }
-  if (!valid || !checkShape(entries, what, errors)) {
+  if (!isValid || !hasValidShape(entries, what, errors)) {
     return null;
   }
   return entries.sort((a, b) => byteOrder(a.path, b.path));
@@ -452,35 +459,6 @@ function checkAgainstDirectory(
   }
 }
 
-/** Reject a path declared twice, or a path inside one that is not a directory. */
-function checkShape(
-  entries: readonly TreeEntry[],
-  what: string,
-  errors: string[],
-): boolean {
-  const kinds = new Map<string, TreeEntry['kind']>();
-  let valid = true;
-  for (const entry of entries) {
-    if (kinds.has(entry.path)) {
-      errors.push(`${what} declares ${JSON.stringify(entry.path)} twice`);
-      valid = false;
-    }
-    kinds.set(entry.path, entry.kind);
-  }
-  for (const entry of entries) {
-    for (const ancestor of ancestors(entry.path)) {
-      const kind = kinds.get(ancestor);
-      if (kind !== undefined && kind !== 'dir') {
-        errors.push(
-          `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
-        );
-        valid = false;
-      }
-    }
-  }
-  return valid;
-}
-
 /**
  * Restore the owner's access to every directory under `root`, and move each
  * directory nested past MAX_CLEARED_PATH up into a new directory at the top,
@@ -488,11 +466,11 @@ function checkShape(
  */
 async function clearTree(root: string): Promise<void> {
   const pending = [root];
-  let dir = pending.pop();
-  while (dir !== undefined) {
-    await chmod(dir, 0o700);
-    for (const name of await readdir(dir)) {
-      const path = join(dir, name);
+  let directory = pending.pop();
+  while (directory !== undefined) {
+    await chmod(directory, 0o700);
+    for (const name of await readdir(directory)) {
+      const path = join(directory, name);
       if (!(await lstat(path)).isDirectory()) {
         continue;
       }
@@ -504,14 +482,17 @@ async function clearTree(root: string): Promise<void> {
         pending.push(moved);
       }
     }
-    dir = pending.pop();
+    directory = pending.pop();
   }
 }
 
-async function copyDirectory(source: string, dest: string): Promise<void> {
+async function copyDirectory(
+  source: string,
+  destination: string,
+): Promise<void> {
   for (const entry of await readdir(source, { withFileTypes: true })) {
     const from = join(source, entry.name);
-    const to = join(dest, entry.name);
+    const to = join(destination, entry.name);
     if (entry.isDirectory()) {
       await mkdir(to, { recursive: true });
       await copyDirectory(from, to);
@@ -548,6 +529,39 @@ function depth(path: string): number {
   return path.split('/').length;
 }
 
+function doesMatchSegments(
+  pattern: readonly string[],
+  parts: readonly string[],
+): boolean {
+  const [head, ...rest] = pattern;
+  if (head === undefined) {
+    return parts.length === 0;
+  }
+  if (head === '**') {
+    for (let skip = 0; skip <= parts.length; skip += 1) {
+      if (doesMatchSegments(rest, parts.slice(skip))) {
+        return true;
+      }
+    }
+    return false;
+  }
+  const [part, ...others] = parts;
+  return (
+    part !== undefined &&
+    segmentPattern(head).test(part) &&
+    doesMatchSegments(rest, others)
+  );
+}
+
+/** Whether a link at `path` to `target` points inside the tree. */
+function doesStayInside(path: string, target: string): boolean {
+  if (target === '' || target.startsWith('/') || target.includes('\0')) {
+    return false;
+  }
+  const resolved = posix.normalize(posix.join(posix.dirname(path), target));
+  return resolved !== '..' && !resolved.startsWith('../');
+}
+
 function firstDifference(a: Buffer, b: Buffer): number {
   const length = Math.min(a.length, b.length);
   for (let index = 0; index < length; index += 1) {
@@ -562,9 +576,38 @@ function formatUtc(seconds: number): string {
   return `${new Date(seconds * 1_000).toISOString().slice(0, 19)}Z`;
 }
 
+/** Reject a path declared twice, or a path inside one that is not a directory. */
+function hasValidShape(
+  entries: readonly TreeEntry[],
+  what: string,
+  errors: string[],
+): boolean {
+  const kinds = new Map<string, TreeEntry['kind']>();
+  let isValid = true;
+  for (const entry of entries) {
+    if (kinds.has(entry.path)) {
+      errors.push(`${what} declares ${JSON.stringify(entry.path)} twice`);
+      isValid = false;
+    }
+    kinds.set(entry.path, entry.kind);
+  }
+  for (const entry of entries) {
+    for (const ancestor of ancestors(entry.path)) {
+      const kind = kinds.get(ancestor);
+      if (kind !== undefined && kind !== 'dir') {
+        errors.push(
+          `${what} ${JSON.stringify(ancestor)} is not a directory, so it cannot hold ${JSON.stringify(entry.path)}`,
+        );
+        isValid = false;
+      }
+    }
+  }
+  return isValid;
+}
+
 function isIgnored(path: string, ignore: readonly string[]): boolean {
   return [...ancestors(path), path].some((candidate) =>
-    ignore.some((pattern) => matchesGlob(pattern, candidate)),
+    ignore.some((pattern) => doesMatchGlob(pattern, candidate)),
   );
 }
 
@@ -593,30 +636,6 @@ function isTreePath(path: string): boolean {
     body
       .split('/')
       .every((part) => part !== '' && part !== '.' && part !== '..')
-  );
-}
-
-function matchSegments(
-  pattern: readonly string[],
-  parts: readonly string[],
-): boolean {
-  const [head, ...rest] = pattern;
-  if (head === undefined) {
-    return parts.length === 0;
-  }
-  if (head === '**') {
-    for (let skip = 0; skip <= parts.length; skip += 1) {
-      if (matchSegments(rest, parts.slice(skip))) {
-        return true;
-      }
-    }
-    return false;
-  }
-  const [part, ...others] = parts;
-  return (
-    part !== undefined &&
-    segmentPattern(head).test(part) &&
-    matchSegments(rest, others)
   );
 }
 
@@ -708,17 +727,17 @@ function readEntry(
   raw: unknown,
   what: string,
   errors: string[],
-  allowMeta: boolean,
+  isMetaAllowed: boolean,
 ): null | TreeEntry {
   if (!isTreePath(key)) {
     errors.push(`${what} has an invalid path ${JSON.stringify(key)}`);
     return null;
   }
   const label = `${what} ${JSON.stringify(key)}`;
-  const isDir = key.endsWith('/');
-  const path = isDir ? key.slice(0, -1) : key;
+  const isDirectory = key.endsWith('/');
+  const path = isDirectory ? key.slice(0, -1) : key;
   if (typeof raw === 'string') {
-    if (isDir) {
+    if (isDirectory) {
       errors.push(`${label} is a directory, so it cannot have contents`);
       return null;
     }
@@ -743,7 +762,7 @@ function readEntry(
     return null;
   }
   const declared = declaredMeta(mode.value, mtime.value);
-  if (isDir) {
+  if (isDirectory) {
     if (contents !== undefined || target !== undefined) {
       errors.push(
         `${label} is a directory, so it cannot have "contents" or "symlink"`,
@@ -761,7 +780,7 @@ function readEntry(
       errors.push(`${label} is a link, so it cannot have a "mode"`);
       return null;
     }
-    if (!staysInside(path, target)) {
+    if (!doesStayInside(path, target)) {
       errors.push(
         `${label} "symlink" must be a relative path that stays inside the tree`,
       );
@@ -772,7 +791,7 @@ function readEntry(
   if (contents !== undefined) {
     return { contents, kind: 'file', path, ...declared };
   }
-  if (!allowMeta) {
+  if (!isMetaAllowed) {
     errors.push(
       `${label} needs "contents" or "symlink", or a "/" at the end for a directory`,
     );
@@ -864,14 +883,14 @@ async function readFound(
 
 /** Read and parse the manifest beside a fixture directory; none is empty. */
 async function readManifestFile(
-  fixturesDir: string,
+  fixturesDirectory: string,
   name: string,
   errors: string[],
 ): Promise<Manifest | null> {
   const file = manifestFile(name);
   let raw: string;
   try {
-    raw = await readFile(join(fixturesDir, file), 'utf8');
+    raw = await readFile(join(fixturesDirectory, file), 'utf8');
   } catch (error) {
     if (isMissing(error)) {
       return [];
@@ -943,15 +962,6 @@ function shown(path: string, type: NodeType): string {
   return type === 'dir' ? `${path}/` : path;
 }
 
-/** Whether a link at `path` to `target` points inside the tree. */
-function staysInside(path: string, target: string): boolean {
-  if (target === '' || target.startsWith('/') || target.includes('\0')) {
-    return false;
-  }
-  const resolved = posix.normalize(posix.join(posix.dirname(path), target));
-  return resolved !== '..' && !resolved.startsWith('../');
-}
-
 /**
  * Every path under `root`, relative and "/"-separated, with what it holds.
  * Links are not followed. A path that matches an `ignore` pattern is left
@@ -963,10 +973,10 @@ async function walk(
 ): Promise<Map<string, NodeType>> {
   const found = new Map<string, NodeType>();
   const visit = async (relative: string): Promise<void> => {
-    const dir = relative === '' ? root : join(root, relative);
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const directory = relative === '' ? root : join(root, relative);
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
-      if (ignore.some((pattern) => matchesGlob(pattern, path))) {
+      if (ignore.some((pattern) => doesMatchGlob(pattern, path))) {
         continue;
       }
       const type = nodeType(entry);

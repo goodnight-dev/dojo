@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { resolveShell } from '../activate.ts';
-import { findRepoRoot } from '../paths.ts';
+import { findRepositoryRoot } from '../paths.ts';
 import { runProcess } from '../process.ts';
 
 const MISE_TIMEOUT_MS = 10_000;
@@ -25,7 +25,7 @@ export async function activate(argv: readonly string[]): Promise<number> {
   }
 
   const outcome = await runProcess('mise', ['activate', shell], {
-    cwd: findRepoRoot(),
+    cwd: findRepositoryRoot(),
     input: undefined,
     timeoutMs: MISE_TIMEOUT_MS,
   });

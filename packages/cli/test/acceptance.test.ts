@@ -11,7 +11,7 @@ import {
   validateAcceptance,
 } from '../src/acceptance.ts';
 
-function dir(name: string): string {
+function directory(name: string): string {
   return fileURLToPath(
     new URL(`./fixtures/acceptance/${name}`, import.meta.url),
   );
@@ -19,33 +19,33 @@ function dir(name: string): string {
 
 describe('validateAcceptance', () => {
   it('accepts a well-formed spec with present fixtures', async () => {
-    expect(await validateAcceptance(dir('good'))).toEqual([]);
+    expect(await validateAcceptance(directory('good'))).toEqual([]);
   });
 
   it('reports a missing acceptance.json', async () => {
-    const errors = await validateAcceptance(dir('does-not-exist'));
+    const errors = await validateAcceptance(directory('does-not-exist'));
     expect(errors).toEqual(['missing acceptance.json']);
   });
 
   it('rejects an unknown mode', async () => {
-    const errors = await validateAcceptance(dir('bad-mode'));
+    const errors = await validateAcceptance(directory('bad-mode'));
     expect(errors.join(' ')).toContain('mode');
   });
 
   it('rejects a case referencing a missing fixture', async () => {
-    const errors = await validateAcceptance(dir('missing-fixture'));
+    const errors = await validateAcceptance(directory('missing-fixture'));
     expect(errors.join(' ')).toContain('missing fixture');
   });
 
   it('rejects an invalid exit expectation', async () => {
-    const errors = await validateAcceptance(dir('bad-exit'));
+    const errors = await validateAcceptance(directory('bad-exit'));
     expect(errors.join(' ')).toContain('exit');
   });
 });
 
 describe('loadAcceptance', () => {
   it('returns the parsed spec for a well-formed file', async () => {
-    const { acceptance, errors } = await loadAcceptance(dir('good'));
+    const { acceptance, errors } = await loadAcceptance(directory('good'));
     expect(errors).toEqual([]);
     expect(acceptance).toEqual({
       cases: [{ expect: 'a.out', input: 'a.in', name: 'a' }],
@@ -54,7 +54,7 @@ describe('loadAcceptance', () => {
   });
 
   it('parses a case with args, exit, and stderr expectations', async () => {
-    const { acceptance, errors } = await loadAcceptance(dir('extended'));
+    const { acceptance, errors } = await loadAcceptance(directory('extended'));
     expect(errors).toEqual([]);
     expect(acceptance?.cases[1]).toEqual({
       args: [],
@@ -66,20 +66,22 @@ describe('loadAcceptance', () => {
   });
 
   it('returns a null spec when the acceptance file is missing', async () => {
-    const result = await loadAcceptance(dir('does-not-exist'));
+    const result = await loadAcceptance(directory('does-not-exist'));
     expect(result.acceptance).toBeNull();
     expect(result.errors).toEqual(['missing acceptance.json']);
   });
 
   it('returns a null spec when the mode is invalid', async () => {
-    const result = await loadAcceptance(dir('bad-mode'));
+    const result = await loadAcceptance(directory('bad-mode'));
     expect(result.acceptance).toBeNull();
   });
 });
 
 describe('loadHttpAcceptance', () => {
   it('parses a well-formed http spec with inline and fixture bodies', async () => {
-    const { acceptance, errors } = await loadHttpAcceptance(dir('http-good'));
+    const { acceptance, errors } = await loadHttpAcceptance(
+      directory('http-good'),
+    );
     expect(errors).toEqual([]);
     expect(acceptance?.readyTimeoutMs).toBe(3_000);
     expect(acceptance?.cases).toEqual([
@@ -102,33 +104,43 @@ describe('loadHttpAcceptance', () => {
 
   it('rejects a request path without a leading slash', async () => {
     const { acceptance, errors } = await loadHttpAcceptance(
-      dir('http-bad-path'),
+      directory('http-bad-path'),
     );
     expect(acceptance).toBeNull();
     expect(errors.join(' ')).toContain('request.path');
   });
 
   it('reports a missing body fixture', async () => {
-    const { errors } = await loadHttpAcceptance(dir('http-missing-fixture'));
+    const { errors } = await loadHttpAcceptance(
+      directory('http-missing-fixture'),
+    );
     expect(errors.join(' ')).toContain('missing fixture');
   });
 });
 
 describe('loadAcceptanceByKind', () => {
   it('tags a stdio spec with its kind', async () => {
-    const { acceptance } = await loadAcceptanceByKind(dir('good'), 'stdio');
+    const { acceptance } = await loadAcceptanceByKind(
+      directory('good'),
+      'stdio',
+    );
     expect(acceptance?.kind).toBe('stdio');
   });
 
   it('tags an http spec with its kind', async () => {
-    const { acceptance } = await loadAcceptanceByKind(dir('http-good'), 'http');
+    const { acceptance } = await loadAcceptanceByKind(
+      directory('http-good'),
+      'http',
+    );
     expect(acceptance?.kind).toBe('http');
   });
 
   it('validates http katas when asked for the http kind', async () => {
-    expect(await validateAcceptance(dir('http-good'), 'http')).toEqual([]);
+    expect(await validateAcceptance(directory('http-good'), 'http')).toEqual(
+      [],
+    );
     expect(
-      (await validateAcceptance(dir('http-bad-path'), 'http')).join(' '),
+      (await validateAcceptance(directory('http-bad-path'), 'http')).join(' '),
     ).toContain('request.path');
   });
 });

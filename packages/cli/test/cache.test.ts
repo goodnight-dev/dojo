@@ -11,7 +11,7 @@ import {
   parseCache,
   recordGrade,
   serializeCache,
-  stampDir,
+  stampDirectory,
   withoutEntry,
 } from '../src/cache.ts';
 
@@ -122,24 +122,24 @@ describe('parseCache', () => {
   });
 });
 
-describe('stampDir', () => {
+describe('stampDirectory', () => {
   it('stamps every file with a path relative to the attempt dir', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dojo-stamp-'));
+    const directory = mkdtempSync(join(tmpdir(), 'dojo-stamp-'));
     try {
-      mkdirSync(join(dir, 'ts'));
-      writeFileSync(join(dir, 'ts', 'solution.ts'), 'x');
-      writeFileSync(join(dir, 'cpanfile'), 'y');
+      mkdirSync(join(directory, 'ts'));
+      writeFileSync(join(directory, 'ts', 'solution.ts'), 'x');
+      writeFileSync(join(directory, 'cpanfile'), 'y');
       expect(
-        stampDir(dir)
+        stampDirectory(directory)
           .map((stamp) => stamp.path)
           .sort(),
       ).toEqual(['cpanfile', 'ts/solution.ts']);
     } finally {
-      rmSync(dir, { force: true, recursive: true });
+      rmSync(directory, { force: true, recursive: true });
     }
   });
 
   it('returns nothing for a missing directory', () => {
-    expect(stampDir(join(tmpdir(), 'dojo-missing-xyz'))).toEqual([]);
+    expect(stampDirectory(join(tmpdir(), 'dojo-missing-xyz'))).toEqual([]);
   });
 });
