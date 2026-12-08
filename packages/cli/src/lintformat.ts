@@ -5,6 +5,7 @@ import type { RunOutcome } from './process.ts';
 
 import { findRepositoryRoot } from './paths.ts';
 import { runProcess } from './process.ts';
+import { allInSequence } from './sequence.ts';
 
 const TIMEOUT_MS = 300_000;
 
@@ -94,7 +95,7 @@ export async function findTargets(root: string): Promise<Targets> {
   const pyFiles: string[] = [];
   const walk = async (directory: string): Promise<void> => {
     const entries = await readdir(directory, { withFileTypes: true });
-    for (const entry of entries) {
+    await allInSequence(entries, async (entry) => {
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         if (!EXCLUDED_DIRS.has(entry.name)) {
@@ -109,7 +110,7 @@ export async function findTargets(root: string): Promise<Targets> {
       ) {
         perlFiles.push(path.relative(root, full));
       }
-    }
+    });
   };
   await walk(root);
   return { perlFiles, pyFiles, tsProjects };
@@ -122,7 +123,7 @@ export async function runTasks(
   report: (text: string) => void,
 ): Promise<number> {
   let failed = 0;
-  for (const task of tasks) {
+  await allInSequence(tasks, async (task) => {
     const outcome = await run(task);
     const didSucceed =
       outcome.spawnError === undefined &&
@@ -143,7 +144,7 @@ export async function runTasks(
     if (!didSucceed) {
       failed += 1;
     }
-  }
+  });
   report(
     failed === 0
       ? `\nAll ${String(tasks.length)} task(s) passed.\n`

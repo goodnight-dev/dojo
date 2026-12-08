@@ -22,7 +22,7 @@ export function attemptEnvironment(
   if (!existsSync(libraryDirectory)) {
     return base;
   }
-  const existing = base.PERL5LIB;
+  const existing = base['PERL5LIB'];
   const PERL5LIB =
     existing === undefined || existing === ''
       ? libraryDirectory

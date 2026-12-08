@@ -18,6 +18,7 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
+import { allInSequence } from './sequence.ts';
 import {
   compareTree,
   loadTree,
@@ -30,7 +31,10 @@ const DEFAULT_READY_TIMEOUT_MS = 5_000;
 const READY_POLL_INTERVAL_MS = 100;
 const REQUEST_TIMEOUT_MS = 5_000;
 const SHUTDOWN_GRACE_MS = 1_000;
-const MAX_CAPTURE_BYTES = 64 * 1_024;
+/** 64 KiB, the most of a server's output a report keeps. */
+const MAX_CAPTURE_BYTES = 65_536;
+/** A case that names no status expects 200 OK. */
+const DEFAULT_STATUS = 200;
 
 export interface HttpGradeOptions {
   readonly env?: NodeJS.ProcessEnv;
@@ -120,26 +124,20 @@ export async function gradeHttpAttempt(
   let cases: readonly CaseResult[];
   try {
     const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
-    if (isReady) {
-      const results: CaseResult[] = [];
-      for (const testCase of acceptance.cases) {
-        results.push(
-          await runHttpCase(
+    cases = isReady
+      ? await allInSequence(acceptance.cases, (testCase) =>
+          runHttpCase(
             port,
             testCase,
             { cwd, fixturesDirectory },
             testCase.timeoutMs ?? requestTimeoutMs,
           ),
-        );
-      }
-      cases = results;
-    } else {
-      cases = allFail(
-        language,
-        acceptance.cases,
-        bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
-      ).cases;
-    }
+        )
+      : allFail(
+          language,
+          acceptance.cases,
+          bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
+        ).cases;
   } catch (error) {
     await shutdown(child, exit);
     await removeTreeQuietly(cwd);
@@ -289,7 +287,7 @@ async function evaluateHttp(
   actual: Buffer,
   fixturesDirectory: string,
 ): Promise<CaseResult> {
-  const status = expect.status ?? 200;
+  const status = expect.status ?? DEFAULT_STATUS;
   if (response.status !== status) {
     return {
       detail: `expected status ${String(status)}, got ${String(response.status)}`,

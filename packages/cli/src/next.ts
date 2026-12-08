@@ -1,3 +1,5 @@
+import { inSequence } from './sequence.ts';
+
 export type NextOutcome =
   | { readonly id: string; readonly kind: 'open' }
   | { readonly id: string; readonly kind: 'scaffold' }
@@ -30,12 +32,18 @@ export async function selectNext(
   isStarted: (id: string) => boolean,
   doesPass: (id: string) => Promise<boolean>,
 ): Promise<NextOutcome> {
-  for (const id of ids) {
-    if (!isStarted(id)) {
-      return { id, kind: 'scaffold' };
-    }
-    if (!(await doesPass(id))) {
-      return { id, kind: 'open' };
+  const outcomes = inSequence(
+    ids,
+    async (id): Promise<NextOutcome | undefined> => {
+      if (!isStarted(id)) {
+        return { id, kind: 'scaffold' };
+      }
+      return (await doesPass(id)) ? undefined : { id, kind: 'open' };
+    },
+  );
+  for await (const outcome of outcomes) {
+    if (outcome !== undefined) {
+      return outcome;
     }
   }
   return { kind: 'done' };

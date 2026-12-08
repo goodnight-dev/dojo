@@ -6,6 +6,7 @@ import type { CacheSession } from '../cache.ts';
 import type { Kata } from '../kata.ts';
 
 import { openCache } from '../cache.ts';
+import { USAGE_ERROR } from '../exit.ts';
 import { gradeKata } from '../grade-kata.ts';
 import { discoverKatas, loadKata } from '../kata.ts';
 import {
@@ -14,6 +15,7 @@ import {
   matDirectory,
   solutionsDirectory,
 } from '../paths.ts';
+import { allInSequence } from '../sequence.ts';
 import { miseEnvironment } from '../toolchain.ts';
 
 /** Shared context for one grade run: where attempts live, and how to report. */
@@ -78,12 +80,12 @@ async function gradeAll(run: GradeRun): Promise<number> {
         ? 'No solutions to grade.\n'
         : 'No attempts to grade; scaffold one with: dojo new <kata-id>\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
 
   let graded = 0;
   let failed = 0;
-  for (const kata of attempted) {
+  await allInSequence(attempted, async (kata) => {
     const summary = await gradeKata(
       kata,
       root,
@@ -95,14 +97,14 @@ async function gradeAll(run: GradeRun): Promise<number> {
     );
     if (summary.error !== undefined) {
       out(`${kata.id}: skipped (${summary.error})\n`);
-      continue;
+      return;
     }
     graded += summary.graded;
     failed += summary.failed;
     if (summary.graded > 0) {
       cache?.record(kata.id, summary.failed === 0);
     }
-  }
+  });
   const noun = solutions ? 'solution' : 'attempt';
   out(`\n${String(graded)} ${noun}(s) graded, ${String(failed)} failing.\n`);
   return failed > 0 ? 1 : 0;
@@ -140,7 +142,7 @@ async function gradeSingle(run: GradeRun, id: string): Promise<number> {
         ? `No solution to grade for ${id}.\n`
         : `No attempts to grade; run: dojo new ${id}\n`,
     );
-    return 2;
+    return USAGE_ERROR;
   }
   cache?.record(kata.id, summary.failed === 0);
   return summary.failed > 0 ? 1 : 0;

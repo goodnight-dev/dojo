@@ -115,31 +115,18 @@ export function buildKata(
 export async function discoverKatas(
   directory: string,
 ): Promise<readonly KataResult[]> {
-  const results: KataResult[] = [];
   const chapterNames = await listDirectories(directory);
   const chapters = chapterNames.toSorted(byCodeUnit);
-  for (const chapter of chapters) {
-    const slugNames = await listDirectories(path.join(directory, chapter));
-    const slugs = slugNames.toSorted(byCodeUnit);
-    for (const slug of slugs) {
-      const kataPath = path.join(directory, chapter, slug, 'kata.md');
-      const source = await readFileOrUndefined(kataPath);
-      if (source === undefined) {
-        results.push({
-          errors: ['missing kata.md'],
-          id: `${chapter}/${slug}`,
-          kata: undefined,
-          path: kataPath,
-        });
-        continue;
-      }
-      const base = buildKata(chapter, slug, kataPath, source);
-      results.push(
-        await withAcceptance(base, path.join(directory, chapter, slug)),
+  const byChapter = await Promise.all(
+    chapters.map(async (chapter) => {
+      const slugNames = await listDirectories(path.join(directory, chapter));
+      const slugs = slugNames.toSorted(byCodeUnit);
+      return Promise.all(
+        slugs.map((slug) => loadKataAt(directory, chapter, slug)),
       );
-    }
-  }
-  return results;
+    }),
+  );
+  return byChapter.flat();
 }
 
 export async function loadKata(
@@ -201,6 +188,26 @@ function doesCloseFence(line: string, fence: string): boolean {
  */
 function headingText(line: string): string | undefined {
   return /^##(\s.*)/su.exec(line)?.[1]?.trim();
+}
+
+/** Load and check the kata in `directory/chapter/slug`. */
+async function loadKataAt(
+  directory: string,
+  chapter: string,
+  slug: string,
+): Promise<KataResult> {
+  const kataPath = path.join(directory, chapter, slug, 'kata.md');
+  const source = await readFileOrUndefined(kataPath);
+  if (source === undefined) {
+    return {
+      errors: ['missing kata.md'],
+      id: `${chapter}/${slug}`,
+      kata: undefined,
+      path: kataPath,
+    };
+  }
+  const base = buildKata(chapter, slug, kataPath, source);
+  return withAcceptance(base, path.join(directory, chapter, slug));
 }
 
 function parseOrError(source: string): Frontmatter | string {

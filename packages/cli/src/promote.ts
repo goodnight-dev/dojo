@@ -23,26 +23,31 @@ export async function copyPromotion(
   destinationDirectory: string,
 ): Promise<PromotionResult> {
   const entries = await readdir(sourceDirectory, { withFileTypes: true });
-  const kept: string[] = [];
-  const dropped: string[] = [];
   await mkdir(destinationDirectory, { recursive: true });
-  for (const entry of entries) {
-    const source = path.join(sourceDirectory, entry.name);
-    const destination = path.join(destinationDirectory, entry.name);
-    if (entry.isDirectory()) {
-      await cp(source, destination, { recursive: true });
-      kept.push(`${entry.name}/`);
-      continue;
-    }
-    const buffer = await readFile(source);
-    if (doesCarryContent(entry.name, buffer.toString('utf8'))) {
+  const outcomes = await Promise.all(
+    entries.map(async (entry) => {
+      const source = path.join(sourceDirectory, entry.name);
+      const destination = path.join(destinationDirectory, entry.name);
+      if (entry.isDirectory()) {
+        await cp(source, destination, { recursive: true });
+        return { isKept: true, name: `${entry.name}/` };
+      }
+      const buffer = await readFile(source);
+      if (!doesCarryContent(entry.name, buffer.toString('utf8'))) {
+        return { isKept: false, name: entry.name };
+      }
       await writeFile(destination, buffer);
-      kept.push(entry.name);
-    } else {
-      dropped.push(entry.name);
-    }
-  }
-  return { dropped, kept };
+      return { isKept: true, name: entry.name };
+    }),
+  );
+  return {
+    dropped: outcomes
+      .filter((outcome) => !outcome.isKept)
+      .map((outcome) => outcome.name),
+    kept: outcomes
+      .filter((outcome) => outcome.isKept)
+      .map((outcome) => outcome.name),
+  };
 }
 
 /**

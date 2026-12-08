@@ -75,9 +75,9 @@ describe('recordGrade', () => {
   it('replaces an existing entry without mutating the input', () => {
     const before = recordGrade({}, 'x', false, 'old', EPOCH);
     const after = recordGrade(before, 'x', true, 'new', EPOCH);
-    expect(before.x?.pass).toBe(false);
-    expect(after.x?.pass).toBe(true);
-    expect(after.x?.fingerprint).toBe('new');
+    expect(before['x']?.pass).toBe(false);
+    expect(after['x']?.pass).toBe(true);
+    expect(after['x']?.fingerprint).toBe('new');
   });
 });
 

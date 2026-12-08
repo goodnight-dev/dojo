@@ -82,6 +82,27 @@ the Prettier check and the TypeScript lint, typecheck, and tests;
 lefthook also runs `pnpm run check` before every push. The scratch
 area is held to the same bar as committed code.
 
+Every rule is an error, and a finding fails the check. Among them: no
+function, sub, or module body over a cyclomatic complexity of 10, and,
+in TypeScript and Perl, no number but -1, 0, and 1 without a name (a
+constant, or the key of an object). When a rule is wrong for one
+place, break it at that site alone:
+
+- In TypeScript, an ESLint directive covers one line or one function,
+  never a file, names the rule, and says why after `--`.
+- Ruff and perlcritic cannot require a reason, so a comment beside the
+  `# noqa: <code>` or `## no critic (<policy>)` says why.
+- Performance is a reason; such an override cites the benchmark.
+
+Turning a rule off for the whole repository, or narrowing where it
+applies, is the maintainer's decision, and its reason goes in the
+config beside the rule.
+
+TypeScript code awaits nothing inside a loop. Independent work runs at
+once, with `Promise.all`; work whose order is the point, such as
+grading one case at a time, goes through `inSequence` or
+`allInSequence` in `packages/cli/src/sequence.ts`.
+
 ## Commits
 
 Commits follow

@@ -42,5 +42,11 @@ ignore = [
   "FIX002",
 ]
 
+# Cyclomatic complexity of at most 10, the cap in every language here. It is
+# Ruff's default, set so that it is plain. A rule may be broken at one site
+# only, never a file, and a comment beside the `# noqa` says why.
+[lint.mccabe]
+max-complexity = 10
+
 [format]
 docstring-code-format = true

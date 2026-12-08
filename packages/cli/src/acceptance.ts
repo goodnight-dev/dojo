@@ -5,6 +5,8 @@ import path from 'node:path';
 import type { Kind } from './kata.ts';
 import type { TreeSource } from './tree.ts';
 
+import { isComplete, withoutUndefined } from './fields.ts';
+import { allInSequence } from './sequence.ts';
 import { checkFixtureTree, readIgnore, readTreeSource } from './tree.ts';
 
 export const MODES = ['stdin', 'arg', 'fixed'] as const;
@@ -150,9 +152,30 @@ const HTTP_RESERVED_ENV = ['PORT'];
 
 const ENV_NAME = /^[A-Za-z_]\w*$/u;
 
+/** The bodies a request sends or an expectation compares: at most one. */
+interface Bodies {
+  readonly body?: string;
+  readonly bodyFixture?: string;
+}
+
+/** A case's name, its label for messages, and its keys. */
+interface CaseHead {
+  readonly label: string;
+  readonly name: string;
+  readonly record: Readonly<Record<string, unknown>>;
+}
+
 /** An optional field's parsed value; a parser returns undefined if invalid. */
 interface Optional<T> {
   readonly value: T | undefined;
+}
+
+/** How a step runs the solution, and the exit status it expects. */
+interface Run {
+  readonly args?: readonly string[];
+  readonly exit?: 'nonzero' | number;
+  readonly expect?: string;
+  readonly input?: string;
 }
 
 interface SpecRead {
@@ -179,37 +202,22 @@ export async function loadAcceptance(
     'acceptance.json',
     errors,
   );
-  const mode = readMode(spec.mode, errors);
-  const environment = readEnvironment(spec.env, '"env"', errors);
-  const tree = readTreeSource(spec.tree, '"tree"', errors);
-  const cases = readCases(spec.cases, errors);
-
-  // A mode says how a case's input reaches the solution, so only a spec with
-  // an input needs one.
-  const isModeMissing =
-    mode !== undefined &&
-    mode.value === undefined &&
-    (cases ?? []).some((testCase) => hasInput(testCase));
-  if (isModeMissing) {
-    errors.push(
-      `a case has an "input", so "mode" must be one of: ${MODES.join(', ')}`,
-    );
-  }
+  const mode = readMode(spec['mode'], errors);
+  const environment = readEnvironment(spec['env'], '"env"', errors);
+  const tree = readTreeSource(spec['tree'], '"tree"', errors);
+  const cases = readCases(spec['cases'], errors);
+  const isMissingMode = isModeMissing(mode, cases, errors);
   await checkCaseFixtures(kataDirectory, tree?.value, cases ?? [], errors);
 
+  const fields = { cases, environment, mode, tree };
   const acceptance =
-    hasOnlyKnownKeys &&
-    !isModeMissing &&
-    mode !== undefined &&
-    environment !== undefined &&
-    tree !== undefined &&
-    cases !== undefined
-      ? {
-          ...(mode.value !== undefined && { mode: mode.value }),
-          ...(environment.value !== undefined && { env: environment.value }),
-          ...(tree.value !== undefined && { tree: tree.value }),
-          cases,
-        }
+    hasOnlyKnownKeys && !isMissingMode && isComplete(fields)
+      ? withoutUndefined({
+          cases: fields.cases,
+          env: fields.environment.value,
+          mode: fields.mode.value,
+          tree: fields.tree.value,
+        })
       : undefined;
   return { acceptance, errors };
 }
@@ -260,72 +268,26 @@ export async function loadHttpAcceptance(
     'acceptance.json',
     errors,
   );
-
-  let readyTimeoutMs: number | undefined;
-  if (spec.readyTimeoutMs !== undefined) {
-    if (typeof spec.readyTimeoutMs === 'number' && spec.readyTimeoutMs > 0) {
-      readyTimeoutMs = spec.readyTimeoutMs;
-    } else {
-      errors.push('"readyTimeoutMs" must be a positive number');
-    }
-  }
-
+  const readyTimeoutMs = readReadyTimeout(spec['readyTimeoutMs'], errors);
   const environment = readEnvironment(
-    spec.env,
+    spec['env'],
     '"env"',
     errors,
     HTTP_RESERVED_ENV,
   );
-  const tree = readTreeSource(spec.tree, '"tree"', errors);
-  const cases = readHttpCases(spec.cases, errors);
-  const trees = new Set<string>();
-  const sources = [
-    tree?.value,
-    ...(cases ?? []).map((testCase) => caseTree(testCase)),
-  ];
-  for (const source of sources) {
-    if (source !== undefined && 'fixture' in source) {
-      trees.add(source.fixture);
-    }
-  }
-  await checkTrees(kataDirectory, trees, errors);
-  if (cases !== undefined) {
-    for (const entry of cases) {
-      const { expect, request } = entry;
-      if (request.bodyFixture !== undefined) {
-        await checkFixture(
-          kataDirectory,
-          entry.name,
-          request.bodyFixture,
-          false,
-          errors,
-        );
-      }
-      if (expect.bodyFixture === undefined) {
-        continue;
-      }
-      const isJson = expect.compare === 'json';
-      await checkFixture(
-        kataDirectory,
-        entry.name,
-        expect.bodyFixture,
-        isJson,
-        errors,
-      );
-    }
-  }
+  const tree = readTreeSource(spec['tree'], '"tree"', errors);
+  const cases = readHttpCases(spec['cases'], errors);
+  await checkHttpFixtures(kataDirectory, tree?.value, cases ?? [], errors);
 
+  const fields = { cases, environment, tree };
   const acceptance =
-    hasOnlyKnownKeys &&
-    environment !== undefined &&
-    tree !== undefined &&
-    cases !== undefined
-      ? {
-          cases,
-          ...(environment.value !== undefined && { env: environment.value }),
-          ...(tree.value !== undefined && { tree: tree.value }),
-          ...(readyTimeoutMs !== undefined && { readyTimeoutMs }),
-        }
+    hasOnlyKnownKeys && isComplete(fields)
+      ? withoutUndefined({
+          cases: fields.cases,
+          env: fields.environment.value,
+          readyTimeoutMs,
+          tree: fields.tree.value,
+        })
       : undefined;
   return { acceptance, errors };
 }
@@ -364,10 +326,10 @@ async function checkCaseFixtures(
     }
   };
   noteTree(specTree);
-  for (const entry of cases) {
+  await allInSequence(cases, async (entry) => {
     noteTree(entry.tree);
     const steps = entry.steps ?? [entry];
-    for (const step of steps) {
+    await allInSequence(steps, async (step) => {
       if (step.input !== undefined) {
         await checkFixture(
           kataDirectory,
@@ -388,8 +350,8 @@ async function checkCaseFixtures(
         );
       }
       noteTree(step.expectTree);
-    }
-  }
+    });
+  });
   await checkTrees(kataDirectory, trees, errors);
 }
 
@@ -417,14 +379,54 @@ async function checkFixture(
   }
 }
 
+/** Check that the fixture trees and body fixtures an http spec names exist. */
+async function checkHttpFixtures(
+  kataDirectory: string,
+  specTree: TreeSource | undefined,
+  cases: readonly HttpCase[],
+  errors: string[],
+): Promise<void> {
+  const trees = new Set<string>();
+  const sources = [specTree, ...cases.map((testCase) => caseTree(testCase))];
+  for (const source of sources) {
+    if (source !== undefined && 'fixture' in source) {
+      trees.add(source.fixture);
+    }
+  }
+  await checkTrees(kataDirectory, trees, errors);
+  await allInSequence(cases, async (entry) => {
+    const { expect, request } = entry;
+    if (request.bodyFixture !== undefined) {
+      await checkFixture(
+        kataDirectory,
+        entry.name,
+        request.bodyFixture,
+        false,
+        errors,
+      );
+    }
+    if (expect.bodyFixture === undefined) {
+      return;
+    }
+    const isJson = expect.compare === 'json';
+    await checkFixture(
+      kataDirectory,
+      entry.name,
+      expect.bodyFixture,
+      isJson,
+      errors,
+    );
+  });
+}
+
 async function checkTrees(
   kataDirectory: string,
   trees: ReadonlySet<string>,
   errors: string[],
 ): Promise<void> {
-  for (const name of trees) {
+  await allInSequence(trees, async (name) => {
     await checkFixtureTree(path.join(kataDirectory, 'fixtures'), name, errors);
-  }
+  });
 }
 
 async function doesFileExist(filePath: string): Promise<boolean> {
@@ -454,6 +456,48 @@ function hasOnlyKeys(
   return unknown.length === 0;
 }
 
+/** An "ignore" list needs an "expectTree" to apply to; report one without. */
+function hasTreeForIgnore(
+  ignore: Optional<readonly string[]>,
+  expectTree: Optional<TreeSource>,
+  label: string,
+  errors: string[],
+): boolean {
+  if (ignore.value !== undefined && expectTree.value === undefined) {
+    errors.push(`${label} "ignore" needs an "expectTree"`);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Whether an expected body can be compared as asked: a comparison needs a
+ * body to compare, and a JSON comparison an inline body that parses.
+ */
+function isComparable(
+  compare: Compare | undefined,
+  bodies: Bodies,
+  label: string,
+  errors: string[],
+): boolean {
+  if (compare === undefined) {
+    return true;
+  }
+  if (bodies.body === undefined && bodies.bodyFixture === undefined) {
+    errors.push(`${label} "expect.compare" needs a "body" or a "bodyFixture"`);
+    return false;
+  }
+  if (compare !== 'json' || bodies.body === undefined) {
+    return true;
+  }
+  const parsed = parseJsonSafely(bodies.body);
+  if (parsed.error !== undefined) {
+    errors.push(`${label} "expect.body" is not valid JSON: ${parsed.error}`);
+    return false;
+  }
+  return true;
+}
+
 function isCompare(value: string): value is Compare {
   return (COMPARES as readonly string[]).includes(value);
 }
@@ -464,6 +508,38 @@ function isExit(value: unknown): value is 'nonzero' | number {
 
 function isMode(value: string): value is Mode {
   return (MODES as readonly string[]).includes(value);
+}
+
+/**
+ * A mode says how a case's input reaches the solution, so only a spec with an
+ * input needs one; report it missing.
+ */
+function isModeMissing(
+  mode: Optional<Mode> | undefined,
+  cases: readonly AcceptanceCase[] | undefined,
+  errors: string[],
+): boolean {
+  const isMissing =
+    mode !== undefined &&
+    mode.value === undefined &&
+    (cases ?? []).some((testCase) => hasInput(testCase));
+  if (isMissing) {
+    errors.push(
+      `a case has an "input", so "mode" must be one of: ${MODES.join(', ')}`,
+    );
+  }
+  return isMissing;
+}
+
+function isOptionalInteger(value: unknown): value is number | undefined {
+  return (
+    value === undefined ||
+    (typeof value === 'number' && Number.isSafeInteger(value))
+  );
+}
+
+function isOptionalNonEmptyString(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === 'string' && value !== '');
 }
 
 function isOptionalString(value: unknown): value is string | undefined {
@@ -499,11 +575,54 @@ function parseJsonSafely(raw: string): { error?: string; value: unknown } {
   }
 }
 
+/** Read the body and body fixture of a request or an expectation. */
+function readBodies(
+  record: Readonly<Record<string, unknown>>,
+  part: 'expect' | 'request',
+  label: string,
+  errors: string[],
+): Bodies | undefined {
+  const { body, bodyFixture } = record;
+  if (!isOptionalString(body) || !isOptionalString(bodyFixture)) {
+    errors.push(
+      `${label} "${part}.body" and "${part}.bodyFixture" must be strings`,
+    );
+    return undefined;
+  }
+  if (body !== undefined && bodyFixture !== undefined) {
+    errors.push(`${label} "${part}" cannot set both "body" and "bodyFixture"`);
+    return undefined;
+  }
+  return withoutUndefined({ body, bodyFixture });
+}
+
 function readCase(
   value: unknown,
   index: number,
   errors: string[],
 ): AcceptanceCase | undefined {
+  const head = readCaseHead(value, index, CASE_KEYS, errors);
+  if (head === undefined) {
+    return undefined;
+  }
+  const { label, name, record } = head;
+  const tree = readTreeSource(record['tree'], `${label} "tree"`, errors);
+  if (record['steps'] !== undefined) {
+    return readStepsCase(record, head, tree, errors);
+  }
+  const run = readStep(record, label, errors);
+  return tree === undefined || run === undefined
+    ? undefined
+    : { name, ...withoutUndefined({ tree: tree.value }), ...run };
+}
+
+/** Check that a case is an object with a name and only the keys it may have. */
+function readCaseHead(
+  value: unknown,
+  index: number,
+  keys: readonly string[],
+  errors: string[],
+): CaseHead | undefined {
   if (!isRecord(value)) {
     errors.push(`case ${String(index)} must be an object`);
     return undefined;
@@ -511,46 +630,13 @@ function readCase(
   const { name } = value;
   const label =
     typeof name === 'string' ? `case "${name}"` : `case ${String(index)}`;
-
   if (typeof name !== 'string' || name === '') {
     errors.push(`${label} must have a non-empty string "name"`);
     return undefined;
   }
-  if (!hasOnlyKeys(value, CASE_KEYS, label, errors)) {
-    return undefined;
-  }
-  const tree = readTreeSource(value.tree, `${label} "tree"`, errors);
-  if (value.steps === undefined) {
-    const run = readStep(value, label, errors);
-    if (tree === undefined || run === undefined) {
-      return undefined;
-    }
-    return {
-      name,
-      ...(tree.value !== undefined && { tree: tree.value }),
-      ...run,
-    };
-  }
-  const stray = Object.keys(value).filter((key) => !STEPS_CASE_KEYS.has(key));
-  for (const key of stray) {
-    errors.push(`${label} has "steps", so "${key}" belongs in a step`);
-  }
-  const environment = readEnvironment(value.env, `${label} "env"`, errors);
-  const steps = readSteps(value.steps, label, errors);
-  if (
-    tree === undefined ||
-    environment === undefined ||
-    steps === undefined ||
-    stray.length > 0
-  ) {
-    return undefined;
-  }
-  return {
-    name,
-    ...(tree.value !== undefined && { tree: tree.value }),
-    ...(environment.value !== undefined && { env: environment.value }),
-    steps,
-  };
+  return hasOnlyKeys(value, keys, label, errors)
+    ? { label, name, record: value }
+    : undefined;
 }
 
 function readCases(
@@ -659,54 +745,40 @@ function readHttpCase(
   index: number,
   errors: string[],
 ): HttpCase | undefined {
-  if (!isRecord(value)) {
-    errors.push(`case ${String(index)} must be an object`);
+  const head = readCaseHead(value, index, HTTP_CASE_KEYS, errors);
+  if (head === undefined) {
     return undefined;
   }
-  const { expect, name, request } = value;
-  const label =
-    typeof name === 'string' ? `case "${name}"` : `case ${String(index)}`;
-
-  if (typeof name !== 'string' || name === '') {
-    errors.push(`${label} must have a non-empty string "name"`);
-    return undefined;
-  }
-  if (!hasOnlyKeys(value, HTTP_CASE_KEYS, label, errors)) {
-    return undefined;
-  }
-  const parsedRequest = readHttpRequest(request, label, errors);
-  const parsedExpect = readHttpExpect(expect, label, errors);
+  const { label, name, record } = head;
+  const request = readHttpRequest(record['request'], label, errors);
+  const expected = readHttpExpect(record['expect'], label, errors);
   const timeoutMs = readTimeout(
-    value.timeoutMs,
+    record['timeoutMs'],
     `${label} "timeoutMs"`,
     errors,
   );
   const expectTree = readTreeSource(
-    value.expectTree,
+    record['expectTree'],
     `${label} "expectTree"`,
     errors,
   );
-  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
+  const ignore = readIgnore(record['ignore'], `${label} "ignore"`, errors);
+  const fields = { expected, expectTree, ignore, request, timeoutMs };
   if (
-    parsedRequest === undefined ||
-    parsedExpect === undefined ||
-    timeoutMs === undefined ||
-    expectTree === undefined ||
-    ignore === undefined
+    !isComplete(fields) ||
+    !hasTreeForIgnore(fields.ignore, fields.expectTree, label, errors)
   ) {
     return undefined;
   }
-  if (ignore.value !== undefined && expectTree.value === undefined) {
-    errors.push(`${label} "ignore" needs an "expectTree"`);
-    return undefined;
-  }
   return {
-    expect: parsedExpect,
+    expect: fields.expected,
     name,
-    request: parsedRequest,
-    ...(timeoutMs.value !== undefined && { timeoutMs: timeoutMs.value }),
-    ...(expectTree.value !== undefined && { expectTree: expectTree.value }),
-    ...(ignore.value !== undefined && { ignore: ignore.value }),
+    request: fields.request,
+    ...withoutUndefined({
+      expectTree: fields.expectTree.value,
+      ignore: fields.ignore.value,
+      timeoutMs: fields.timeoutMs.value,
+    }),
   };
 }
 
@@ -744,64 +816,40 @@ function readHttpExpect(
   if (!hasOnlyKeys(value, HTTP_EXPECT_KEYS, `${label} "expect"`, errors)) {
     return undefined;
   }
-  const { body, bodyFixture, headers, status } = value;
-  if (
-    status !== undefined &&
-    (typeof status !== 'number' || !Number.isSafeInteger(status))
-  ) {
+  const { status } = value;
+  if (!isOptionalInteger(status)) {
     errors.push(`${label} "expect.status" must be an integer`);
     return undefined;
   }
-  const parsedHeaders = readHeaders(
-    headers,
+  const headers = readHeaders(
+    value['headers'],
     `${label} "expect.headers"`,
     errors,
   );
-  if (parsedHeaders === undefined) {
+  if (headers === undefined) {
     return undefined;
   }
-  if (!isOptionalString(body) || !isOptionalString(bodyFixture)) {
-    errors.push(
-      `${label} "expect.body" and "expect.bodyFixture" must be strings`,
-    );
-    return undefined;
-  }
-  if (body !== undefined && bodyFixture !== undefined) {
-    errors.push(`${label} "expect" cannot set both "body" and "bodyFixture"`);
+  const bodies = readBodies(value, 'expect', label, errors);
+  if (bodies === undefined) {
     return undefined;
   }
   const compare = readCompare(
-    value.compare,
+    value['compare'],
     `${label} "expect.compare"`,
     errors,
   );
-  if (compare === undefined) {
+  if (
+    compare === undefined ||
+    !isComparable(compare.value, bodies, label, errors)
+  ) {
     return undefined;
   }
-  if (compare.value !== undefined) {
-    if (body === undefined && bodyFixture === undefined) {
-      errors.push(
-        `${label} "expect.compare" needs a "body" or a "bodyFixture"`,
-      );
-      return undefined;
-    }
-    if (body !== undefined && compare.value === 'json') {
-      const parsed = parseJsonSafely(body);
-      if (parsed.error !== undefined) {
-        errors.push(
-          `${label} "expect.body" is not valid JSON: ${parsed.error}`,
-        );
-        return undefined;
-      }
-    }
-  }
-  return {
-    ...(status !== undefined && { status }),
-    ...(parsedHeaders.value !== undefined && { headers: parsedHeaders.value }),
-    ...(body !== undefined && { body }),
-    ...(bodyFixture !== undefined && { bodyFixture }),
-    ...(compare.value !== undefined && { compare: compare.value }),
-  };
+  return withoutUndefined({
+    ...bodies,
+    compare: compare.value,
+    headers: headers.value,
+    status,
+  });
 }
 
 function readHttpRequest(
@@ -816,39 +864,30 @@ function readHttpRequest(
   if (!hasOnlyKeys(value, HTTP_REQUEST_KEYS, `${label} "request"`, errors)) {
     return undefined;
   }
-  const { body, bodyFixture, headers, method, path: requestPath } = value;
+  const { method, path: requestPath } = value;
   if (typeof requestPath !== 'string' || !requestPath.startsWith('/')) {
     errors.push(`${label} "request.path" must be a string starting with "/"`);
     return undefined;
   }
-  if (method !== undefined && (typeof method !== 'string' || method === '')) {
+  if (!isOptionalNonEmptyString(method)) {
     errors.push(`${label} "request.method" must be a non-empty string`);
     return undefined;
   }
-  const parsedHeaders = readHeaders(
-    headers,
+  const headers = readHeaders(
+    value['headers'],
     `${label} "request.headers"`,
     errors,
   );
-  if (parsedHeaders === undefined) {
+  if (headers === undefined) {
     return undefined;
   }
-  if (!isOptionalString(body) || !isOptionalString(bodyFixture)) {
-    errors.push(
-      `${label} "request.body" and "request.bodyFixture" must be strings`,
-    );
-    return undefined;
-  }
-  if (body !== undefined && bodyFixture !== undefined) {
-    errors.push(`${label} "request" cannot set both "body" and "bodyFixture"`);
+  const bodies = readBodies(value, 'request', label, errors);
+  if (bodies === undefined) {
     return undefined;
   }
   return {
     path: requestPath,
-    ...(method !== undefined && { method }),
-    ...(parsedHeaders.value !== undefined && { headers: parsedHeaders.value }),
-    ...(body !== undefined && { body }),
-    ...(bodyFixture !== undefined && { bodyFixture }),
+    ...withoutUndefined({ ...bodies, headers: headers.value, method }),
   };
 }
 
@@ -864,6 +903,43 @@ function readMode(
   }
   errors.push(`"mode" must be one of: ${MODES.join(', ')}`);
   return undefined;
+}
+
+/** Parse the optional "readyTimeoutMs"; anything but a positive number errs. */
+function readReadyTimeout(
+  value: unknown,
+  errors: string[],
+): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value === 'number' && value > 0) {
+    return value;
+  }
+  errors.push('"readyTimeoutMs" must be a positive number');
+  return undefined;
+}
+
+/** Read how a step runs the solution: its input, arguments, and exit. */
+function readRun(
+  value: Readonly<Record<string, unknown>>,
+  label: string,
+  errors: string[],
+): Run | undefined {
+  const { args, exit, expect, input } = value;
+  if (!isOptionalString(input) || !isOptionalString(expect)) {
+    errors.push(`${label} "input" and "expect" must be strings`);
+    return undefined;
+  }
+  if (args !== undefined && !isStringArray(args)) {
+    errors.push(`${label} "args" must be an array of strings`);
+    return undefined;
+  }
+  if (exit !== undefined && !isExit(exit)) {
+    errors.push(`${label} "exit" must be a number or "nonzero"`);
+    return undefined;
+  }
+  return withoutUndefined({ args, exit, expect, input });
 }
 
 /** Read acceptance.json and check that it holds a JSON object. */
@@ -896,72 +972,58 @@ function readStep(
   label: string,
   errors: string[],
 ): Step | undefined {
-  const { args, exit, expect, input } = value;
-  if (!isOptionalString(input) || !isOptionalString(expect)) {
-    errors.push(`${label} "input" and "expect" must be strings`);
+  const run = readRun(value, label, errors);
+  if (run === undefined) {
     return undefined;
   }
-  if (args !== undefined && !isStringArray(args)) {
-    errors.push(`${label} "args" must be an array of strings`);
-    return undefined;
-  }
-  if (exit !== undefined && !isExit(exit)) {
-    errors.push(`${label} "exit" must be a number or "nonzero"`);
-    return undefined;
-  }
-  const environment = readEnvironment(value.env, `${label} "env"`, errors);
-  const compare = readCompare(value.compare, `${label} "compare"`, errors);
+  const environment = readEnvironment(value['env'], `${label} "env"`, errors);
+  const compare = readCompare(value['compare'], `${label} "compare"`, errors);
   const stdoutContains = readTexts(
-    value.stdoutContains,
+    value['stdoutContains'],
     `${label} "stdoutContains"`,
     errors,
   );
-  const stderr = readTexts(value.stderr, `${label} "stderr"`, errors);
+  const stderr = readTexts(value['stderr'], `${label} "stderr"`, errors);
   const timeoutMs = readTimeout(
-    value.timeoutMs,
+    value['timeoutMs'],
     `${label} "timeoutMs"`,
     errors,
   );
   const expectTree = readTreeSource(
-    value.expectTree,
+    value['expectTree'],
     `${label} "expectTree"`,
     errors,
   );
-  const ignore = readIgnore(value.ignore, `${label} "ignore"`, errors);
-  if (
-    environment === undefined ||
-    compare === undefined ||
-    stdoutContains === undefined ||
-    stderr === undefined ||
-    timeoutMs === undefined ||
-    expectTree === undefined ||
-    ignore === undefined
-  ) {
+  const ignore = readIgnore(value['ignore'], `${label} "ignore"`, errors);
+  const fields = {
+    compare,
+    environment,
+    expectTree,
+    ignore,
+    stderr,
+    stdoutContains,
+    timeoutMs,
+  };
+  if (!isComplete(fields)) {
     return undefined;
   }
-  if (expect === undefined && compare.value !== undefined) {
+  if (run.expect === undefined && fields.compare.value !== undefined) {
     errors.push(`${label} "compare" needs an "expect" fixture`);
     return undefined;
   }
-  if (ignore.value !== undefined && expectTree.value === undefined) {
-    errors.push(`${label} "ignore" needs an "expectTree"`);
+  if (!hasTreeForIgnore(fields.ignore, fields.expectTree, label, errors)) {
     return undefined;
   }
-  return {
-    ...(input !== undefined && { input }),
-    ...(args !== undefined && { args }),
-    ...(environment.value !== undefined && { env: environment.value }),
-    ...(expect !== undefined && { expect }),
-    ...(compare.value !== undefined && { compare: compare.value }),
-    ...(stdoutContains.value !== undefined && {
-      stdoutContains: stdoutContains.value,
-    }),
-    ...(exit !== undefined && { exit }),
-    ...(stderr.value !== undefined && { stderr: stderr.value }),
-    ...(timeoutMs.value !== undefined && { timeoutMs: timeoutMs.value }),
-    ...(expectTree.value !== undefined && { expectTree: expectTree.value }),
-    ...(ignore.value !== undefined && { ignore: ignore.value }),
-  };
+  return withoutUndefined({
+    ...run,
+    compare: fields.compare.value,
+    env: fields.environment.value,
+    expectTree: fields.expectTree.value,
+    ignore: fields.ignore.value,
+    stderr: fields.stderr.value,
+    stdoutContains: fields.stdoutContains.value,
+    timeoutMs: fields.timeoutMs.value,
+  });
 }
 
 function readSteps(
@@ -989,6 +1051,33 @@ function readSteps(
     }
   }
   return steps.length === value.length ? steps : undefined;
+}
+
+/** Read a case that runs as a list of steps, sharing one directory. */
+function readStepsCase(
+  record: Readonly<Record<string, unknown>>,
+  { label, name }: CaseHead,
+  tree: Optional<TreeSource> | undefined,
+  errors: string[],
+): AcceptanceCase | undefined {
+  const stray = Object.keys(record).filter((key) => !STEPS_CASE_KEYS.has(key));
+  for (const key of stray) {
+    errors.push(`${label} has "steps", so "${key}" belongs in a step`);
+  }
+  const environment = readEnvironment(record['env'], `${label} "env"`, errors);
+  const steps = readSteps(record['steps'], label, errors);
+  const fields = { environment, steps, tree };
+  if (!isComplete(fields) || stray.length > 0) {
+    return undefined;
+  }
+  return {
+    name,
+    steps: fields.steps,
+    ...withoutUndefined({
+      env: fields.environment.value,
+      tree: fields.tree.value,
+    }),
+  };
 }
 
 /** Parse optional required text: one non-empty string or a list of them. */

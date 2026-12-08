@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { resolveShell } from '../activate.ts';
+import { USAGE_ERROR } from '../exit.ts';
 import { findRepositoryRoot } from '../paths.ts';
 import { runProcess } from '../process.ts';
 
@@ -16,12 +17,12 @@ export async function activate(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
     args: [...argv],
   });
-  const shell = resolveShell(positionals[0], process.env.SHELL);
+  const shell = resolveShell(positionals[0], process.env['SHELL']);
   if (shell === undefined) {
     process.stderr.write(
       'Could not detect your shell. Pass one, e.g.: dojo activate zsh\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
 
   const outcome = await runProcess('mise', ['activate', shell], {

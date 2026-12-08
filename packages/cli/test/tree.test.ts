@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Tree } from '../src/tree.ts';
 
+import { allInSequence } from '../src/sequence.ts';
 import {
   checkFixtureTree,
   compareTree,
@@ -30,9 +31,22 @@ import {
   removeTree,
 } from '../src/tree.ts';
 
+const MS_PER_SECOND = 1_000;
+/** The permission bits of a mode, without the file type. */
+const PERMISSION_BITS = 0o777;
+const FILE_MODE = 0o644;
+const DIRECTORY_MODE = 0o755;
+const EXECUTABLE_MODE = 0o755;
+/** Read, write, and search for the owner alone. */
+const OWNER_ONLY = 0o700;
+/** Read and search for the owner, so nothing inside can be removed. */
+const READ_ONLY = 0o500;
+/** A value that is not a list of patterns. */
+const NOT_A_LIST = 5;
+
 /** Seconds since the epoch for a UTC time. */
 function utc(text: string): number {
-  return Date.parse(text) / 1_000;
+  return Date.parse(text) / MS_PER_SECOND;
 }
 
 describe('readTreeSource', () => {
@@ -133,18 +147,14 @@ describe('parseManifest', () => {
 
   it('accepts links that stay inside the tree, even dangling or looping', () => {
     const errors: string[] = [];
-    const manifest = parseManifest(
-      {
-        'a/self': { symlink: '.' },
-        'a/sibling': { symlink: '../b/missing.txt' },
-        'a/up': { symlink: '..' },
-      },
-      'tree',
-      errors,
-      false,
-    );
+    const links = {
+      'a/self': { symlink: '.' },
+      'a/sibling': { symlink: '../b/missing.txt' },
+      'a/up': { symlink: '..' },
+    };
+    const manifest = parseManifest(links, 'tree', errors, false);
     expect(errors).toEqual([]);
-    expect(manifest).toHaveLength(3);
+    expect(manifest).toHaveLength(Object.keys(links).length);
   });
 
   it('lets a manifest beside a directory set the time of a file in it', () => {
@@ -190,7 +200,7 @@ describe('readIgnore', () => {
     expect(errors).toEqual([]);
   });
 
-  it.each([[[]], [['/abs']], [['dir/']], [['../up']], [5]])(
+  it.each([[[]], [['/abs']], [['dir/']], [['../up']], [NOT_A_LIST]])(
     'rejects %j',
     (value) => {
       const errors: string[] = [];
@@ -245,12 +255,14 @@ async function write(
   directory: string,
   files: Readonly<Record<string, string>>,
 ): Promise<void> {
-  for (const [filePath, contents] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(directory, filePath)), {
-      recursive: true,
-    });
-    await writeFile(path.join(directory, filePath), contents);
-  }
+  await Promise.all(
+    Object.entries(files).map(async ([filePath, contents]) => {
+      await mkdir(path.dirname(path.join(directory, filePath)), {
+        recursive: true,
+      });
+      await writeFile(path.join(directory, filePath), contents);
+    }),
+  );
 }
 
 describe('trees on disk', () => {
@@ -317,16 +329,16 @@ describe('trees on disk', () => {
 
       const mode = async (entryPath: string): Promise<number> => {
         const stats = await lstat(path.join(destination, entryPath));
-        return stats.mode & 0o777;
+        return stats.mode & PERMISSION_BITS;
       };
-      expect(await mode('a.txt')).toBe(0o644);
-      expect(await mode('docs')).toBe(0o755);
-      expect(await mode('empty')).toBe(0o755);
-      expect(await mode('run.sh')).toBe(0o755);
+      expect(await mode('a.txt')).toBe(FILE_MODE);
+      expect(await mode('docs')).toBe(DIRECTORY_MODE);
+      expect(await mode('empty')).toBe(DIRECTORY_MODE);
+      expect(await mode('run.sh')).toBe(EXECUTABLE_MODE);
 
       const mtime = async (entryPath: string): Promise<number> => {
         const stats = await lstat(path.join(destination, entryPath));
-        return Math.floor(stats.mtimeMs / 1_000);
+        return Math.floor(stats.mtimeMs / MS_PER_SECOND);
       };
       expect(await mtime('a.txt')).toBe(utc('2020-01-02T03:04:05Z'));
       expect(await mtime('docs')).toBe(utc('2024-03-01T00:00:00Z'));
@@ -353,7 +365,7 @@ describe('trees on disk', () => {
         await readFile(path.join(destination, 'notes/today.txt'), 'utf8'),
       ).toBe('hi\n');
       const temporary = await lstat(path.join(destination, 'tmp'));
-      expect(temporary.mode & 0o777).toBe(0o700);
+      expect(temporary.mode & PERMISSION_BITS).toBe(OWNER_ONLY);
     });
   });
 
@@ -418,7 +430,7 @@ describe('trees on disk', () => {
         'old.txt': 'o',
         'run.sh': 'x',
       });
-      await chmod(path.join(destination, 'run.sh'), 0o644);
+      await chmod(path.join(destination, 'run.sh'), FILE_MODE);
       await utimes(
         path.join(destination, 'old.txt'),
         0,
@@ -459,16 +471,23 @@ describe('trees on disk', () => {
     });
 
     it('stops listing after ten paths', async () => {
+      const extraFiles = 13;
+      const listedPaths = 10;
       const destination = await caseDirectory();
       const files: Record<string, string> = {};
-      for (let index = 0; index < 13; index += 1) {
-        files[`f${String(index).padStart(2, '0')}.txt`] = 'x';
+      for (let index = 0; index < extraFiles; index += 1) {
+        files[
+          `f${String(index).padStart(String(extraFiles).length, '0')}.txt`
+        ] = 'x';
       }
       await write(destination, files);
       const report = await compareTree(destination, inline({}));
-      expect(report?.split('\n')).toHaveLength(12);
-      expect(report).toContain('tree does not match (13 extra)');
-      expect(report?.endsWith('  … and 3 more')).toBe(true);
+      const [summary, ...rest] = report?.split('\n') ?? [];
+      expect(summary).toBe(`tree does not match (${String(extraFiles)} extra)`);
+      expect(rest.slice(0, -1)).toHaveLength(listedPaths);
+      expect(rest.at(-1)).toBe(
+        `  … and ${String(extraFiles - listedPaths)} more`,
+      );
     });
 
     it('compares against a fixture directory and its manifest', async () => {
@@ -492,18 +511,19 @@ describe('trees on disk', () => {
       const destination = await caseDirectory();
       await write(destination, { 'locked/inner/a.txt': 'a' });
       await chmod(path.join(destination, 'locked/inner'), 0o000);
-      await chmod(path.join(destination, 'locked'), 0o500);
+      await chmod(path.join(destination, 'locked'), READ_ONLY);
       await removeTree(destination);
       await expect(lstat(destination)).rejects.toThrow();
     });
 
     it('removes a tree nested past the system path limit', async () => {
       const destination = await caseDirectory();
-      const name = 'd'.repeat(200);
+      const nameLength = 200;
+      const name = 'd'.repeat(nameLength);
       await write(destination, { [`${name}/bottom.txt`]: 'b' });
       // Nest the tree one level deeper each time by renaming at the top, so
       // that no call here needs a long path. It ends up over 6000 bytes deep.
-      for (let level = 0; level < 30; level += 1) {
+      await allInSequence(Array.from({ length: 30 }), async () => {
         await mkdir(path.join(destination, 'next'));
         await rename(
           path.join(destination, name),
@@ -513,8 +533,8 @@ describe('trees on disk', () => {
           path.join(destination, 'next'),
           path.join(destination, name),
         );
-      }
-      await chmod(path.join(destination, name, name), 0o500);
+      });
+      await chmod(path.join(destination, name, name), READ_ONLY);
       await removeTree(destination);
       await expect(lstat(destination)).rejects.toThrow();
     });

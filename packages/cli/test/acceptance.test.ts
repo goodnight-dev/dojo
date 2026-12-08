@@ -11,6 +11,11 @@ import {
   validateAcceptance,
 } from '../src/acceptance.ts';
 
+/** The readyTimeoutMs that the http-good fixture sets. */
+const FIXTURE_READY_TIMEOUT_MS = 3_000;
+/** A number, where a spec wants a value of another type. */
+const WRONG_TYPE = 2;
+
 function directory(name: string): string {
   return fileURLToPath(new URL(`fixtures/acceptance/${name}`, import.meta.url));
 }
@@ -81,7 +86,7 @@ describe('loadHttpAcceptance', () => {
       directory('http-good'),
     );
     expect(errors).toEqual([]);
-    expect(acceptance?.readyTimeoutMs).toBe(3_000);
+    expect(acceptance?.readyTimeoutMs).toBe(FIXTURE_READY_TIMEOUT_MS);
     expect(acceptance?.cases).toEqual([
       {
         expect: {
@@ -160,9 +165,11 @@ describe('case options', () => {
   ): Promise<string> {
     await mkdir(path.join(root, 'fixtures'), { recursive: true });
     await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(path.join(root, 'fixtures', name), contents);
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(([name, contents]) =>
+        writeFile(path.join(root, 'fixtures', name), contents),
+      ),
+    );
     return root;
   }
 
@@ -245,7 +252,7 @@ describe('case options', () => {
     [{ timeoutMs: 60_001 }, 'from 1 to 60000'],
     [{ stdoutContains: [] }, '"stdoutContains" must be a non-empty string'],
     [{ stdoutContains: '' }, '"stdoutContains" must be a non-empty string'],
-    [{ stderr: ['ok', 2] }, '"stderr" must be a non-empty string'],
+    [{ stderr: ['ok', WRONG_TYPE] }, '"stderr" must be a non-empty string'],
     [{ compare: 'yaml', expect: 'out.json' }, 'must be one of: bytes, json'],
     [{ compare: 'json' }, '"compare" needs an "expect" fixture'],
   ])('rejects the case option %j', async (option, message) => {
@@ -368,12 +375,14 @@ describe('trees and steps', () => {
   ): Promise<string> {
     await mkdir(path.join(root, 'fixtures'), { recursive: true });
     await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
-    for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
-        recursive: true,
-      });
-      await writeFile(path.join(root, 'fixtures', name), contents);
-    }
+    await Promise.all(
+      Object.entries(fixtures).map(async ([name, contents]) => {
+        await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
+          recursive: true,
+        });
+        await writeFile(path.join(root, 'fixtures', name), contents);
+      }),
+    );
     return root;
   }
 
@@ -487,7 +496,7 @@ describe('trees and steps', () => {
       'case "a" has "steps", so "args" belongs in a step',
     ],
     [{ name: 'a', steps: [] }, 'case "a" "steps" must be a non-empty array'],
-    [{ name: 'a', steps: [3] }, 'case "a" step 1 must be an object'],
+    [{ name: 'a', steps: [WRONG_TYPE] }, 'case "a" step 1 must be an object'],
     [
       { name: 'a', steps: [{ args: [] }, { name: 'two' }] },
       'case "a" step 2 has an unknown key "name"',

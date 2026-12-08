@@ -35,12 +35,18 @@ export default tseslint.config(
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     rules: {
+      // Cyclomatic complexity of at most 10, the cap in every language here.
+      // A rule may be broken at one site only, a line or a function, never a
+      // file or the whole repository, and the directive says why after
+      // ` -- `. Performance is a reason; such a directive cites the benchmark.
+      complexity: ['error', { max: 10, variant: 'classic' }],
       'consistent-return': 'error',
       'default-case-last': 'error',
       'default-param-last': 'error',
       eqeqeq: ['error', 'always'],
       // unicorn/logical-assignment-operators replaces this core rule.
       'logical-assignment-operators': 'off',
+      'no-await-in-loop': 'error',
       'no-caller': 'error',
       'no-console': 'error',
       'no-constructor-return': 'error',
@@ -49,6 +55,8 @@ export default tseslint.config(
       'no-implicit-coercion': 'error',
       'no-lonely-if': 'error',
       'no-loop-func': 'error',
+      // A number gets a name: a const, or the key of an object literal.
+      'no-magic-numbers': ['error', { enforceConst: true, ignore: [-1, 0, 1] }],
       // unicorn's preset turns this off for its own rule, which
       // eslint-config-prettier turns off; the core rule stays on.
       'no-nested-ternary': 'error',
@@ -123,12 +131,19 @@ export default tseslint.config(
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/method-signature-style': 'error',
       '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/no-magic-numbers': [
+        'error',
+        { enforceConst: true, ignore: [-1, 0, 1] },
+      ],
       '@typescript-eslint/no-shadow': 'error',
       '@typescript-eslint/no-unnecessary-qualifier': 'error',
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/no-useless-empty-export': 'error',
       '@typescript-eslint/prefer-readonly': 'error',
-      '@typescript-eslint/require-array-sort-compare': 'error',
+      '@typescript-eslint/require-array-sort-compare': [
+        'error',
+        { ignoreStringArrays: false },
+      ],
       '@typescript-eslint/strict-boolean-expressions': [
         'error',
         { allowNullableObject: false, allowNumber: false, allowString: false },
@@ -145,6 +160,7 @@ export default tseslint.config(
       // The typescript-eslint rules above extend these core rules.
       'consistent-return': 'off',
       'default-param-last': 'off',
+      'no-magic-numbers': 'off',
       'no-shadow': 'off',
     },
   },

@@ -21,3 +21,21 @@ allow = $! $@ $_ $/ $0
 # Postfix if/unless/while/for read cleanly in short scripts.
 [ControlStructures::ProhibitPostfixControls]
 allow = if unless while until for foreach
+
+# A number other than -1, 0, or 1 gets a name: a constant, or the key of a
+# hash. The policy's default also allows 2.
+[ValuesAndExpressions::ProhibitMagicNumbers]
+allowed_values = -1 0 1
+
+# Group the digits of every number from 1_000 up; the default starts at 10_000.
+[ValuesAndExpressions::RequireNumberSeparators]
+min_value = 1000
+
+# Cyclomatic complexity of at most 10, the cap in every language here. A
+# policy may be broken at one site only, a line or a sub, never a file, and a
+# comment beside the `## no critic` says why.
+[Subroutines::ProhibitExcessComplexity]
+max_mccabe = 10
+
+[Modules::ProhibitExcessMainComplexity]
+max_mccabe = 10

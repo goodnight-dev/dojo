@@ -12,6 +12,7 @@ import {
   isAffirmative,
   listAttempts,
 } from '../clean.ts';
+import { USAGE_ERROR } from '../exit.ts';
 import { findRepositoryRoot, matDirectory } from '../paths.ts';
 
 type Decision = 'abort' | 'proceed' | 'refuse';
@@ -115,7 +116,7 @@ function settle(decision: Exclude<Decision, 'proceed'>): number {
     process.stderr.write(
       'Refusing to delete without confirmation; re-run with --force.\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
   out('Aborted.\n');
   return 0;

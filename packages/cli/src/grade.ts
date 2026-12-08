@@ -15,6 +15,7 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { runProcess } from './process.ts';
+import { allInSequence, inSequence } from './sequence.ts';
 import {
   compareTree,
   loadTree,
@@ -196,12 +197,9 @@ export async function gradeAttempt(
     solutionPath: path.join(solutionDirectory, file),
     timeoutMs,
   };
-  const cases: CaseResult[] = [];
-  for (const testCase of acceptance.cases) {
-    cases.push(
-      await gradeCase(testCase, testCase.tree ?? acceptance.tree, context),
-    );
-  }
+  const cases = await allInSequence(acceptance.cases, (testCase) =>
+    gradeCase(testCase, testCase.tree ?? acceptance.tree, context),
+  );
   return { cases, language };
 }
 
@@ -235,7 +233,7 @@ export function runnerCommand(
   environment?: NodeJS.ProcessEnv,
 ): { readonly command: string; readonly file: string } {
   const runner = RUNNERS[language];
-  const pathValue = environment?.PATH ?? process.env.PATH ?? '';
+  const pathValue = environment?.['PATH'] ?? process.env['PATH'] ?? '';
   const command = resolveCommand(
     runner.command,
     (name) => findOnPath(name, pathValue) !== undefined,
@@ -340,7 +338,7 @@ function isExecutableFile(filePath: string): boolean {
 
 /** Whether an executable by this name is on the ambient PATH. */
 function isOnPath(command: string): boolean {
-  return findOnPath(command, process.env.PATH ?? '') !== undefined;
+  return findOnPath(command, process.env['PATH'] ?? '') !== undefined;
 }
 
 /**
@@ -361,8 +359,16 @@ async function runCase(
     return runStep(name, testCase, cwd, context.env, context);
   }
   const caseEnvironment = withEnvironment(context.env, testCase.env);
-  for (const [index, step] of testCase.steps.entries()) {
-    const result = await runStep(name, step, cwd, caseEnvironment, context);
+  // The steps share one directory, so each runs after the one before it, and
+  // the first that fails ends the case.
+  const results = inSequence(
+    testCase.steps.entries(),
+    async ([index, step]) => ({
+      index,
+      result: await runStep(name, step, cwd, caseEnvironment, context),
+    }),
+  );
+  for await (const { index, result } of results) {
     if (result.status === 'fail') {
       const detail = result.detail ?? 'failed';
       return {

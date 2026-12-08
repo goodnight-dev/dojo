@@ -3,8 +3,11 @@
 // Run: node solution.ts
 import { readFile } from 'node:fs/promises';
 
+// process.argv holds node and this script before the arguments.
+const FILENAME_INDEX = 2;
+
 async function main(): Promise<void> {
-  const filename = process.argv[2];
+  const filename = process.argv[FILENAME_INDEX];
   if (filename === undefined || filename === '') {
     process.stderr.write('Usage: node solution.ts <filename>\n');
     process.exitCode = 1;

@@ -99,21 +99,36 @@ export async function scaffoldKata(
   destinationDirectory: string,
   options: ScaffoldOptions = {},
 ): Promise<ScaffoldResult> {
-  const created: ScaffoldEntry[] = [];
-  const skipped: ScaffoldEntry[] = [];
-  for (const language of languages) {
-    const directory = path.join(destinationDirectory, language);
-    if (await doesPathExist(directory)) {
-      skipped.push({ directory, language });
-      continue;
-    }
-    await mkdir(directory, { recursive: true });
-    for (const file of scaffoldFiles(context, language, options)) {
-      await writeFile(path.join(directory, file.name), file.contents, 'utf8');
-    }
-    created.push({ directory, language });
-  }
-  return { created, skipped };
+  const outcomes = await Promise.all(
+    languages.map(async (language) => {
+      const entry = {
+        directory: path.join(destinationDirectory, language),
+        language,
+      };
+      if (await doesPathExist(entry.directory)) {
+        return { entry, isCreated: false };
+      }
+      await mkdir(entry.directory, { recursive: true });
+      await Promise.all(
+        scaffoldFiles(context, language, options).map((file) =>
+          writeFile(
+            path.join(entry.directory, file.name),
+            file.contents,
+            'utf8',
+          ),
+        ),
+      );
+      return { entry, isCreated: true };
+    }),
+  );
+  return {
+    created: outcomes
+      .filter((outcome) => outcome.isCreated)
+      .map((outcome) => outcome.entry),
+    skipped: outcomes
+      .filter((outcome) => !outcome.isCreated)
+      .map((outcome) => outcome.entry),
+  };
 }
 
 function perlFiles(
@@ -286,16 +301,18 @@ function typescriptHttpSolution(context: ScaffoldContext): string {
   return String.raw`${comment(context, '//', 'PORT=8080 node solution.ts')}
 import { createServer } from 'node:http';
 
-const port = Number(process.env.PORT);
+const port = Number(process.env['PORT']);
+const OK = 200;
+const NOT_FOUND = 404;
 
 const server = createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/') {
     // TODO: respond as the kata requires
-    response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    response.writeHead(OK, { 'content-type': 'text/plain; charset=utf-8' });
     response.end('TODO\n');
     return;
   }
-  response.writeHead(404);
+  response.writeHead(NOT_FOUND);
   response.end();
 });
 

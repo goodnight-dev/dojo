@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 
 import { resolveShell } from '../activate.ts';
 import { COMPLETION_SHELLS, completionScript } from '../completions.ts';
+import { USAGE_ERROR } from '../exit.ts';
 
 /**
  * Print a shell completion script for kata ids, for use as
@@ -13,12 +14,12 @@ export function completions(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
     args: [...argv],
   });
-  const shell = resolveShell(positionals[0], process.env.SHELL);
+  const shell = resolveShell(positionals[0], process.env['SHELL']);
   if (shell === undefined) {
     process.stderr.write(
       'Could not detect your shell. Pass one: dojo completions zsh|bash\n',
     );
-    return Promise.resolve(2);
+    return Promise.resolve(USAGE_ERROR);
   }
 
   const script = completionScript(shell);
@@ -26,7 +27,7 @@ export function completions(argv: readonly string[]): Promise<number> {
     process.stderr.write(
       `Unsupported shell "${shell}". Supported: ${COMPLETION_SHELLS.join(', ')}.\n`,
     );
-    return Promise.resolve(2);
+    return Promise.resolve(USAGE_ERROR);
   }
 
   process.stdout.write(script);

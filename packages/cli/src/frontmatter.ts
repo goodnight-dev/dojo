@@ -29,33 +29,20 @@ export function parseFrontmatter(source: string): Frontmatter {
   if (lines[0]?.trim() !== DELIMITER) {
     throw new FrontmatterError('missing opening "---" delimiter', 1);
   }
-
-  let end = -1;
-  for (let index = 1; index < lines.length; index += 1) {
-    if (lines[index]?.trim() === DELIMITER) {
-      end = index;
-      break;
-    }
-  }
+  const end = lines.findIndex(
+    (line, index) => index > 0 && line.trim() === DELIMITER,
+  );
   if (end === -1) {
     throw new FrontmatterError('missing closing "---" delimiter');
   }
 
   const data: Record<string, FrontmatterValue> = {};
   for (let index = 1; index < end; index += 1) {
-    const raw = lines[index];
-    if (raw === undefined || raw.trim() === '') {
+    const entry = splitLine(lines[index] ?? '', index + 1);
+    if (entry === undefined) {
       continue;
     }
-    const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
-    if (match === null) {
-      throw new FrontmatterError('expected "key: value"', index + 1);
-    }
-    const key = match[1];
-    const rawValue = match[2];
-    if (key === undefined || rawValue === undefined) {
-      throw new FrontmatterError('malformed line', index + 1);
-    }
+    const [key, rawValue] = entry;
     if (Object.hasOwn(data, key)) {
       throw new FrontmatterError(`duplicate key "${key}"`, index + 1);
     }
@@ -94,6 +81,25 @@ function parseValue(raw: string, line: number): FrontmatterValue {
     });
   }
   return unquote(raw);
+}
+
+/** A front-matter line's key and raw value, or undefined for a blank line. */
+function splitLine(
+  raw: string,
+  lineNumber: number,
+): [string, string] | undefined {
+  if (raw.trim() === '') {
+    return undefined;
+  }
+  const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
+  if (match === null) {
+    throw new FrontmatterError('expected "key: value"', lineNumber);
+  }
+  const [, key, rawValue] = match;
+  if (key === undefined || rawValue === undefined) {
+    throw new FrontmatterError('malformed line', lineNumber);
+  }
+  return [key, rawValue];
 }
 
 function unquote(value: string): string {
