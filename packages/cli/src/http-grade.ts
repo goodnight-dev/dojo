@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
@@ -18,7 +18,13 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
-import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
+import {
+  compareTree,
+  loadTree,
+  materializeTree,
+  removeTree,
+  removeTreeQuietly,
+} from './tree.ts';
 
 const DEFAULT_READY_TIMEOUT_MS = 5_000;
 const READY_POLL_INTERVAL_MS = 100;
@@ -62,7 +68,7 @@ export async function gradeHttpAttempt(
   options: HttpGradeOptions = {},
 ): Promise<AttemptReport> {
   const { command, file } = runnerCommand(language, options.env);
-  const solutionPath = join(attemptDirectory, file);
+  const solutionPath = path.join(attemptDirectory, file);
   if (!existsSync(solutionPath)) {
     return allFail(language, acceptance.cases, `missing ${file}`);
   }
@@ -74,7 +80,7 @@ export async function gradeHttpAttempt(
   const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
 
   const port = await allocatePort();
-  const cwd = await mkdtemp(join(tmpdir(), 'dojo-http-'));
+  const cwd = await mkdtemp(path.join(tmpdir(), 'dojo-http-'));
   if (acceptance.tree !== undefined) {
     try {
       await materializeTree(
@@ -82,7 +88,7 @@ export async function gradeHttpAttempt(
         cwd,
       );
     } catch (error) {
-      await removeTree(cwd).catch(() => undefined);
+      await removeTreeQuietly(cwd);
       throw error;
     }
   }
@@ -136,7 +142,7 @@ export async function gradeHttpAttempt(
     }
   } catch (error) {
     await shutdown(child, exit);
-    await removeTree(cwd).catch(() => undefined);
+    await removeTreeQuietly(cwd);
     throw error;
   }
   await shutdown(child, exit);
@@ -341,7 +347,7 @@ async function readBody(
   }
   return fixture === undefined
     ? undefined
-    : readFile(join(fixturesDirectory, fixture));
+    : readFile(path.join(fixturesDirectory, fixture));
 }
 
 /**

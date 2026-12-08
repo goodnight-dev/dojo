@@ -8,8 +8,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import path from 'node:path';
 
+import { byCodeUnit } from './order.ts';
 import { matDirectory, stateFile } from './paths.ts';
 
 export interface CacheEntry {
@@ -42,7 +43,7 @@ export type GradeCache = Readonly<Record<string, CacheEntry>>;
 export function fingerprint(stamps: readonly FileStamp[]): string {
   const canonical = stamps
     .map((stamp) => `${stamp.path}:${String(stamp.mtimeMs)}`)
-    .sort()
+    .toSorted(byCodeUnit)
     .join('\n');
   return createHash('sha256').update(canonical).digest('hex');
 }
@@ -64,8 +65,10 @@ export function isFresh(
 export function openCache(root: string): CacheSession {
   const file = stateFile(root);
   let cache = readCache(file);
-  const stampOf = (id: string): string =>
-    fingerprint(stampDirectory(join(matDirectory(root), id)));
+  const stampOf = (id: string): string => {
+    const attempt = path.join(matDirectory(root), id);
+    return fingerprint(stampDirectory(attempt));
+  };
   return {
     clear() {
       cache = {};
@@ -146,14 +149,15 @@ export function stampDirectory(directory: string): FileStamp[] {
   }
   const stamps: FileStamp[] = [];
   const walk = (current: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const full = join(current, entry.name);
+    const entries = readdirSync(current, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.isFile()) {
         stamps.push({
           mtimeMs: statSync(full).mtimeMs,
-          path: relative(directory, full),
+          path: path.relative(directory, full),
         });
       }
     }
@@ -164,7 +168,7 @@ export function stampDirectory(directory: string): FileStamp[] {
 
 /** Drop a kata's entry, returning a new cache (unchanged when absent). */
 export function withoutEntry(cache: GradeCache, id: string): GradeCache {
-  if (!(id in cache)) {
+  if (!Object.hasOwn(cache, id)) {
     return cache;
   }
   const next: Record<string, CacheEntry> = {};
@@ -177,15 +181,13 @@ export function withoutEntry(cache: GradeCache, id: string): GradeCache {
 }
 
 export function writeCache(file: string, cache: GradeCache): void {
-  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, serializeCache(cache));
 }
 
 function isCacheEntry(value: unknown): value is CacheEntry {
-  if (!isRecord(value)) {
-    return false;
-  }
   return (
+    isRecord(value) &&
     typeof value.pass === 'boolean' &&
     typeof value.fingerprint === 'string' &&
     typeof value.gradedAt === 'string'

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Language } from '../src/kata.ts';
@@ -108,17 +108,17 @@ describe('scaffoldFiles', () => {
   });
 });
 
-describe('scaffoldFiles (http)', () => {
-  function httpContents(language: Language, name: string): string {
-    const match = scaffoldFiles(HTTP_CONTEXT, language).find(
-      (file) => file.name === name,
-    );
-    if (match === undefined) {
-      throw new Error(`no scaffold file named "${name}" for ${language}`);
-    }
-    return match.contents;
+function httpContents(language: Language, name: string): string {
+  const match = scaffoldFiles(HTTP_CONTEXT, language).find(
+    (file) => file.name === name,
+  );
+  if (match === undefined) {
+    throw new Error(`no scaffold file named "${name}" for ${language}`);
   }
+  return match.contents;
+}
 
+describe('scaffoldFiles (http)', () => {
   it('keeps the same file names as the stdio kind', () => {
     expect(
       scaffoldFiles(HTTP_CONTEXT, 'typescript').map((f) => f.name),
@@ -158,26 +158,26 @@ describe('scaffoldFiles (http)', () => {
   });
 });
 
+function entrypoint(context: ScaffoldContext, language: Language): string {
+  const file = scaffoldFiles(context, language, { bare: true }).find(
+    (candidate) => candidate.name.startsWith('solution.'),
+  );
+  if (file === undefined) {
+    throw new Error(`no entrypoint for ${language}`);
+  }
+  return file.contents;
+}
+
+function header(prefix: string, run: string): string {
+  return [
+    `${prefix} 01-io/01-read-a-file: Read a File`,
+    `${prefix} Prompt: katas/01-io/01-read-a-file/kata.md`,
+    `${prefix} Run: ${run}`,
+    '',
+  ].join('\n');
+}
+
 describe('scaffoldFiles (bare)', () => {
-  function entrypoint(context: ScaffoldContext, language: Language): string {
-    const file = scaffoldFiles(context, language, { bare: true }).find(
-      (candidate) => candidate.name.startsWith('solution.'),
-    );
-    if (file === undefined) {
-      throw new Error(`no entrypoint for ${language}`);
-    }
-    return file.contents;
-  }
-
-  function header(prefix: string, run: string): string {
-    return [
-      `${prefix} 01-io/01-read-a-file: Read a File`,
-      `${prefix} Prompt: katas/01-io/01-read-a-file/kata.md`,
-      `${prefix} Run: ${run}`,
-      '',
-    ].join('\n');
-  }
-
   it('leaves only the header comment in each entrypoint', () => {
     expect(entrypoint(CONTEXT, 'typescript')).toBe(
       header('//', 'node solution.ts'),
@@ -215,7 +215,7 @@ describe('scaffoldKata', () => {
   let destination: string;
 
   beforeEach(async () => {
-    destination = await mkdtemp(join(tmpdir(), 'dojo-scaffold-'));
+    destination = await mkdtemp(path.join(tmpdir(), 'dojo-scaffold-'));
   });
 
   afterEach(async () => {
@@ -227,7 +227,7 @@ describe('scaffoldKata', () => {
     expect(result.created.map((entry) => entry.language)).toEqual(ALL);
     expect(result.skipped).toEqual([]);
     const solution = await readFile(
-      join(destination, 'perl', 'solution.pl'),
+      path.join(destination, 'perl', 'solution.pl'),
       'utf8',
     );
     expect(solution).toContain('use v5.42;');
@@ -236,7 +236,7 @@ describe('scaffoldKata', () => {
   it('writes bare entrypoints when asked', async () => {
     await scaffoldKata(CONTEXT, ['python'], destination, { bare: true });
     const solution = await readFile(
-      join(destination, 'python', 'solution.py'),
+      path.join(destination, 'python', 'solution.py'),
       'utf8',
     );
     expect(solution).toBe(
@@ -250,9 +250,9 @@ describe('scaffoldKata', () => {
   });
 
   it('skips an existing language directory without clobbering it', async () => {
-    await mkdir(join(destination, 'typescript'), { recursive: true });
+    await mkdir(path.join(destination, 'typescript'), { recursive: true });
     await writeFile(
-      join(destination, 'typescript', 'solution.ts'),
+      path.join(destination, 'typescript', 'solution.ts'),
       'mine',
       'utf8',
     );
@@ -268,7 +268,7 @@ describe('scaffoldKata', () => {
     ]);
 
     const kept = await readFile(
-      join(destination, 'typescript', 'solution.ts'),
+      path.join(destination, 'typescript', 'solution.ts'),
       'utf8',
     );
     expect(kept).toBe('mine');

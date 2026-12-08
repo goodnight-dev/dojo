@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -12,9 +12,7 @@ import {
 } from '../src/acceptance.ts';
 
 function directory(name: string): string {
-  return fileURLToPath(
-    new URL(`./fixtures/acceptance/${name}`, import.meta.url),
-  );
+  return fileURLToPath(new URL(`fixtures/acceptance/${name}`, import.meta.url));
 }
 
 describe('validateAcceptance', () => {
@@ -139,9 +137,8 @@ describe('loadAcceptanceByKind', () => {
     expect(await validateAcceptance(directory('http-good'), 'http')).toEqual(
       [],
     );
-    expect(
-      (await validateAcceptance(directory('http-bad-path'), 'http')).join(' '),
-    ).toContain('request.path');
+    const errors = await validateAcceptance(directory('http-bad-path'), 'http');
+    expect(errors.join(' ')).toContain('request.path');
   });
 });
 
@@ -149,7 +146,7 @@ describe('case options', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-acceptance-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-acceptance-'));
   });
 
   afterEach(async () => {
@@ -161,10 +158,10 @@ describe('case options', () => {
     spec: unknown,
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<string> {
-    await mkdir(join(root, 'fixtures'), { recursive: true });
-    await writeFile(join(root, 'acceptance.json'), JSON.stringify(spec));
+    await mkdir(path.join(root, 'fixtures'), { recursive: true });
+    await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
     for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(join(root, 'fixtures', name), contents);
+      await writeFile(path.join(root, 'fixtures', name), contents);
     }
     return root;
   }
@@ -194,6 +191,7 @@ describe('case options', () => {
               stderr: ['tool', 'unknown'],
             },
           ],
+
           env: { APP_HOME: null },
           mode: 'arg',
         },
@@ -218,6 +216,7 @@ describe('case options', () => {
         },
         { args: ['-x'], exit: 2, name: 'bad', stderr: ['tool', 'unknown'] },
       ],
+
       env: { APP_HOME: null },
       mode: 'arg',
     });
@@ -283,6 +282,7 @@ describe('case options', () => {
             timeoutMs: 500,
           },
         ],
+
         env: { GREETING: 'hi', HOME: null },
       }),
     );
@@ -296,6 +296,7 @@ describe('case options', () => {
           timeoutMs: 500,
         },
       ],
+
       env: { GREETING: 'hi', HOME: null },
     });
   });
@@ -349,7 +350,7 @@ describe('trees and steps', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-acceptance-trees-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-acceptance-trees-'));
   });
 
   afterEach(async () => {
@@ -361,11 +362,13 @@ describe('trees and steps', () => {
     spec: unknown,
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<string> {
-    await mkdir(join(root, 'fixtures'), { recursive: true });
-    await writeFile(join(root, 'acceptance.json'), JSON.stringify(spec));
+    await mkdir(path.join(root, 'fixtures'), { recursive: true });
+    await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
     for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(dirname(join(root, 'fixtures', name)), { recursive: true });
-      await writeFile(join(root, 'fixtures', name), contents);
+      await mkdir(path.dirname(path.join(root, 'fixtures', name)), {
+        recursive: true,
+      });
+      await writeFile(path.join(root, 'fixtures', name), contents);
     }
     return root;
   }

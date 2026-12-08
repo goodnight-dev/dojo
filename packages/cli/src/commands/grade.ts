@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { CacheSession } from '../cache.ts';
@@ -68,7 +68,9 @@ async function gradeAll(run: GradeRun): Promise<number> {
   const attempted = results
     .map((result) => result.kata)
     .filter((kata): kata is Kata => kata !== undefined)
-    .filter((kata) => existsSync(join(attemptsRoot, kata.chapter, kata.slug)));
+    .filter((kata) =>
+      existsSync(path.join(attemptsRoot, kata.chapter, kata.slug)),
+    );
 
   if (attempted.length === 0) {
     process.stderr.write(

@@ -7,9 +7,10 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { byCodeUnit } from '../src/order.ts';
 import { copyPromotion, doesCarryContent } from '../src/promote.ts';
 
 describe('doesCarryContent', () => {
@@ -61,7 +62,7 @@ describe('copyPromotion', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-promote-test-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-promote-test-'));
   });
 
   afterEach(async () => {
@@ -69,37 +70,37 @@ describe('copyPromotion', () => {
   });
 
   it('copies the entrypoint and drops an empty manifest', async () => {
-    const source = join(root, 'perl');
-    const destination = join(root, 'out', 'perl');
+    const source = path.join(root, 'perl');
+    const destination = path.join(root, 'out', 'perl');
     await mkdir(source, { recursive: true });
-    await writeFile(join(source, 'solution.pl'), "say 'hi';\n", 'utf8');
-    await writeFile(join(source, 'cpanfile'), '# no deps\n', 'utf8');
+    await writeFile(path.join(source, 'solution.pl'), "say 'hi';\n", 'utf8');
+    await writeFile(path.join(source, 'cpanfile'), '# no deps\n', 'utf8');
 
     const result = await copyPromotion(source, destination);
 
     expect(result.kept).toEqual(['solution.pl']);
     expect(result.dropped).toEqual(['cpanfile']);
     expect(await readdir(destination)).toEqual(['solution.pl']);
-    expect(await readFile(join(destination, 'solution.pl'), 'utf8')).toBe(
+    expect(await readFile(path.join(destination, 'solution.pl'), 'utf8')).toBe(
       "say 'hi';\n",
     );
   });
 
   it('keeps load-bearing typescript config', async () => {
-    const source = join(root, 'typescript');
-    const destination = join(root, 'out', 'typescript');
+    const source = path.join(root, 'typescript');
+    const destination = path.join(root, 'out', 'typescript');
     await mkdir(source, { recursive: true });
-    await writeFile(join(source, 'solution.ts'), 'export {};\n', 'utf8');
+    await writeFile(path.join(source, 'solution.ts'), 'export {};\n', 'utf8');
     await writeFile(
-      join(source, 'package.json'),
+      path.join(source, 'package.json'),
       '{"type":"module"}\n',
       'utf8',
     );
-    await writeFile(join(source, 'tsconfig.json'), '{}\n', 'utf8');
+    await writeFile(path.join(source, 'tsconfig.json'), '{}\n', 'utf8');
 
     const result = await copyPromotion(source, destination);
 
-    expect([...result.kept].sort()).toEqual([
+    expect(result.kept.toSorted(byCodeUnit)).toEqual([
       'package.json',
       'solution.ts',
       'tsconfig.json',

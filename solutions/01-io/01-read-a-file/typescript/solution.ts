@@ -9,7 +9,7 @@ async function main(): Promise<void> {
     process.stdout.write(fileContents);
   } catch (error) {
     process.stderr.write(`Error reading file: ${String(error)}\n`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

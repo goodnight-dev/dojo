@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadAcceptanceByKind } from '../acceptance.ts';
@@ -46,7 +46,11 @@ export async function promote(argv: readonly string[]): Promise<number> {
   }
 
   const { kata } = result;
-  const kataDirectory = join(katasDirectory(root), kata.chapter, kata.slug);
+  const kataDirectory = path.join(
+    katasDirectory(root),
+    kata.chapter,
+    kata.slug,
+  );
   const { acceptance, errors } = await loadAcceptanceByKind(
     kataDirectory,
     kata.meta.kind,
@@ -66,7 +70,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const fixturesDirectory = join(kataDirectory, 'fixtures');
+  const fixturesDirectory = path.join(kataDirectory, 'fixtures');
   const toolchainEnvironment = await miseEnvironment(root);
   const isExplicit = requested.length > 0;
   const isForced = values.force ?? false;
@@ -75,7 +79,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
   let failed = 0;
   for (const language of selection.languages) {
     const out = process.stdout;
-    const attemptDirectory = join(
+    const attemptDirectory = path.join(
       matDirectory(root),
       kata.chapter,
       kata.slug,
@@ -113,13 +117,13 @@ export async function promote(argv: readonly string[]): Promise<number> {
       continue;
     }
 
-    const destinationDirectory = join(
+    const destinationDirectory = path.join(
       solutionsDirectory(root),
       kata.chapter,
       kata.slug,
       language,
     );
-    if (existsSync(destinationDirectory) && !isForced) {
+    if (!isForced && existsSync(destinationDirectory)) {
       out.write(
         `${id}  ${language}\n  already in solutions (use --force to overwrite) - skipped\n`,
       );

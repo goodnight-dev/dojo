@@ -1,6 +1,6 @@
 import { kebabCase } from '@goodnight-dev/string';
 import { access, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { Kind, Language } from './kata.ts';
 
@@ -102,14 +102,14 @@ export async function scaffoldKata(
   const created: ScaffoldEntry[] = [];
   const skipped: ScaffoldEntry[] = [];
   for (const language of languages) {
-    const directory = join(destinationDirectory, language);
+    const directory = path.join(destinationDirectory, language);
     if (await doesPathExist(directory)) {
       skipped.push({ directory, language });
       continue;
     }
     await mkdir(directory, { recursive: true });
     for (const file of scaffoldFiles(context, language, options)) {
-      await writeFile(join(directory, file.name), file.contents, 'utf8');
+      await writeFile(path.join(directory, file.name), file.contents, 'utf8');
     }
     created.push({ directory, language });
   }
@@ -284,15 +284,15 @@ import { createServer } from 'node:http';
 
 const port = Number(process.env.PORT);
 
-const server = createServer((req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
+const server = createServer((request, response) => {
+  if (request.method === 'GET' && request.url === '/') {
     // TODO: respond as the kata requires
-    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('TODO\\n');
+    response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end('TODO\\n');
     return;
   }
-  res.writeHead(404);
-  res.end();
+  response.writeHead(404);
+  response.end();
 });
 
 server.listen(port, '127.0.0.1');
@@ -332,9 +332,9 @@ function comment(
     .join('\n');
 }
 
-async function doesPathExist(path: string): Promise<boolean> {
+async function doesPathExist(filePath: string): Promise<boolean> {
   try {
-    await access(path);
+    await access(filePath);
     return true;
   } catch {
     return false;

@@ -1,4 +1,4 @@
-import { join, relative } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadKata } from '../kata.ts';
@@ -44,7 +44,7 @@ export async function create(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const destinationDirectory = join(
+  const destinationDirectory = path.join(
     matDirectory(root),
     kata.chapter,
     kata.slug,
@@ -57,11 +57,11 @@ export async function create(argv: readonly string[]): Promise<number> {
   );
 
   for (const entry of created) {
-    process.stdout.write(`created ${relative(root, entry.directory)}\n`);
+    process.stdout.write(`created ${path.relative(root, entry.directory)}\n`);
   }
   for (const entry of skipped) {
     process.stdout.write(
-      `skipped ${relative(root, entry.directory)} (exists)\n`,
+      `skipped ${path.relative(root, entry.directory)} (exists)\n`,
     );
   }
   if (created.length === 0) {

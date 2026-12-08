@@ -1,10 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 
 import { validateAcceptance } from './acceptance.ts';
 import { parseFrontmatter } from './frontmatter.ts';
+import { byCodeUnit } from './order.ts';
 
 export const KINDS = ['stdio', 'http'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -65,7 +66,7 @@ export interface KataResult {
 export function buildKata(
   chapter: string,
   slug: string,
-  path: string,
+  kataPath: string,
   source: string,
 ): KataResult {
   const id = `${chapter}/${slug}`;
@@ -81,7 +82,7 @@ export function buildKata(
   const parsed = parseOrError(source);
   if (typeof parsed === 'string') {
     errors.push(parsed);
-    return { errors, id, kata: undefined, path };
+    return { errors, id, kata: undefined, path: kataPath };
   }
 
   const meta = validateMeta(parsed.data, errors);
@@ -93,13 +94,21 @@ export function buildKata(
   }
 
   if (meta === undefined || errors.length > 0) {
-    return { errors, id, kata: undefined, path };
+    return { errors, id, kata: undefined, path: kataPath };
   }
   return {
     errors,
     id,
-    kata: { body: parsed.body, chapter, id, meta, path, sections, slug },
-    path,
+    kata: {
+      body: parsed.body,
+      chapter,
+      id,
+      meta,
+      path: kataPath,
+      sections,
+      slug,
+    },
+    path: kataPath,
   };
 }
 
@@ -107,11 +116,13 @@ export async function discoverKatas(
   directory: string,
 ): Promise<readonly KataResult[]> {
   const results: KataResult[] = [];
-  const chapters = [...(await listDirectories(directory))].sort();
+  const chapterNames = await listDirectories(directory);
+  const chapters = chapterNames.toSorted(byCodeUnit);
   for (const chapter of chapters) {
-    const slugs = [...(await listDirectories(join(directory, chapter)))].sort();
+    const slugNames = await listDirectories(path.join(directory, chapter));
+    const slugs = slugNames.toSorted(byCodeUnit);
     for (const slug of slugs) {
-      const kataPath = join(directory, chapter, slug, 'kata.md');
+      const kataPath = path.join(directory, chapter, slug, 'kata.md');
       const source = await readFileOrUndefined(kataPath);
       if (source === undefined) {
         results.push({
@@ -123,7 +134,9 @@ export async function discoverKatas(
         continue;
       }
       const base = buildKata(chapter, slug, kataPath, source);
-      results.push(await withAcceptance(base, join(directory, chapter, slug)));
+      results.push(
+        await withAcceptance(base, path.join(directory, chapter, slug)),
+      );
     }
   }
   return results;
@@ -371,9 +384,11 @@ async function listDirectories(directory: string): Promise<readonly string[]> {
   }
 }
 
-async function readFileOrUndefined(path: string): Promise<string | undefined> {
+async function readFileOrUndefined(
+  filePath: string,
+): Promise<string | undefined> {
   try {
-    return await readFile(path, 'utf8');
+    return await readFile(filePath, 'utf8');
   } catch {
     return undefined;
   }

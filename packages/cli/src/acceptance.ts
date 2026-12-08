@@ -1,6 +1,6 @@
 import { isRecord } from '@goodnight-dev/predicate';
 import { access, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { Kind } from './kata.ts';
 import type { TreeSource } from './tree.ts';
@@ -189,7 +189,7 @@ export async function loadAcceptance(
   const isModeMissing =
     mode !== undefined &&
     mode.value === undefined &&
-    (cases ?? []).some(hasInput);
+    (cases ?? []).some((testCase) => hasInput(testCase));
   if (isModeMissing) {
     errors.push(
       `a case has an "input", so "mode" must be one of: ${MODES.join(', ')}`,
@@ -281,7 +281,11 @@ export async function loadHttpAcceptance(
   const tree = readTreeSource(spec.tree, '"tree"', errors);
   const cases = readHttpCases(spec.cases, errors);
   const trees = new Set<string>();
-  for (const source of [tree?.value, ...(cases ?? []).map(caseTree)]) {
+  const sources = [
+    tree?.value,
+    ...(cases ?? []).map((testCase) => caseTree(testCase)),
+  ];
+  for (const source of sources) {
     if (source !== undefined && 'fixture' in source) {
       trees.add(source.fixture);
     }
@@ -299,16 +303,17 @@ export async function loadHttpAcceptance(
           errors,
         );
       }
-      if (expect.bodyFixture !== undefined) {
-        const isJson = expect.compare === 'json';
-        await checkFixture(
-          kataDirectory,
-          entry.name,
-          expect.bodyFixture,
-          isJson,
-          errors,
-        );
+      if (expect.bodyFixture === undefined) {
+        continue;
       }
+      const isJson = expect.compare === 'json';
+      await checkFixture(
+        kataDirectory,
+        entry.name,
+        expect.bodyFixture,
+        isJson,
+        errors,
+      );
     }
   }
 
@@ -338,7 +343,8 @@ export async function validateAcceptance(
   kataDirectory: string,
   kind: Kind = 'stdio',
 ): Promise<string[]> {
-  return [...(await loadAcceptanceByKind(kataDirectory, kind)).errors];
+  const { errors } = await loadAcceptanceByKind(kataDirectory, kind);
+  return [...errors];
 }
 
 function caseTree(entry: HttpCase): TreeSource | undefined {
@@ -364,7 +370,8 @@ async function checkCaseFixtures(
   noteTree(specTree);
   for (const entry of cases) {
     noteTree(entry.tree);
-    for (const step of entry.steps ?? [entry]) {
+    const steps = entry.steps ?? [entry];
+    for (const step of steps) {
       if (step.input !== undefined) {
         await checkFixture(
           kataDirectory,
@@ -398,15 +405,15 @@ async function checkFixture(
   isJson: boolean,
   errors: string[],
 ): Promise<void> {
-  const path = join(kataDirectory, 'fixtures', file);
-  if (!(await doesFileExist(path))) {
+  const fixturePath = path.join(kataDirectory, 'fixtures', file);
+  if (!(await doesFileExist(fixturePath))) {
     errors.push(`case "${caseName}": missing fixture "${file}"`);
     return;
   }
   if (!isJson) {
     return;
   }
-  const parsed = parseJsonSafely(await readFile(path, 'utf8'));
+  const parsed = parseJsonSafely(await readFile(fixturePath, 'utf8'));
   if (parsed.error !== undefined) {
     errors.push(
       `case "${caseName}": fixture "${file}" is not valid JSON: ${parsed.error}`,
@@ -420,13 +427,13 @@ async function checkTrees(
   errors: string[],
 ): Promise<void> {
   for (const name of trees) {
-    await checkFixtureTree(join(kataDirectory, 'fixtures'), name, errors);
+    await checkFixtureTree(path.join(kataDirectory, 'fixtures'), name, errors);
   }
 }
 
-async function doesFileExist(path: string): Promise<boolean> {
+async function doesFileExist(filePath: string): Promise<boolean> {
   try {
-    await access(path);
+    await access(filePath);
     return true;
   } catch {
     return false;
@@ -537,10 +544,10 @@ function readCase(
   const environment = readEnvironment(value.env, `${label} "env"`, errors);
   const steps = readSteps(value.steps, label, errors);
   if (
-    stray.length > 0 ||
     tree === undefined ||
     environment === undefined ||
-    steps === undefined
+    steps === undefined ||
+    stray.length > 0
   ) {
     return undefined;
   }
@@ -627,9 +634,11 @@ function readEnvironment(
   return isValid ? { value: environment } : undefined;
 }
 
-async function readFileOrUndefined(path: string): Promise<string | undefined> {
+async function readFileOrUndefined(
+  filePath: string,
+): Promise<string | undefined> {
   try {
-    return await readFile(path, 'utf8');
+    return await readFile(filePath, 'utf8');
   } catch {
     return undefined;
   }
@@ -744,7 +753,7 @@ function readHttpExpect(
   const { body, bodyFixture, headers, status } = value;
   if (
     status !== undefined &&
-    (typeof status !== 'number' || !Number.isInteger(status))
+    (typeof status !== 'number' || !Number.isSafeInteger(status))
   ) {
     errors.push(`${label} "expect.status" must be an integer`);
     return undefined;
@@ -782,7 +791,7 @@ function readHttpExpect(
       );
       return undefined;
     }
-    if (compare.value === 'json' && body !== undefined) {
+    if (body !== undefined && compare.value === 'json') {
       const parsed = parseJsonSafely(body);
       if (parsed.error !== undefined) {
         errors.push(
@@ -815,8 +824,8 @@ function readHttpRequest(
   if (!hasOnlyKeys(value, HTTP_REQUEST_KEYS, `${label} "request"`, errors)) {
     return undefined;
   }
-  const { body, bodyFixture, headers, method, path } = value;
-  if (typeof path !== 'string' || !path.startsWith('/')) {
+  const { body, bodyFixture, headers, method, path: requestPath } = value;
+  if (typeof requestPath !== 'string' || !requestPath.startsWith('/')) {
     errors.push(`${label} "request.path" must be a string starting with "/"`);
     return undefined;
   }
@@ -843,7 +852,7 @@ function readHttpRequest(
     return undefined;
   }
   return {
-    path,
+    path: requestPath,
     ...(method !== undefined ? { method } : {}),
     ...(parsedHeaders.value !== undefined
       ? { headers: parsedHeaders.value }
@@ -869,7 +878,9 @@ function readMode(
 
 /** Read acceptance.json and check that it holds a JSON object. */
 async function readSpec(kataDirectory: string): Promise<SpecRead> {
-  const raw = await readFileOrUndefined(join(kataDirectory, 'acceptance.json'));
+  const raw = await readFileOrUndefined(
+    path.join(kataDirectory, 'acceptance.json'),
+  );
   if (raw === undefined) {
     return { errors: ['missing acceptance.json'], spec: undefined };
   }
@@ -938,7 +949,7 @@ function readStep(
   ) {
     return undefined;
   }
-  if (compare.value !== undefined && expect === undefined) {
+  if (expect === undefined && compare.value !== undefined) {
     errors.push(`${label} "compare" needs an "expect" fixture`);
     return undefined;
   }
@@ -1022,7 +1033,7 @@ function readTimeout(
   }
   if (
     typeof value === 'number' &&
-    Number.isInteger(value) &&
+    Number.isSafeInteger(value) &&
     value > 0 &&
     value <= MAX_TIMEOUT_MS
   ) {

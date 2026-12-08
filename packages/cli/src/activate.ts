@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import path from 'node:path';
 
 /**
  * Choose the shell to emit an activation script for. An explicit argument wins;
@@ -13,7 +13,7 @@ export function resolveShell(
     return explicit;
   }
   if (shellEnvironment !== undefined && shellEnvironment !== '') {
-    return basename(shellEnvironment);
+    return path.basename(shellEnvironment);
   }
   return undefined;
 }

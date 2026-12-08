@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -29,6 +29,7 @@ describe('withEnvironment', () => {
     const environment = withEnvironment(base, {
       ADD: 'added',
       CHANGE: 'changed',
+
       DROP: null,
     });
     expect(environment).toEqual({ ADD: 'added', CHANGE: 'changed', KEEP: '1' });
@@ -54,7 +55,7 @@ describe('attemptEnvironment', () => {
   });
 
   it('leaves perl unchanged when no kata-local lib exists', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'dojo-perlenv-'));
+    const directory = await mkdtemp(path.join(tmpdir(), 'dojo-perlenv-'));
     try {
       const base: NodeJS.ProcessEnv = { PORT: '1' };
       expect(attemptEnvironment('perl', directory, base)).toBe(base);
@@ -64,14 +65,14 @@ describe('attemptEnvironment', () => {
   });
 
   it('prepends a kata-local perl lib to PERL5LIB', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'dojo-perlenv-'));
+    const directory = await mkdtemp(path.join(tmpdir(), 'dojo-perlenv-'));
     try {
-      const library = join(directory, 'local', 'lib', 'perl5');
+      const library = path.join(directory, 'local', 'lib', 'perl5');
       await mkdir(library, { recursive: true });
       const result = attemptEnvironment('perl', directory, {
         PERL5LIB: '/existing',
       });
-      expect(result.PERL5LIB).toBe(`${library}${delimiter}/existing`);
+      expect(result.PERL5LIB).toBe(`${library}${path.delimiter}/existing`);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

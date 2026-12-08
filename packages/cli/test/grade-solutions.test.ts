@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Kata } from '../src/kata.ts';
@@ -55,23 +55,30 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
   let kata: Kata;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-grade-solutions-'));
-    const kataDirectory = join(root, 'katas', '01-sample', '01-valid');
-    await mkdir(join(kataDirectory, 'fixtures'), { recursive: true });
-    await writeFile(join(kataDirectory, 'kata.md'), KATA_MD, 'utf8');
-    await writeFile(join(kataDirectory, 'acceptance.json'), ACCEPTANCE, 'utf8');
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-grade-solutions-'));
+    const kataDirectory = path.join(root, 'katas', '01-sample', '01-valid');
+    await mkdir(path.join(kataDirectory, 'fixtures'), { recursive: true });
+    await writeFile(path.join(kataDirectory, 'kata.md'), KATA_MD, 'utf8');
     await writeFile(
-      join(kataDirectory, 'fixtures', 'basic.in'),
+      path.join(kataDirectory, 'acceptance.json'),
+      ACCEPTANCE,
+      'utf8',
+    );
+    await writeFile(
+      path.join(kataDirectory, 'fixtures', 'basic.in'),
       'hi\n',
       'utf8',
     );
     await writeFile(
-      join(kataDirectory, 'fixtures', 'basic.out'),
+      path.join(kataDirectory, 'fixtures', 'basic.out'),
       'hi\n',
       'utf8',
     );
 
-    const result = await loadKata(join(root, 'katas'), '01-sample/01-valid');
+    const result = await loadKata(
+      path.join(root, 'katas'),
+      '01-sample/01-valid',
+    );
     const loaded = result?.kata;
     if (loaded === undefined) {
       throw new Error('fixture kata failed to load');
@@ -83,19 +90,29 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
     await rm(root, { force: true, recursive: true });
   });
 
-  async function writeTsAttempt(base: string): Promise<void> {
-    const directory = join(root, base, '01-sample', '01-valid', 'typescript');
+  async function writeTsSolution(): Promise<void> {
+    const directory = path.join(
+      root,
+      'solutions',
+      '01-sample',
+      '01-valid',
+      'typescript',
+    );
     await mkdir(directory, { recursive: true });
     await writeFile(
-      join(directory, 'package.json'),
+      path.join(directory, 'package.json'),
       '{"type":"module"}\n',
       'utf8',
     );
-    await writeFile(join(directory, 'solution.ts'), STDIN_SOLUTION, 'utf8');
+    await writeFile(
+      path.join(directory, 'solution.ts'),
+      STDIN_SOLUTION,
+      'utf8',
+    );
   }
 
   it('grades a canonical solution under the solutions dir', async () => {
-    await writeTsAttempt('solutions');
+    await writeTsSolution();
     const lines: string[] = [];
     const summary = await gradeKata(
       kata,
@@ -106,14 +123,14 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
         lines.push(text);
       },
       true,
-      join(root, 'solutions'),
+      path.join(root, 'solutions'),
     );
     expect(summary).toEqual({ failed: 0, graded: 1 });
     expect(lines.join('')).toContain('PASS  basic');
   });
 
   it('defaults to the mat dir, ignoring the solutions tree', async () => {
-    await writeTsAttempt('solutions');
+    await writeTsSolution();
     const lines: string[] = [];
     const summary = await gradeKata(
       kata,

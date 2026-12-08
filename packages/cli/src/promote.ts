@@ -1,5 +1,5 @@
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 
 const ALWAYS_KEEP = new Set([
   'package.json',
@@ -27,8 +27,8 @@ export async function copyPromotion(
   const dropped: string[] = [];
   await mkdir(destinationDirectory, { recursive: true });
   for (const entry of entries) {
-    const source = join(sourceDirectory, entry.name);
-    const destination = join(destinationDirectory, entry.name);
+    const source = path.join(sourceDirectory, entry.name);
+    const destination = path.join(destinationDirectory, entry.name);
     if (entry.isDirectory()) {
       await cp(source, destination, { recursive: true });
       kept.push(`${entry.name}/`);
@@ -71,9 +71,6 @@ function hasCpanfileRequires(contents: string): boolean {
 
 function hasPyprojectDependencies(contents: string): boolean {
   const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
-  if (match === null) {
-    // Not the scaffold shape; keep it rather than guess what it declares.
-    return true;
-  }
-  return /["']/u.test(match[1] ?? '');
+  // Not the scaffold shape? Keep it rather than guess what it declares.
+  return match === null || /["']/u.test(match[1] ?? '');
 }

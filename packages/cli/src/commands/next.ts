@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { Kata } from '../kata.ts';
@@ -14,8 +14,13 @@ import { miseEnvironment } from '../toolchain.ts';
 
 type Writer = (text: string) => void;
 
-// next only needs pass/fail, so the per-case grade report is discarded.
-const silent: Writer = () => undefined;
+const out: Writer = (text) => {
+  process.stdout.write(text);
+};
+
+const silent: Writer = () => {
+  // next only needs pass/fail, so the per-case grade report is discarded.
+};
 
 /**
  * Point at the next kata to work on. By default, walk katas in order and stop
@@ -31,9 +36,6 @@ export async function next(argv: readonly string[]): Promise<number> {
   });
   const shouldSkip = values.skip ?? false;
   const root = findRepositoryRoot();
-  const out: Writer = (text) => {
-    process.stdout.write(text);
-  };
 
   const results = await discoverKatas(katasDirectory(root));
   const katas = results
@@ -42,7 +44,7 @@ export async function next(argv: readonly string[]): Promise<number> {
   const byId = new Map(katas.map((kata): [string, Kata] => [kata.id, kata]));
   const ids = katas.map((kata) => kata.id);
   const isStarted = (id: string): boolean =>
-    existsSync(join(matDirectory(root), id));
+    existsSync(path.join(matDirectory(root), id));
 
   if (shouldSkip) {
     const started = new Set(ids.filter((id) => isStarted(id)));
@@ -51,7 +53,7 @@ export async function next(argv: readonly string[]): Promise<number> {
       out('Every kata is already started.\n');
       return 0;
     }
-    return scaffold(byId, target, root, out);
+    return scaffold(byId, target, root);
   }
 
   const cache = openCache(root);
@@ -92,20 +94,19 @@ export async function next(argv: readonly string[]): Promise<number> {
     out(`  or move on: dojo next --skip\n`);
     return 0;
   }
-  return scaffold(byId, outcome.id, root, out);
+  return scaffold(byId, outcome.id, root);
 }
 
 async function scaffold(
   byId: ReadonlyMap<string, Kata>,
   id: string,
   root: string,
-  out: Writer,
 ): Promise<number> {
   const kata = byId.get(id);
   if (kata === undefined) {
     return 0;
   }
-  const destinationDirectory = join(
+  const destinationDirectory = path.join(
     matDirectory(root),
     kata.chapter,
     kata.slug,

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HttpAcceptance } from '../src/acceptance.ts';
@@ -91,7 +91,7 @@ describe('gradeHttpAttempt', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-http-test-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-http-test-'));
   });
 
   afterEach(async () => {
@@ -101,15 +101,19 @@ describe('gradeHttpAttempt', () => {
   async function solution(
     source: string,
   ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
-    const solutionDirectory = join(root, 'typescript');
-    const fixturesDirectory = join(root, 'fixtures');
+    const solutionDirectory = path.join(root, 'typescript');
+    const fixturesDirectory = path.join(root, 'fixtures');
     await mkdir(solutionDirectory, { recursive: true });
     await mkdir(fixturesDirectory, { recursive: true });
     await writeFile(
-      join(solutionDirectory, 'package.json'),
+      path.join(solutionDirectory, 'package.json'),
       '{"type":"module"}\n',
     );
-    await writeFile(join(solutionDirectory, 'solution.ts'), source, 'utf8');
+    await writeFile(
+      path.join(solutionDirectory, 'solution.ts'),
+      source,
+      'utf8',
+    );
     return { fixturesDirectory, solutionDirectory };
   }
 

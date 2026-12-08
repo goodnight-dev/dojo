@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 
 /** Remove every mat attempt, preserving the directory and its .gitkeep. */
 export function cleanMat(matPath: string): void {
@@ -10,7 +10,7 @@ export function cleanMat(matPath: string): void {
     if (name === '.gitkeep') {
       continue;
     }
-    rmSync(join(matPath, name), { force: true, recursive: true });
+    rmSync(path.join(matPath, name), { force: true, recursive: true });
   }
 }
 
@@ -19,12 +19,12 @@ export function cleanMat(matPath: string): void {
  * left empty. Returns whether anything was removed.
  */
 export function didCleanAttempt(matPath: string, id: string): boolean {
-  const target = join(matPath, id);
+  const target = path.join(matPath, id);
   if (!existsSync(target)) {
     return false;
   }
   rmSync(target, { force: true, recursive: true });
-  const chapter = dirname(target);
+  const chapter = path.dirname(target);
   if (
     chapter !== matPath &&
     existsSync(chapter) &&
@@ -46,12 +46,14 @@ export function listAttempts(matPath: string): string[] {
     return [];
   }
   const ids: string[] = [];
-  for (const chapter of readdirSync(matPath, { withFileTypes: true })) {
+  const chapters = readdirSync(matPath, { withFileTypes: true });
+  for (const chapter of chapters) {
     if (!chapter.isDirectory()) {
       continue;
     }
-    const chapterPath = join(matPath, chapter.name);
-    for (const kata of readdirSync(chapterPath, { withFileTypes: true })) {
+    const chapterPath = path.join(matPath, chapter.name);
+    const katas = readdirSync(chapterPath, { withFileTypes: true });
+    for (const kata of katas) {
       if (kata.isDirectory()) {
         ids.push(`${chapter.name}/${kata.name}`);
       }

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import path from 'node:path';
 
 import type { EnvironmentChanges } from './acceptance.ts';
 import type { Language } from './kata.ts';
@@ -18,14 +18,14 @@ export function attemptEnvironment(
   if (language !== 'perl') {
     return base;
   }
-  const libraryDirectory = join(attemptDirectory, 'local', 'lib', 'perl5');
+  const libraryDirectory = path.join(attemptDirectory, 'local', 'lib', 'perl5');
   if (!existsSync(libraryDirectory)) {
     return base;
   }
   const existing = base.PERL5LIB;
   const PERL5LIB =
     existing !== undefined && existing !== ''
-      ? `${libraryDirectory}${delimiter}${existing}`
+      ? `${libraryDirectory}${path.delimiter}${existing}`
       : libraryDirectory;
   return { ...base, PERL5LIB };
 }

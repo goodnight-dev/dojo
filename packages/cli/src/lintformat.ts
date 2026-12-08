@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import path from 'node:path';
 
 import type { RunOutcome } from './process.ts';
 
@@ -76,9 +76,9 @@ export function buildTasks(mode: Mode, targets: Targets): readonly Task[] {
       command: 'pnpm',
       label: 'eslint',
     },
-    ...targets.tsProjects.map(tscTask),
+    ...targets.tsProjects.map((project) => tscTask(project)),
     { args: ['run', 'ruff', 'check', '.'], command: 'uv', label: 'ruff check' },
-    ...targets.pyFiles.map(mypyTask),
+    ...targets.pyFiles.map((file) => mypyTask(file)),
     ...perlTasks(
       'perlcritic',
       ['perlcritic', '--profile', '.perlcriticrc'],
@@ -93,20 +93,21 @@ export async function findTargets(root: string): Promise<Targets> {
   const tsProjects: string[] = [];
   const pyFiles: string[] = [];
   const walk = async (directory: string): Promise<void> => {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const full = join(directory, entry.name);
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         if (!EXCLUDED_DIRS.has(entry.name)) {
           await walk(full);
         }
       } else if (entry.name === 'tsconfig.json') {
-        tsProjects.push(relative(root, full));
+        tsProjects.push(path.relative(root, full));
       } else if (entry.name.endsWith('.py')) {
-        pyFiles.push(relative(root, full));
+        pyFiles.push(path.relative(root, full));
       } else if (
         PERL_EXTENSIONS.some((extension) => entry.name.endsWith(extension))
       ) {
-        perlFiles.push(relative(root, full));
+        perlFiles.push(path.relative(root, full));
       }
     }
   };

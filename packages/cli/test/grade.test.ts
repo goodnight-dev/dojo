@@ -8,7 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Acceptance, Mode } from '../src/acceptance.ts';
@@ -199,15 +199,15 @@ describe('resolveCommand', () => {
 
 describe('runnerCommand', () => {
   it('returns the interpreter as an absolute path from the given PATH', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'dojo-runner-'));
+    const directory = await mkdtemp(path.join(tmpdir(), 'dojo-runner-'));
     try {
-      await mkdir(join(directory, 'node'));
-      const bin = join(directory, 'bin');
+      await mkdir(path.join(directory, 'node'));
+      const bin = path.join(directory, 'bin');
       await mkdir(bin);
-      await writeFile(join(bin, 'perl'), '#!/bin/sh\n', { mode: 0o755 });
+      await writeFile(path.join(bin, 'perl'), '#!/bin/sh\n', { mode: 0o755 });
       expect(
-        runnerCommand('perl', { PATH: [directory, bin].join(delimiter) }),
-      ).toEqual({ command: join(bin, 'perl'), file: 'solution.pl' });
+        runnerCommand('perl', { PATH: [directory, bin].join(path.delimiter) }),
+      ).toEqual({ command: path.join(bin, 'perl'), file: 'solution.pl' });
       // A directory that shares the interpreter's name is not a match.
       expect(runnerCommand('typescript', { PATH: directory }).command).toBe(
         'node',
@@ -222,7 +222,7 @@ describe('gradeAttempt (typescript)', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-grade-test-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-grade-test-'));
   });
 
   afterEach(async () => {
@@ -237,22 +237,26 @@ describe('gradeAttempt (typescript)', () => {
     fixturesDirectory: string;
     solutionDirectory: string;
   }> {
-    const solutionDirectory = join(root, 'typescript');
-    const fixturesDirectory = join(root, 'fixtures');
+    const solutionDirectory = path.join(root, 'typescript');
+    const fixturesDirectory = path.join(root, 'fixtures');
     await mkdir(solutionDirectory, { recursive: true });
     await mkdir(fixturesDirectory, { recursive: true });
     await writeFile(
-      join(solutionDirectory, 'package.json'),
+      path.join(solutionDirectory, 'package.json'),
       '{"type":"module"}\n',
     );
-    await writeFile(join(solutionDirectory, 'solution.ts'), solution, 'utf8');
     await writeFile(
-      join(fixturesDirectory, 'basic.in'),
+      path.join(solutionDirectory, 'solution.ts'),
+      solution,
+      'utf8',
+    );
+    await writeFile(
+      path.join(fixturesDirectory, 'basic.in'),
       'hello\nworld\n',
       'utf8',
     );
     await writeFile(
-      join(fixturesDirectory, 'basic.out'),
+      path.join(fixturesDirectory, 'basic.out'),
       'hello\nworld\n',
       'utf8',
     );
@@ -312,7 +316,7 @@ describe('gradeAttempt (typescript)', () => {
     expect(okReport.cases[0]?.status).toBe('pass');
 
     await writeFile(
-      join(good.solutionDirectory, 'solution.ts'),
+      path.join(good.solutionDirectory, 'solution.ts'),
       "process.stdout.write('nope');\n",
       'utf8',
     );
@@ -330,7 +334,7 @@ describe('gradeAttempt case options (typescript)', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-grade-options-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-grade-options-'));
   });
 
   afterEach(async () => {
@@ -341,17 +345,21 @@ describe('gradeAttempt case options (typescript)', () => {
     solution: string,
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
-    const solutionDirectory = join(root, 'typescript');
-    const fixturesDirectory = join(root, 'fixtures');
+    const solutionDirectory = path.join(root, 'typescript');
+    const fixturesDirectory = path.join(root, 'fixtures');
     await mkdir(solutionDirectory, { recursive: true });
     await mkdir(fixturesDirectory, { recursive: true });
     await writeFile(
-      join(solutionDirectory, 'package.json'),
+      path.join(solutionDirectory, 'package.json'),
       '{"type":"module"}\n',
     );
-    await writeFile(join(solutionDirectory, 'solution.ts'), solution, 'utf8');
+    await writeFile(
+      path.join(solutionDirectory, 'solution.ts'),
+      solution,
+      'utf8',
+    );
     for (const [name, contents] of Object.entries(fixtures)) {
-      await writeFile(join(fixturesDirectory, name), contents, 'utf8');
+      await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
     }
     return { fixturesDirectory, solutionDirectory };
   }
@@ -377,12 +385,14 @@ describe('gradeAttempt case options (typescript)', () => {
         },
         {
           args: [],
+
           env: { CASE: null, SPEC: null },
           expect: 'removed.out',
           name: 'removed',
         },
         {
           args: [],
+
           env: { CASE: null, TZ: 'Asia/Tokyo' },
           expect: 'zone.out',
           name: 'zone',
@@ -448,11 +458,19 @@ describe('gradeAttempt case options (typescript)', () => {
   });
 });
 
+/** An inline tree from a manifest. */
+function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
+  const errors: string[] = [];
+  const parsed = parseManifest(manifest, 'tree', errors, false);
+  expect(errors).toEqual([]);
+  return { inline: parsed ?? [] };
+}
+
 describe('gradeAttempt trees and steps (typescript)', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-grade-trees-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-grade-trees-'));
   });
 
   afterEach(async () => {
@@ -463,28 +481,25 @@ describe('gradeAttempt trees and steps (typescript)', () => {
     lines: readonly string[],
     fixtures: Readonly<Record<string, string>> = {},
   ): Promise<{ fixturesDirectory: string; solutionDirectory: string }> {
-    const solutionDirectory = join(root, 'typescript');
-    const fixturesDirectory = join(root, 'fixtures');
+    const solutionDirectory = path.join(root, 'typescript');
+    const fixturesDirectory = path.join(root, 'fixtures');
     await mkdir(solutionDirectory, { recursive: true });
     await mkdir(fixturesDirectory, { recursive: true });
     await writeFile(
-      join(solutionDirectory, 'package.json'),
+      path.join(solutionDirectory, 'package.json'),
       '{"type":"module"}\n',
     );
-    await writeFile(join(solutionDirectory, 'solution.ts'), lines.join('\n'));
+    await writeFile(
+      path.join(solutionDirectory, 'solution.ts'),
+      lines.join('\n'),
+    );
     for (const [name, contents] of Object.entries(fixtures)) {
-      await mkdir(dirname(join(fixturesDirectory, name)), { recursive: true });
-      await writeFile(join(fixturesDirectory, name), contents, 'utf8');
+      await mkdir(path.dirname(path.join(fixturesDirectory, name)), {
+        recursive: true,
+      });
+      await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
     }
     return { fixturesDirectory, solutionDirectory };
-  }
-
-  /** An inline tree from a manifest. */
-  function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
-    const errors: string[] = [];
-    const parsed = parseManifest(manifest, 'tree', errors, false);
-    expect(errors).toEqual([]);
-    return { inline: parsed ?? [] };
   }
 
   it('starts each case from a fresh copy of its tree', async () => {
@@ -676,7 +691,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       '}',
       "writeFileSync(process.env['MARKER'] ?? '', process.cwd());",
     ]);
-    const marker = join(root, 'cwd.txt');
+    const marker = path.join(root, 'cwd.txt');
     const report = await gradeAttempt(
       'typescript',
       solutionDirectory,
@@ -695,17 +710,21 @@ describe('cleanUpCase', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-cleanup-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-cleanup-'));
   });
 
   afterEach(async () => {
-    await chmod(join(root, 'parent'), 0o700).catch(() => undefined);
+    try {
+      await chmod(path.join(root, 'parent'), 0o700);
+    } catch {
+      // Only the test that locks the parent directory makes one.
+    }
     await rm(root, { force: true, recursive: true });
   });
 
   it('keeps the result once the directory is gone', async () => {
-    const directory = join(root, 'case');
-    await mkdir(join(directory, 'sub'), { recursive: true });
+    const directory = path.join(root, 'case');
+    await mkdir(path.join(directory, 'sub'), { recursive: true });
     expect(await cleanUpCase({ name: 'a', status: 'pass' }, directory)).toEqual(
       {
         name: 'a',
@@ -715,11 +734,11 @@ describe('cleanUpCase', () => {
     await expect(lstat(directory)).rejects.toThrow();
   });
 
-  it.skipIf(process.getuid?.() === 0)(
+  it.skipIf(typeof process.getuid === 'function' && process.getuid() === 0)(
     'fails the case, naming the directory it could not remove',
     async () => {
-      const parent = join(root, 'parent');
-      const directory = join(parent, 'case');
+      const parent = path.join(root, 'parent');
+      const directory = path.join(parent, 'case');
       await mkdir(directory, { recursive: true });
       await chmod(parent, 0o500);
       const result = await cleanUpCase(

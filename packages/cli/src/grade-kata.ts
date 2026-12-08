@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 
 import type { LoadedAcceptance } from './acceptance.ts';
 import type { AttemptReport } from './grade.ts';
@@ -41,8 +41,7 @@ export function gradeAttemptByKind(
     attemptDirectory,
     fixturesDirectory,
     acceptance.spec,
-    undefined,
-    environment,
+    { environment },
   );
 }
 
@@ -62,7 +61,11 @@ export async function gradeKata(
   shouldNoteAbsent: boolean,
   attemptsRoot: string = matDirectory(root),
 ): Promise<GradeSummary> {
-  const kataDirectory = join(katasDirectory(root), kata.chapter, kata.slug);
+  const kataDirectory = path.join(
+    katasDirectory(root),
+    kata.chapter,
+    kata.slug,
+  );
   const { acceptance, errors } = await loadAcceptanceByKind(
     kataDirectory,
     kata.meta.kind,
@@ -76,11 +79,11 @@ export async function gradeKata(
     return { error: selection.error, failed: 0, graded: 0 };
   }
 
-  const fixturesDirectory = join(kataDirectory, 'fixtures');
+  const fixturesDirectory = path.join(kataDirectory, 'fixtures');
   let graded = 0;
   let failed = 0;
   for (const language of selection.languages) {
-    const attemptDirectory = join(
+    const attemptDirectory = path.join(
       attemptsRoot,
       kata.chapter,
       kata.slug,

@@ -1,7 +1,7 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import { copyFile, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import path from 'node:path';
 
 import type { Acceptance, AcceptanceCase, Mode, Step } from './acceptance.ts';
 import type { Language } from './kata.ts';
@@ -15,7 +15,13 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { runProcess } from './process.ts';
-import { compareTree, loadTree, materializeTree, removeTree } from './tree.ts';
+import {
+  compareTree,
+  loadTree,
+  materializeTree,
+  removeTree,
+  removeTreeQuietly,
+} from './tree.ts';
 
 /** A stdio case's time limit unless it sets its own `timeoutMs`. */
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -49,6 +55,19 @@ export interface CaseResult {
 }
 
 export type CaseStatus = 'fail' | 'pass';
+
+/**
+ * Grade every case of one attempt directory against the acceptance spec. Each
+ * case runs in a new directory holding its tree, if it has one, and in the
+ * grading environment (see `gradingEnvironment`), changed by the spec's `env`,
+ * the case's, and a step's, in that order. A run's limit is its own `timeoutMs`
+ * or the default.
+ */
+/** The environment a grade starts from, and the default limit for a run. */
+export interface GradeOptions {
+  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly timeoutMs?: number;
+}
 
 /** What every case of one attempt shares. */
 interface CaseContext {
@@ -154,20 +173,12 @@ export function evaluate(
   return { name, status: 'pass' };
 }
 
-/**
- * Grade every case of one attempt directory against the acceptance spec. Each
- * case runs in a new directory holding its tree, if it has one, and in the
- * grading environment (see `gradingEnvironment`), changed by the spec's `env`,
- * the case's, and a step's, in that order. A run's limit is its own `timeoutMs`
- * or the default.
- */
 export async function gradeAttempt(
   language: Language,
   solutionDirectory: string,
   fixturesDirectory: string,
   acceptance: Acceptance,
-  timeoutMs: number = DEFAULT_TIMEOUT_MS,
-  environment?: NodeJS.ProcessEnv,
+  { environment, timeoutMs = DEFAULT_TIMEOUT_MS }: GradeOptions = {},
 ): Promise<AttemptReport> {
   const { command, file } = runnerCommand(language, environment);
   const context: CaseContext = {
@@ -182,7 +193,7 @@ export async function gradeAttempt(
     ),
     fixturesDirectory,
     mode: acceptance.mode,
-    solutionPath: join(solutionDirectory, file),
+    solutionPath: path.join(solutionDirectory, file),
     timeoutMs,
   };
   const cases: CaseResult[] = [];
@@ -281,11 +292,11 @@ function excerpt(output: Buffer, end: 'head' | 'tail'): string {
 
 /** The first executable file by this name on the given PATH, or undefined. */
 function findOnPath(command: string, pathValue: string): string | undefined {
-  for (const directory of pathValue.split(delimiter)) {
+  for (const directory of pathValue.split(path.delimiter)) {
     if (directory === '') {
       continue;
     }
-    const candidate = join(directory, command);
+    const candidate = path.join(directory, command);
     if (isExecutableFile(candidate)) {
       return candidate;
     }
@@ -311,21 +322,21 @@ async function gradeCase(
   tree: TreeSource | undefined,
   context: CaseContext,
 ): Promise<CaseResult> {
-  const cwd = await mkdtemp(join(tmpdir(), 'dojo-grade-'));
+  const cwd = await mkdtemp(path.join(tmpdir(), 'dojo-grade-'));
   let result: CaseResult;
   try {
     result = await runCase(testCase, tree, cwd, context);
   } catch (error) {
-    await removeTree(cwd).catch(() => undefined);
+    await removeTreeQuietly(cwd);
     throw error;
   }
   return cleanUpCase(result, cwd);
 }
 
-function isExecutableFile(path: string): boolean {
+function isExecutableFile(filePath: string): boolean {
   try {
-    accessSync(path, constants.X_OK);
-    return statSync(path).isFile();
+    accessSync(filePath, constants.X_OK);
+    return statSync(filePath).isFile();
   } catch {
     return false;
   }
@@ -390,7 +401,7 @@ async function runInvocation(
   let input: Buffer | undefined;
   if (inputPath !== undefined) {
     if (mode === 'fixed') {
-      await copyFile(inputPath, join(cwd, 'input.txt'));
+      await copyFile(inputPath, path.join(cwd, 'input.txt'));
     } else if (mode === 'stdin') {
       input = await readFile(inputPath);
     }
@@ -414,10 +425,12 @@ async function runStep(
   const { fixturesDirectory } = context;
   const expected =
     step.expect !== undefined
-      ? await readFile(join(fixturesDirectory, step.expect))
+      ? await readFile(path.join(fixturesDirectory, step.expect))
       : undefined;
   const inputPath =
-    step.input !== undefined ? join(fixturesDirectory, step.input) : undefined;
+    step.input !== undefined
+      ? path.join(fixturesDirectory, step.input)
+      : undefined;
   const limit = step.timeoutMs ?? context.timeoutMs;
   const outcome = await runInvocation(
     context.command,

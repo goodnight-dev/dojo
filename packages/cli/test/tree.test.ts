@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Tree } from '../src/tree.ts';
@@ -221,51 +221,67 @@ describe('doesMatchGlob', () => {
     ['[ab]', '[ab]', true],
     ['[ab]', 'a', false],
     ['caf?.txt', 'café.txt', true],
-  ])('%j matches %j: %s', (pattern, path, matches) => {
-    expect(doesMatchGlob(pattern, path)).toBe(matches);
+  ])('%j matches %j: %s', (pattern, entryPath, matches) => {
+    expect(doesMatchGlob(pattern, entryPath)).toBe(matches);
   });
 });
+
+async function check(fixturesDirectory: string): Promise<string[]> {
+  const errors: string[] = [];
+  await checkFixtureTree(fixturesDirectory, 'tree', errors);
+  return errors;
+}
+
+/** The inline tree for a manifest. */
+function inline(manifest: Readonly<Record<string, unknown>>): Tree {
+  const errors: string[] = [];
+  const parsed = parseManifest(manifest, 'tree', errors, false);
+  expect(errors).toEqual([]);
+  return { dir: undefined, manifest: parsed ?? [] };
+}
+
+/** Write files under `directory`, making parent directories as needed. */
+async function write(
+  directory: string,
+  files: Readonly<Record<string, string>>,
+): Promise<void> {
+  for (const [filePath, contents] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(directory, filePath)), {
+      recursive: true,
+    });
+    await writeFile(path.join(directory, filePath), contents);
+  }
+}
 
 describe('trees on disk', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'dojo-tree-'));
+    root = await mkdtemp(path.join(tmpdir(), 'dojo-tree-'));
   });
 
   afterEach(async () => {
     await removeTree(root);
   });
 
-  /** Write files under `directory`, making parent directories as needed. */
-  async function write(
-    directory: string,
-    files: Readonly<Record<string, string>>,
-  ): Promise<void> {
-    for (const [path, contents] of Object.entries(files)) {
-      await mkdir(dirname(join(directory, path)), { recursive: true });
-      await writeFile(join(directory, path), contents);
-    }
-  }
-
   /** A fixtures directory holding one fixture tree and its manifest. */
   async function fixtureTree(
     files: Readonly<Record<string, string>>,
     manifest?: unknown,
   ): Promise<string> {
-    const fixturesDirectory = join(root, 'fixtures');
-    await write(join(fixturesDirectory, 'tree'), files);
+    const fixturesDirectory = path.join(root, 'fixtures');
+    await write(path.join(fixturesDirectory, 'tree'), files);
     if (manifest !== undefined) {
       await writeFile(
-        join(fixturesDirectory, 'tree.meta.json'),
+        path.join(fixturesDirectory, 'tree.meta.json'),
         JSON.stringify(manifest),
       );
     }
     return fixturesDirectory;
   }
 
-  async function newDirectory(name: string): Promise<string> {
-    const directory = join(root, name);
+  async function caseDirectory(): Promise<string> {
+    const directory = path.join(root, 'case');
     await mkdir(directory, { recursive: true });
     return directory;
   }
@@ -283,30 +299,35 @@ describe('trees on disk', () => {
           'run.sh': { mode: '755' },
         },
       );
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await materializeTree(
         await loadTree(fixturesDirectory, { fixture: 'tree' }),
         destination,
       );
 
-      expect(await readFile(join(destination, 'a.txt'), 'utf8')).toBe(
+      expect(await readFile(path.join(destination, 'a.txt'), 'utf8')).toBe(
         'alpha\n',
       );
-      expect(await readFile(join(destination, 'dist/out.txt'), 'utf8')).toBe(
-        'built\n',
-      );
-      expect(await readlink(join(destination, 'link.txt'))).toBe('a.txt');
-      expect((await stat(join(destination, 'empty'))).isDirectory()).toBe(true);
+      expect(
+        await readFile(path.join(destination, 'dist/out.txt'), 'utf8'),
+      ).toBe('built\n');
+      expect(await readlink(path.join(destination, 'link.txt'))).toBe('a.txt');
+      const empty = await stat(path.join(destination, 'empty'));
+      expect(empty.isDirectory()).toBe(true);
 
-      const mode = async (path: string): Promise<number> =>
-        (await lstat(join(destination, path))).mode & 0o777;
+      const mode = async (entryPath: string): Promise<number> => {
+        const stats = await lstat(path.join(destination, entryPath));
+        return stats.mode & 0o777;
+      };
       expect(await mode('a.txt')).toBe(0o644);
       expect(await mode('docs')).toBe(0o755);
       expect(await mode('empty')).toBe(0o755);
       expect(await mode('run.sh')).toBe(0o755);
 
-      const mtime = async (path: string): Promise<number> =>
-        Math.floor((await lstat(join(destination, path))).mtimeMs / 1_000);
+      const mtime = async (entryPath: string): Promise<number> => {
+        const stats = await lstat(path.join(destination, entryPath));
+        return Math.floor(stats.mtimeMs / 1_000);
+      };
       expect(await mtime('a.txt')).toBe(utc('2020-01-02T03:04:05Z'));
       expect(await mtime('docs')).toBe(utc('2024-03-01T00:00:00Z'));
       expect(await mtime('docs/guide.md')).toBe(DEFAULT_MTIME);
@@ -326,32 +347,25 @@ describe('trees on disk', () => {
       if (source === undefined) {
         return;
       }
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await materializeTree(await loadTree(root, source), destination);
-      expect(await readFile(join(destination, 'notes/today.txt'), 'utf8')).toBe(
-        'hi\n',
-      );
-      expect((await lstat(join(destination, 'tmp'))).mode & 0o777).toBe(0o700);
+      expect(
+        await readFile(path.join(destination, 'notes/today.txt'), 'utf8'),
+      ).toBe('hi\n');
+      const temporary = await lstat(path.join(destination, 'tmp'));
+      expect(temporary.mode & 0o777).toBe(0o700);
     });
   });
 
   describe('compareTree', () => {
-    /** The inline tree for a manifest. */
-    function inline(manifest: Readonly<Record<string, unknown>>): Tree {
-      const errors: string[] = [];
-      const parsed = parseManifest(manifest, 'tree', errors, false);
-      expect(errors).toEqual([]);
-      return { dir: undefined, manifest: parsed ?? [] };
-    }
-
     it('matches a tree with the same paths, types, bytes, and links', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await write(destination, {
         'a.txt': 'alpha\n',
         'docs/guide.md': '# Guide\n',
       });
-      await mkdir(join(destination, 'empty'));
-      await symlink('a.txt', join(destination, 'link'));
+      await mkdir(path.join(destination, 'empty'));
+      await symlink('a.txt', path.join(destination, 'link'));
       expect(
         await compareTree(
           destination,
@@ -366,14 +380,14 @@ describe('trees on disk', () => {
     });
 
     it('lists missing, extra, and changed paths, each directory once', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await write(destination, {
         'a.txt': 'alpha!\n',
         'build/x.o': 'x',
         'build/y.o': 'y',
         'out/file.txt': 'now a directory',
       });
-      await symlink('b.txt', join(destination, 'link'));
+      await symlink('b.txt', path.join(destination, 'link'));
       expect(
         await compareTree(
           destination,
@@ -398,15 +412,15 @@ describe('trees on disk', () => {
     });
 
     it('compares a mode or a time only where the expected tree sets one', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await write(destination, {
         'new.txt': 'n',
         'old.txt': 'o',
         'run.sh': 'x',
       });
-      await chmod(join(destination, 'run.sh'), 0o644);
+      await chmod(path.join(destination, 'run.sh'), 0o644);
       await utimes(
-        join(destination, 'old.txt'),
+        path.join(destination, 'old.txt'),
         0,
         utc('2021-06-01T00:00:00Z'),
       );
@@ -429,7 +443,7 @@ describe('trees on disk', () => {
     });
 
     it('leaves out ignored paths on both sides', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await write(destination, {
         '.cache/state.json': '{}',
         'a.txt': 'alpha\n',
@@ -445,7 +459,7 @@ describe('trees on disk', () => {
     });
 
     it('stops listing after ten paths', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       const files: Record<string, string> = {};
       for (let index = 0; index < 13; index += 1) {
         files[`f${String(index).padStart(2, '0')}.txt`] = 'x';
@@ -463,10 +477,10 @@ describe('trees on disk', () => {
         { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'empty/': {} },
       );
       const tree = await loadTree(fixturesDirectory, { fixture: 'tree' });
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await materializeTree(tree, destination);
       expect(await compareTree(destination, tree)).toBeUndefined();
-      await writeFile(join(destination, 'a.txt'), 'alpha\n');
+      await writeFile(path.join(destination, 'a.txt'), 'alpha\n');
       expect(await compareTree(destination, tree)).toContain(
         'a.txt: expected mtime 2020-01-01T00:00:00Z, got ',
       );
@@ -475,38 +489,38 @@ describe('trees on disk', () => {
 
   describe('removeTree', () => {
     it('removes a tree whose directory shuts out its owner', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       await write(destination, { 'locked/inner/a.txt': 'a' });
-      await chmod(join(destination, 'locked/inner'), 0o000);
-      await chmod(join(destination, 'locked'), 0o500);
+      await chmod(path.join(destination, 'locked/inner'), 0o000);
+      await chmod(path.join(destination, 'locked'), 0o500);
       await removeTree(destination);
       await expect(lstat(destination)).rejects.toThrow();
     });
 
     it('removes a tree nested past the system path limit', async () => {
-      const destination = await newDirectory('case');
+      const destination = await caseDirectory();
       const name = 'd'.repeat(200);
       await write(destination, { [`${name}/bottom.txt`]: 'b' });
       // Nest the tree one level deeper each time by renaming at the top, so
       // that no call here needs a long path. It ends up over 6000 bytes deep.
       for (let level = 0; level < 30; level += 1) {
-        await mkdir(join(destination, 'next'));
-        await rename(join(destination, name), join(destination, 'next', name));
-        await rename(join(destination, 'next'), join(destination, name));
+        await mkdir(path.join(destination, 'next'));
+        await rename(
+          path.join(destination, name),
+          path.join(destination, 'next', name),
+        );
+        await rename(
+          path.join(destination, 'next'),
+          path.join(destination, name),
+        );
       }
-      await chmod(join(destination, name, name), 0o500);
+      await chmod(path.join(destination, name, name), 0o500);
       await removeTree(destination);
       await expect(lstat(destination)).rejects.toThrow();
     });
   });
 
   describe('checkFixtureTree', () => {
-    async function check(fixturesDirectory: string): Promise<string[]> {
-      const errors: string[] = [];
-      await checkFixtureTree(fixturesDirectory, 'tree', errors);
-      return errors;
-    }
-
     it('accepts a directory of files with a manifest that fits it', async () => {
       const fixturesDirectory = await fixtureTree(
         { 'a.txt': 'a', 'docs/b.md': 'b' },
@@ -516,18 +530,18 @@ describe('trees on disk', () => {
     });
 
     it('reports a missing tree, and a file where a tree should be', async () => {
-      expect(await check(join(root, 'nowhere'))).toEqual([
+      expect(await check(path.join(root, 'nowhere'))).toEqual([
         'missing fixture tree "tree"',
       ]);
       await write(root, { 'fixtures/tree': 'not a directory' });
-      expect(await check(join(root, 'fixtures'))).toEqual([
+      expect(await check(path.join(root, 'fixtures'))).toEqual([
         'fixture tree "tree" is not a directory',
       ]);
     });
 
     it('rejects a committed link', async () => {
       const fixturesDirectory = await fixtureTree({ 'a.txt': 'a' });
-      await symlink('a.txt', join(fixturesDirectory, 'tree', 'link'));
+      await symlink('a.txt', path.join(fixturesDirectory, 'tree', 'link'));
       expect(await check(fixturesDirectory)).toEqual([
         'fixture tree "tree" holds a symbolic link, "link"; declare it in tree.meta.json instead',
       ]);
@@ -535,7 +549,7 @@ describe('trees on disk', () => {
 
     it('reports a manifest that is not JSON', async () => {
       const fixturesDirectory = await fixtureTree({ 'a.txt': 'a' });
-      await writeFile(join(fixturesDirectory, 'tree.meta.json'), '{oops');
+      await writeFile(path.join(fixturesDirectory, 'tree.meta.json'), '{oops');
       const errors = await check(fixturesDirectory);
       expect(errors.join('\n')).toContain('tree.meta.json is not valid JSON');
     });
