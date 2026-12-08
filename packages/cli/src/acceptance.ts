@@ -148,7 +148,7 @@ const HTTP_EXPECT_KEYS = [
 /** The grader sets these itself, so a spec may not. */
 const HTTP_RESERVED_ENV = ['PORT'];
 
-const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+const ENV_NAME = /^[A-Za-z_]\w*$/u;
 
 /** An optional field's parsed value; the parsers return null when invalid. */
 interface Optional<T> {

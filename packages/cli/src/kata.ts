@@ -154,8 +154,7 @@ export async function loadKata(
 export function parseSections(body: string): readonly string[] {
   const sections: string[] = [];
   for (const line of body.split('\n')) {
-    const match = /^##\s+(.+?)\s*$/u.exec(line);
-    const heading = match?.[1];
+    const heading = headingText(line);
     if (heading !== undefined) {
       sections.push(heading);
     }
@@ -175,7 +174,7 @@ export function omitSections(body: string, names: readonly string[]): string {
   let skipping = false;
   for (const line of body.split('\n')) {
     if (fence === null) {
-      const heading = /^##\s+(.+?)\s*$/u.exec(line)?.[1];
+      const heading = headingText(line);
       if (heading !== undefined) {
         skipping = omitted.has(heading);
       }
@@ -188,6 +187,14 @@ export function omitSections(body: string, names: readonly string[]): string {
     }
   }
   return kept.join('\n');
+}
+
+/**
+ * The text of a `## ` heading, trimmed, or undefined when `line` is not one.
+ * A single unbounded quantifier keeps the match linear in the line's length.
+ */
+function headingText(line: string): string | undefined {
+  return /^##(\s.*)/su.exec(line)?.[1]?.trim();
 }
 
 /** Whether `line` closes a code block opened by `fence`, such as "```". */

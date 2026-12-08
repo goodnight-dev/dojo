@@ -3,7 +3,10 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import vitest from '@vitest/eslint-plugin';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import regexp from 'eslint-plugin-regexp';
 
+// Every rule is an error: a rule that a preset ships as a warning is set to
+// error by name.
 export default tseslint.config(
   // Local directories, not repository content: .claude/ holds tool state,
   // including git worktrees that are full checkouts of this repository;
@@ -23,7 +26,7 @@ export default tseslint.config(
   },
   {
     files: ['**/*.{ts,js,mjs,cjs}'],
-    extends: [js.configs.recommended],
+    extends: [js.configs.recommended, regexp.configs.recommended],
     rules: {
       'consistent-return': 'error',
       'default-case-last': 'error',
@@ -66,6 +69,13 @@ export default tseslint.config(
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
       'prefer-template': 'error',
       radix: 'error',
+      // The recommended preset ships these six as warnings.
+      'regexp/confusing-quantifier': 'error',
+      'regexp/no-empty-alternative': 'error',
+      'regexp/no-lazy-ends': 'error',
+      'regexp/no-potentially-useless-backreference': 'error',
+      'regexp/no-useless-flag': 'error',
+      'regexp/optimal-lookaround-quantifier': 'error',
       'require-unicode-regexp': 'error',
       'symbol-description': 'error',
     },
