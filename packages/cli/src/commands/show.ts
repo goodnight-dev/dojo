@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 
+import { USAGE_ERROR } from '../exit.ts';
 import { loadKata, omitSections } from '../kata.ts';
 import { katasDirectory } from '../paths.ts';
 
@@ -17,7 +18,7 @@ export async function show(argv: readonly string[]): Promise<number> {
   const id = positionals[0];
   if (id === undefined) {
     process.stderr.write('usage: dojo show <kata-id> [--closed]\n');
-    return 2;
+    return USAGE_ERROR;
   }
 
   const result = await loadKata(katasDirectory(), id);

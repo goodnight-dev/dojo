@@ -21,3 +21,12 @@ allow = $! $@ $_ $/ $0
 # Postfix if/unless/while/for read cleanly in short scripts.
 [ControlStructures::ProhibitPostfixControls]
 allow = if unless while until for foreach
+
+# A number other than -1, 0, or 1 gets a name: a constant, or the key of a
+# hash. The policy's default also allows 2.
+[ValuesAndExpressions::ProhibitMagicNumbers]
+allowed_values = -1 0 1
+
+# Group the digits of every number from 1_000 up; the default starts at 10_000.
+[ValuesAndExpressions::RequireNumberSeparators]
+min_value = 1000

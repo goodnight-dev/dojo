@@ -51,8 +51,7 @@ export function parseFrontmatter(source: string): Frontmatter {
     if (match === null) {
       throw new FrontmatterError('expected "key: value"', index + 1);
     }
-    const key = match[1];
-    const rawValue = match[2];
+    const [, key, rawValue] = match;
     if (key === undefined || rawValue === undefined) {
       throw new FrontmatterError('malformed line', index + 1);
     }

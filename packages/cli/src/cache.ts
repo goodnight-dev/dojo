@@ -13,6 +13,9 @@ import path from 'node:path';
 import { byCodeUnit } from './order.ts';
 import { matDirectory, stateFile } from './paths.ts';
 
+/** Spaces per level in the cache file, which stays readable. */
+const JSON_INDENT = 2;
+
 export interface CacheEntry {
   readonly fingerprint: string;
   readonly gradedAt: string;
@@ -139,7 +142,7 @@ export function recordGrade(
 }
 
 export function serializeCache(cache: GradeCache): string {
-  return `${JSON.stringify(cache, undefined, 2)}\n`;
+  return `${JSON.stringify(cache, undefined, JSON_INDENT)}\n`;
 }
 
 /** Stat every file under `directory` (recursively) for fingerprinting. */

@@ -28,6 +28,14 @@ import { allInSequence, inSequence } from './sequence.ts';
 export const DEFAULT_MTIME = 946_684_800;
 const DEFAULT_FILE_MODE = 0o644;
 const DEFAULT_DIR_MODE = 0o755;
+/** Read, write, and search for the owner alone, so it can clear a directory. */
+const OWNER_ONLY_MODE = 0o700;
+/** The permission bits of a mode, without the file type. */
+const PERMISSION_BITS = 0o777;
+const MS_PER_SECOND = 1_000;
+/** A mode is written as three octal digits, such as 644. */
+const OCTAL_RADIX = 8;
+const MODE_DIGITS = 3;
 /** How many paths a tree mismatch lists before it stops. */
 const MAX_LISTED = 10;
 /**
@@ -121,6 +129,7 @@ const ENTRY_KEYS = new Set(['contents', 'mode', 'mtime', 'symlink']);
 const MODE_PATTERN = /^[0-7]{3}$/u;
 const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 const CHANGES = ['missing', 'extra', 'changed'] as const;
+const CHANGE_WIDTH = Math.max(...CHANGES.map((change) => change.length));
 const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
   dir: 'a directory',
   file: 'a file',
@@ -217,7 +226,7 @@ export function describeTreeDifferences(
     .slice(0, MAX_LISTED)
     .map(
       ({ change, detail, path: entryPath }) =>
-        `  ${change.padEnd(7)}  ${entryPath}${detail === undefined ? '' : `: ${detail}`}`,
+        `  ${change.padEnd(CHANGE_WIDTH)}  ${entryPath}${detail === undefined ? '' : `: ${detail}`}`,
     );
   if (ordered.length > MAX_LISTED) {
     lines.push(`  … and ${String(ordered.length - MAX_LISTED)} more`);
@@ -494,7 +503,7 @@ async function clearDirectory(
   root: string,
   directory: string,
 ): Promise<string[]> {
-  await chmod(directory, 0o700);
+  await chmod(directory, OWNER_ONLY_MODE);
   const names = await readdir(directory);
   const subdirectories = await allInSequence(
     names,
@@ -641,7 +650,9 @@ function firstDifference(a: Buffer, b: Buffer): number {
 }
 
 function formatUtc(seconds: number): string {
-  return `${new Date(seconds * 1_000).toISOString().slice(0, 19)}Z`;
+  return new Date(seconds * MS_PER_SECOND)
+    .toISOString()
+    .replace(/\.\d+Z$/u, 'Z');
 }
 
 /** Reject a path declared twice, or a path inside one that is not a directory. */
@@ -810,7 +821,7 @@ function noteEntry(nodes: Map<string, WantedNode>, entry: TreeEntry): void {
 }
 
 function octal(mode: number): string {
-  return mode.toString(8).padStart(3, '0');
+  return mode.toString(OCTAL_RADIX).padStart(MODE_DIGITS, '0');
 }
 
 /** Epoch seconds for a time written YYYY-MM-DDTHH:MM:SSZ, or undefined. */
@@ -818,7 +829,7 @@ function parseUtc(text: string): number | undefined {
   if (!MTIME_PATTERN.test(text)) {
     return undefined;
   }
-  const seconds = Date.parse(text) / 1_000;
+  const seconds = Date.parse(text) / MS_PER_SECOND;
   // A date such as 2024-02-30 may roll over into March; a real one formats
   // back to the same text.
   return Number.isNaN(seconds) || formatUtc(seconds) !== text
@@ -1042,8 +1053,8 @@ function readMtime(
 async function readNode(full: string, type: NodeType): Promise<FoundNode> {
   const stats = await lstat(full);
   const node = {
-    mode: stats.mode & 0o777,
-    mtime: Math.floor(stats.mtimeMs / 1_000),
+    mode: stats.mode & PERMISSION_BITS,
+    mtime: Math.floor(stats.mtimeMs / MS_PER_SECOND),
     type,
   };
   if (type === 'file') {

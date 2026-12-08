@@ -6,6 +6,7 @@ import type { CacheSession } from '../cache.ts';
 import type { Kata } from '../kata.ts';
 
 import { openCache } from '../cache.ts';
+import { USAGE_ERROR } from '../exit.ts';
 import { gradeKata } from '../grade-kata.ts';
 import { discoverKatas, loadKata } from '../kata.ts';
 import {
@@ -79,7 +80,7 @@ async function gradeAll(run: GradeRun): Promise<number> {
         ? 'No solutions to grade.\n'
         : 'No attempts to grade; scaffold one with: dojo new <kata-id>\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
 
   let graded = 0;
@@ -141,7 +142,7 @@ async function gradeSingle(run: GradeRun, id: string): Promise<number> {
         ? `No solution to grade for ${id}.\n`
         : `No attempts to grade; run: dojo new ${id}\n`,
     );
-    return 2;
+    return USAGE_ERROR;
   }
   cache?.record(kata.id, summary.failed === 0);
   return summary.failed > 0 ? 1 : 0;

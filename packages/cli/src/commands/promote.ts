@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadAcceptanceByKind } from '../acceptance.ts';
+import { USAGE_ERROR } from '../exit.ts';
 import { gradeAttemptByKind } from '../grade-kata.ts';
 import { loadKata } from '../kata.ts';
 import {
@@ -32,7 +33,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
     process.stderr.write(
       'usage: dojo promote <kata-id> [--language <lang>] [--force]\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
 
   const root = findRepositoryRoot();
@@ -68,7 +69,7 @@ export async function promote(argv: readonly string[]): Promise<number> {
   const selection = resolveLanguages(kata.meta.languages, requested);
   if (!selection.ok) {
     process.stderr.write(`error: ${selection.error}\n`);
-    return 2;
+    return USAGE_ERROR;
   }
 
   const fixturesDirectory = path.join(kataDirectory, 'fixtures');

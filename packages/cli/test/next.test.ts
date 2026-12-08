@@ -26,7 +26,7 @@ describe('selectNext', () => {
     );
     const outcome = await selectNext(IDS, () => true, doesPass);
     expect(outcome).toEqual({ id: '01-io/02-b', kind: 'open' });
-    expect(doesPass).toHaveBeenCalledTimes(2);
+    expect(doesPass).toHaveBeenCalledTimes(IDS.indexOf('01-io/02-b') + 1);
     expect(doesPass).not.toHaveBeenCalledWith('01-io/03-c');
   });
 
@@ -34,7 +34,7 @@ describe('selectNext', () => {
     const doesPass = vi.fn(() => Promise.resolve(true));
     const outcome = await selectNext(IDS, () => true, doesPass);
     expect(outcome).toEqual({ kind: 'done' });
-    expect(doesPass).toHaveBeenCalledTimes(3);
+    expect(doesPass).toHaveBeenCalledTimes(IDS.length);
   });
 });
 

@@ -25,6 +25,11 @@ import {
 } from '../src/grade.ts';
 import { parseManifest } from '../src/tree.ts';
 
+/** Read, write, and search for the owner alone. */
+const OWNER_ONLY = 0o700;
+/** Read and search for the owner, so nothing inside can be removed. */
+const READ_ONLY = 0o500;
+
 function outcome(partial: Partial<RunOutcome>): RunOutcome {
   return {
     code: 0,
@@ -145,13 +150,14 @@ describe('evaluate', () => {
   });
 
   it('names the time limit a case ran out of', () => {
+    const timeLimitMs = 250;
     const result = evaluate(
       { name: 'slow' },
       undefined,
       outcome({ code: undefined, timedOut: true }),
-      250,
+      timeLimitMs,
     );
-    expect(result.detail).toBe('timed out after 250ms');
+    expect(result.detail).toBe(`timed out after ${String(timeLimitMs)}ms`);
   });
 
   it('fails on a byte mismatch and shows both sides', () => {
@@ -721,7 +727,7 @@ describe('cleanUpCase', () => {
 
   afterEach(async () => {
     try {
-      await chmod(path.join(root, 'parent'), 0o700);
+      await chmod(path.join(root, 'parent'), OWNER_ONLY);
     } catch {
       // Only the test that locks the parent directory makes one.
     }
@@ -746,7 +752,7 @@ describe('cleanUpCase', () => {
       const parent = path.join(root, 'parent');
       const directory = path.join(parent, 'case');
       await mkdir(directory, { recursive: true });
-      await chmod(parent, 0o500);
+      await chmod(parent, READ_ONLY);
       const result = await cleanUpCase(
         { detail: 'expected exit 0, got 1', name: 'a', status: 'fail' },
         directory,

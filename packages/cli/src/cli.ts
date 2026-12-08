@@ -11,6 +11,7 @@ import { next } from './commands/next.ts';
 import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
+import { USAGE_ERROR } from './exit.ts';
 
 type Command = (argv: readonly string[]) => Promise<number>;
 
@@ -48,11 +49,14 @@ Commands:
   validate [kata-id]
 `;
 
+/** process.argv holds node and this script before the command's arguments. */
+const ARGUMENTS_START = 2;
+
 function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined) {
     process.stdout.write(USAGE);
-    return Promise.resolve(2);
+    return Promise.resolve(USAGE_ERROR);
   }
   if (command === '--help' || command === '-h') {
     process.stdout.write(USAGE);
@@ -61,13 +65,13 @@ function main(argv: readonly string[]): Promise<number> {
   const handler = COMMANDS.get(command);
   if (handler === undefined) {
     process.stderr.write(`Unknown command: ${command}\n\n${USAGE}`);
-    return Promise.resolve(2);
+    return Promise.resolve(USAGE_ERROR);
   }
   return handler(rest);
 }
 
 try {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(ARGUMENTS_START));
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`Error: ${message}\n`);

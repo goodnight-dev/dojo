@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { USAGE_ERROR } from '../exit.ts';
 import { loadKata } from '../kata.ts';
 import { findRepositoryRoot, katasDirectory, matDirectory } from '../paths.ts';
 import { resolveLanguages, scaffoldKata } from '../scaffold.ts';
@@ -20,7 +21,7 @@ export async function create(argv: readonly string[]): Promise<number> {
     process.stderr.write(
       'usage: dojo new <kata-id> [--language <lang>] [--bare]\n',
     );
-    return 2;
+    return USAGE_ERROR;
   }
 
   const root = findRepositoryRoot();
@@ -41,7 +42,7 @@ export async function create(argv: readonly string[]): Promise<number> {
   );
   if (!selection.ok) {
     process.stderr.write(`error: ${selection.error}\n`);
-    return 2;
+    return USAGE_ERROR;
   }
 
   const destinationDirectory = path.join(
