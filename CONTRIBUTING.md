@@ -80,7 +80,10 @@ Every language is held to a strict, modern bar, enforced on commit by
 Run `dojo lint` and `dojo format` yourself, or `pnpm run check` for
 the Prettier check and the TypeScript lint, typecheck, and tests;
 lefthook also runs `pnpm run check` before every push. The scratch
-area is held to the same bar as committed code.
+area is held to the same bar as committed code: `dojo lint` checks the
+attempts in `mat/`, as does ESLint in an editor. `pnpm run check`
+leaves them out, since a CI checkout has none and an attempt in
+progress should not block a push.
 
 Every rule is an error, and a finding fails the check. Among them: no
 function, sub, or module body over a cyclomatic complexity of 10, and,

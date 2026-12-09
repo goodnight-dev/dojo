@@ -12,7 +12,11 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   // Local directories, not repository content: .claude/ holds tool state,
   // including git worktrees that are full checkouts of this repository;
-  // .planning/ holds planning notes; .tmp/ holds temporary output.
+  // .planning/ holds planning notes; .tmp/ holds temporary output. mat/ is
+  // local too but not ignored, so `dojo lint` and an editor's ESLint hold
+  // its attempts to this config. The lint script, which CI and the pre-push
+  // hook run, skips it with --ignore-pattern: a CI checkout has no attempts,
+  // and one in progress should not block a push.
   { ignores: ['**/dist/**', 'coverage/**', '.claude/', '.planning/', '.tmp/'] },
   {
     linterOptions: {
