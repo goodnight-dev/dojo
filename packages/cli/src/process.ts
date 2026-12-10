@@ -61,6 +61,10 @@ export function runProcess(
       });
     });
 
+    child.stdin.on('error', () => {
+      // EPIPE: the child exited, or closed its standard input, before it read
+      // all of its input. Its exit code and output still decide the case.
+    });
     if (options.input !== undefined) {
       child.stdin.write(options.input);
     }
