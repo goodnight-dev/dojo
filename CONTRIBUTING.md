@@ -114,6 +114,10 @@ replays that order. A test that writes to the console fails: the CLI
 writes through `process.stdout` and `process.stderr`, so a test that
 expects console output mocks the method it checks.
 
+The tests also measure coverage, and the check fails when it falls
+below the thresholds in `packages/cli/vitest.config.ts`. Those rise as
+the tests cover more and are never lowered.
+
 ## Commits
 
 Commits follow

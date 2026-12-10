@@ -6,6 +6,15 @@ import { defineConfig } from 'vitest/config';
 // repository root runs this config as one of its projects.
 const config: ViteUserConfig = defineConfig({
   test: {
+    // Every source file counts, tested or not. The thresholds are what the
+    // tests covered when the gate came in, rounded down to a whole percent.
+    // Raise them as the tests cover more; never lower them.
+    coverage: {
+      include: ['src/**/*.ts'],
+      provider: 'v8',
+      reporter: [['text', { skipFull: true }]],
+      thresholds: { branches: 73, functions: 80, lines: 72, statements: 72 },
+    },
     // Before each test, mocks are reset and spies restored to their real
     // implementations.
     mockReset: true,
