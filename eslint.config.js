@@ -22,6 +22,64 @@ const UNUSED_VARIABLES = {
   varsIgnorePattern: '^_',
 };
 
+// unicorn's and regexp's `all` configs turn on every rule in both plugins, so
+// a rule that a new release adds arrives with the upgrade. The rules in the
+// three groups below stay off, each group for the reason above it.
+
+// Rules that report code still to be fixed. Each comes on once its findings
+// are fixed.
+const ALL_RULES_TO_FIX_FIRST = {
+  'regexp/prefer-named-capture-group': 'off',
+  'regexp/sort-character-class-elements': 'off',
+  'unicorn/custom-error-definition': 'off',
+  'unicorn/no-unreadable-new-expression': 'off',
+  'unicorn/try-complexity': 'off',
+};
+
+// Rules that ask for an API that Node 24, the oldest release the engines
+// field allows, or TypeScript's lib (ES2023 here) lacks. Each comes on once
+// both have it.
+const ALL_RULES_AHEAD_OF_THE_PLATFORM = {
+  // `using` declarations: in Node 24; the lib needs esnext.disposable.
+  'unicorn/prefer-dispose': 'off',
+  // Error.isError: in Node 24; the lib needs esnext.error.
+  'unicorn/prefer-error-is-error': 'off',
+  // Iterator.concat: not in Node 24, and no TypeScript lib declares it.
+  'unicorn/prefer-iterator-concat': 'off',
+  // RegExp.escape: in Node 24; the lib needs ES2025.
+  'unicorn/prefer-regexp-escape': 'off',
+  // Temporal: not in Node 24; the lib needs esnext.temporal.
+  'unicorn/prefer-temporal': 'off',
+  // Uint8Array's base64 and hex methods: not in Node 24; the lib needs
+  // esnext.typedarrays.
+  'unicorn/prefer-uint8array-base64': 'off',
+  'unicorn/prefer-uint8array-hex': 'off',
+};
+
+// Rules that repeat another rule, or work against the layout or the names
+// used here.
+const ALL_RULES_NOT_WANTED = {
+  // The core require-unicode-regexp already requires the u or v flag.
+  'regexp/require-unicode-regexp': 'off',
+  // It requires the v flag, which the regular expressions here do not use
+  // yet. Once they do, the core require-unicode-regexp can require it
+  // instead, with its requireFlag option.
+  'regexp/require-unicode-sets-regexp': 'off',
+  // It rewrites names quoted in comments, such as url to URL.
+  'unicorn/comment-content': 'off',
+  // It follows Prettier's line breaks, so a reformat can change its result.
+  'unicorn/consistent-arrow-return-style': 'off',
+  // Its default pattern matches any name. Names need a naming rule, not one
+  // pattern for every identifier.
+  'unicorn/id-match': 'off',
+  // A package's entry point re-exports its modules by design.
+  'unicorn/no-barrel-files': 'off',
+  // Names such as newValue and className are idiomatic.
+  'unicorn/no-keyword-prefix': 'off',
+  // Comments here wrap by hand at the line length, which it reports.
+  'unicorn/no-manually-wrapped-comments': 'off',
+};
+
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
 export default tseslint.config(
@@ -49,11 +107,14 @@ export default tseslint.config(
     extends: [
       js.configs.recommended,
       perfectionist.configs['recommended-natural'],
-      regexp.configs.recommended,
-      unicorn.configs.recommended,
+      regexp.configs.all,
+      unicorn.configs.all,
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     rules: {
+      ...ALL_RULES_TO_FIX_FIRST,
+      ...ALL_RULES_AHEAD_OF_THE_PLATFORM,
+      ...ALL_RULES_NOT_WANTED,
       'accessor-pairs': ['error', { enforceForTSTypes: true }],
       'array-callback-return': ['error', { checkForEach: true }],
       // Cyclomatic complexity of at most 10, the cap in every language here.
@@ -141,7 +202,7 @@ export default tseslint.config(
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
       'prefer-template': 'error',
       radix: 'error',
-      // The recommended preset ships these six as warnings.
+      // regexp's configs ship these six as warnings.
       'regexp/confusing-quantifier': 'error',
       'regexp/no-empty-alternative': 'error',
       'regexp/no-lazy-ends': 'error',
