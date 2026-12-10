@@ -3,11 +3,13 @@ import type { Stats } from 'node:fs';
 import { isRecord } from '@goodnight-dev/predicate';
 import {
   chmod,
+  constants,
   copyFile,
   lstat,
   lutimes,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   readlink,
@@ -44,6 +46,13 @@ const MAX_LISTED = 10;
  * smallest system limit, macOS's 1024 bytes.
  */
 const MAX_CLEARED_PATH = 512;
+/**
+ * How a file the walk listed is opened: a link put in its place fails the
+ * open instead of being followed, and a FIFO opens without waiting for a
+ * writer. Windows has neither flag, and `|` reads a missing one as 0.
+ */
+const OPEN_FILE_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 export interface DirectoryEntry extends EntryBase {
   readonly kind: 'dir';
@@ -136,6 +145,13 @@ const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
   other: 'a special file',
   symlink: 'a symbolic link',
 };
+/**
+ * Error codes that mean a path changed after the walk listed it: it is gone
+ * (ENOENT, or ENOTDIR once a directory above it is no longer one), a link
+ * stands where a file was (ELOOP, from O_NOFOLLOW), or a link is no longer
+ * one (EINVAL, from readlink).
+ */
+const CHANGED_CODES = new Set(['EINVAL', 'ELOOP', 'ENOENT', 'ENOTDIR']);
 
 /** What an object entry in a manifest declares. */
 interface EntryFields {
@@ -751,6 +767,16 @@ function hasValidShape(
   return isValid;
 }
 
+/** Whether an error means the path changed after the walk listed it. */
+function isChange(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    CHANGED_CODES.has(error.code)
+  );
+}
+
 function isIgnored(entryPath: string, ignore: readonly string[]): boolean {
   return [...ancestors(entryPath), entryPath].some((candidate) =>
     ignore.some((pattern) => doesMatchGlob(pattern, candidate)),
@@ -814,6 +840,15 @@ function nodeDifference(want: WantedNode, got: FoundNode): string | undefined {
         linkDifference(want, got) ??
         metaDifference(want, got))
     : `expected ${TYPE_NAMES[want.type]}, got ${TYPE_NAMES[got.type]}`;
+}
+
+/** A node of `type` with the mode and time that `stats` holds. */
+function nodeFromStats(stats: Stats, type: NodeType): FoundNode {
+  return {
+    mode: stats.mode & PERMISSION_BITS,
+    mtime: Math.floor(stats.mtimeMs / MS_PER_SECOND),
+    type,
+  };
 }
 
 function nodeType(entry: Typed): NodeType {
@@ -1010,6 +1045,22 @@ async function readExpected(
   return nodes;
 }
 
+/**
+ * A file's type, mode, time, and bytes, all from one open, or undefined if
+ * something other than a file, such as a FIFO, now stands at the path.
+ */
+async function readFileNode(full: string): Promise<FoundNode | undefined> {
+  const handle = await open(full, OPEN_FILE_FLAGS);
+  try {
+    const stats = await handle.stat();
+    return stats.isFile()
+      ? { ...nodeFromStats(stats, 'file'), contents: await handle.readFile() }
+      : undefined;
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Every path under `root`: its type, a file's bytes, a link's target, its mode and its time. */
 async function readFound(
   root: string,
@@ -1021,7 +1072,7 @@ async function readFound(
       walked,
       async ([entryPath, type]): Promise<[string, FoundNode]> => [
         entryPath,
-        await readNode(path.join(root, entryPath), type),
+        await readNode(root, entryPath, type),
       ],
     ),
   );
@@ -1139,21 +1190,50 @@ function readMtime(
   return undefined;
 }
 
-/** One path's type, mode, and time, with a file's bytes or a link's target. */
-async function readNode(full: string, type: NodeType): Promise<FoundNode> {
-  const stats = await lstat(full);
-  const node = {
-    mode: stats.mode & PERMISSION_BITS,
-    mtime: Math.floor(stats.mtimeMs / MS_PER_SECOND),
-    type,
-  };
-  if (type === 'file') {
-    return { ...node, contents: await readFile(full) };
+/**
+ * One path's type, mode, and time, with a file's bytes or a link's target.
+ * Throws if the path is gone, or is no longer the type the walk found: then
+ * something is still changing the tree.
+ */
+async function readNode(
+  root: string,
+  entryPath: string,
+  type: NodeType,
+): Promise<FoundNode> {
+  const full = path.join(root, entryPath);
+  let node: FoundNode | undefined;
+  try {
+    node =
+      type === 'file'
+        ? await readFileNode(full)
+        : await readOtherNode(full, type);
+  } catch (error) {
+    if (!isChange(error)) {
+      throw error;
+    }
   }
-  if (type === 'symlink') {
-    return { ...node, target: await readlink(full) };
+  if (node === undefined) {
+    throw new Error(
+      `${JSON.stringify(shown(entryPath, type))} changed during the read`,
+    );
   }
   return node;
+}
+
+/**
+ * A directory's, link's, or special file's mode and time, with a link's
+ * target, or undefined if the path is no longer of that type.
+ */
+async function readOtherNode(
+  full: string,
+  type: NodeType,
+): Promise<FoundNode | undefined> {
+  const stats = await lstat(full);
+  if (nodeType(stats) !== type) {
+    return undefined;
+  }
+  const node = nodeFromStats(stats, type);
+  return type === 'symlink' ? { ...node, target: await readlink(full) } : node;
 }
 
 function segmentPattern(segment: string): RegExp {
