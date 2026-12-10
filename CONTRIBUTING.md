@@ -110,7 +110,9 @@ grading one case at a time, goes through `inSequence` or
 Tests run in a random order, and before each test every mock is reset
 and every stubbed global and environment variable put back, so no test
 relies on another. A run prints its seed; Vitest's `--sequence.seed`
-replays that order.
+replays that order. A test that writes to the console fails: the CLI
+writes through `process.stdout` and `process.stderr`, so a test that
+expects console output mocks the method it checks.
 
 ## Commits
 

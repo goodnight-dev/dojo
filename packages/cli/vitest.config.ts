@@ -14,6 +14,8 @@ const config: ViteUserConfig = defineConfig({
     // relies on what another leaves behind. A run prints its seed, and
     // --sequence.seed replays that order.
     sequence: { shuffle: { files: true, tests: true } },
+    // A test that writes to the console fails; the file says why.
+    setupFiles: ['test/fail-on-console.ts'],
     // Before each test, stubbed environment variables and globals are put
     // back.
     unstubEnvs: true,
