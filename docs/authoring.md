@@ -204,10 +204,13 @@ times its cases depend on.
 `expectTree` takes a tree in the same forms and compares the case's
 directory with it after the run: the same paths, the same type at each
 path, the same bytes in each file, and the same target for each link.
-A mode or a time is checked only where the expected tree's manifest
-declares one, so declare a mode only for a file whose mode the
-solution copies or sets. In `ignore` patterns, `*` and `?` match
-within a path segment and `**` matches across segments.
+The grader reads the directory once the run ends, or for an `http`
+case once the response arrives, so a solution finishes writing before
+then: a path that disappears or changes type while the grader reads it
+fails the case. A mode or a time is checked only where the expected
+tree's manifest declares one, so declare a mode only for a file whose
+mode the solution copies or sets. In `ignore` patterns, `*` and `?`
+match within a path segment and `**` matches across segments.
 
 `steps` runs the solution several times in one directory, for a tool
 that keeps state between runs. Each step takes the keys of a single
