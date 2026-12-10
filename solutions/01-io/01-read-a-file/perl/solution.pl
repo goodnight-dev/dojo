@@ -12,7 +12,7 @@ sub main {
 
     open my $fh, '<', $filename or croak "Could not open file '$filename': $!";
 
-    # binmore not needed for unix systems, but added for Windows compatibility
+    # binmode not needed for unix systems, but added for Windows compatibility
     binmode $fh    or croak "Could not set binmode on file '$filename': $!";
     binmode STDOUT or croak "Could not set binmode on STDOUT: $!";
     while ( my $line = <$fh> ) {
