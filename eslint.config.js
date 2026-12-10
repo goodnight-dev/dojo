@@ -39,6 +39,8 @@ export default tseslint.config(
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     rules: {
+      'accessor-pairs': ['error', { enforceForTSTypes: true }],
+      'array-callback-return': ['error', { checkForEach: true }],
       // Cyclomatic complexity of at most 10, the cap in every language here.
       // A rule may be broken at one site only, a line or a function, never a
       // file or the whole repository, and the directive says why after
@@ -48,40 +50,76 @@ export default tseslint.config(
       'default-case-last': 'error',
       'default-param-last': 'error',
       eqeqeq: ['error', 'always'],
+      'grouped-accessor-pairs': [
+        'error',
+        'getBeforeSet',
+        { enforceForTSTypes: true },
+      ],
+      'guard-for-in': 'error',
       // unicorn/logical-assignment-operators replaces this core rule.
       'logical-assignment-operators': 'off',
+      'max-classes-per-file': ['error', { max: 1 }],
+      // Blocks nest at most three deep, and callbacks at most four, counting a
+      // callback passed to a constructor such as `new Promise`.
+      'max-depth': ['error', { max: 3 }],
+      'max-nested-callbacks': [
+        'error',
+        { checkConstructorCallCallbacks: true, max: 4 },
+      ],
+      'no-alert': 'error',
       'no-await-in-loop': 'error',
       'no-caller': 'error',
       'no-console': 'error',
       'no-constructor-return': 'error',
+      // A module is imported once, apart from an `import type` of it.
+      'no-duplicate-imports': [
+        'error',
+        { allowSeparateTypeImports: true, includeExports: true },
+      ],
       'no-else-return': ['error', { allowElseIf: false }],
+      'no-eval': 'error',
       'no-extend-native': 'error',
+      'no-extra-bind': 'error',
       'no-implicit-coercion': 'error',
+      'no-iterator': 'error',
+      'no-labels': 'error',
+      'no-lone-blocks': 'error',
       'no-lonely-if': 'error',
       'no-loop-func': 'error',
       // A number gets a name: a const, or the key of an object literal.
       'no-magic-numbers': ['error', { enforceConst: true, ignore: [-1, 0, 1] }],
+      'no-multi-assign': 'error',
+      'no-multi-str': 'error',
       // unicorn's preset turns this off for its own rule, which
       // eslint-config-prettier turns off; the core rule stays on.
       'no-nested-ternary': 'error',
+      'no-new': 'error',
       'no-new-wrappers': 'error',
+      'no-object-constructor': 'error',
+      'no-octal-escape': 'error',
       'no-param-reassign': ['error', { props: true }],
       'no-promise-executor-return': 'error',
       'no-proto': 'error',
       'no-return-assign': ['error', 'always'],
+      'no-script-url': 'error',
       'no-self-compare': 'error',
       'no-sequences': 'error',
       'no-shadow': 'error',
       'no-template-curly-in-string': 'error',
+      'no-undef-init': 'error',
       'no-unmodified-loop-condition': 'error',
       'no-unneeded-ternary': ['error', { defaultAssignment: false }],
       'no-unreachable-loop': 'error',
+      'no-useless-call': 'error',
       'no-useless-computed-key': 'error',
       'no-useless-concat': 'error',
       'no-useless-rename': 'error',
       'no-useless-return': 'error',
       'object-shorthand': 'error',
+      'operator-assignment': 'error',
+      'prefer-arrow-callback': 'error',
       'prefer-exponentiation-operator': 'error',
+      'prefer-numeric-literals': 'error',
       'prefer-object-has-own': 'error',
       'prefer-object-spread': 'error',
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
@@ -96,6 +134,7 @@ export default tseslint.config(
       'regexp/optimal-lookaround-quantifier': 'error',
       'require-unicode-regexp': 'error',
       'symbol-description': 'error',
+      'unicode-bom': 'error',
       'unicorn/logical-assignment-operators': [
         'error',
         'always',
@@ -113,6 +152,7 @@ export default tseslint.config(
       ],
       // A comment that fits on one line takes one line, `/** ... */`.
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
+      yoda: 'error',
     },
   },
   {
