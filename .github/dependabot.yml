@@ -30,12 +30,19 @@ updates:
       npm:
         patterns: ['*']
         update-types: ['minor', 'patch']
-    # TypeScript 7 (the native rewrite) drops the `ts.Extension` enum from the
-    # JS API, which crashes @typescript-eslint/typescript-estree at load and
-    # takes ESLint down. No typescript-eslint release supports TS 7 yet (peer
-    # range caps at `typescript <6.1.0`). Skip the major until it does; minor
-    # and patch bumps still flow through the npm group above. Tracked in #10.
     ignore:
+      # The Node.js types follow the oldest release the engines field in
+      # package.json allows (24), so code that calls an API that Node 24 lacks
+      # fails the type check. Minor and patch bumps within 24 still flow
+      # through the npm group above.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 (the native rewrite) drops the `ts.Extension` enum from
+      # the JS API, which crashes @typescript-eslint/typescript-estree at load
+      # and takes ESLint down. No typescript-eslint release supports TS 7 yet
+      # (peer range caps at `typescript <6.1.0`). Skip the major until it does;
+      # minor and patch bumps still flow through the npm group above. Tracked
+      # in #10.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
     commit-message:

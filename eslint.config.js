@@ -7,6 +7,79 @@ import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
+// The options of no-unused-vars, the core rule for JavaScript and
+// typescript-eslint's for TypeScript. Every argument and caught error counts.
+// Only a name that starts with `_` may go unused, and such a name is reported
+// once it is used.
+const UNUSED_VARIABLES = {
+  args: 'all',
+  argsIgnorePattern: '^_',
+  caughtErrors: 'all',
+  caughtErrorsIgnorePattern: '^_',
+  destructuredArrayIgnorePattern: '^_',
+  ignoreRestSiblings: false,
+  reportUsedIgnorePattern: true,
+  varsIgnorePattern: '^_',
+};
+
+// unicorn's and regexp's `all` configs turn on every rule in both plugins, so
+// a rule that a new release adds arrives with the upgrade. The rules in the
+// three groups below stay off, each group for the reason above it.
+
+// Rules that report code still to be fixed. Each comes on once its findings
+// are fixed.
+const ALL_RULES_TO_FIX_FIRST = {
+  'regexp/prefer-named-capture-group': 'off',
+  'regexp/sort-character-class-elements': 'off',
+  'unicorn/custom-error-definition': 'off',
+  'unicorn/no-unreadable-new-expression': 'off',
+  'unicorn/try-complexity': 'off',
+};
+
+// Rules that ask for an API that Node 24, the oldest release the engines
+// field allows, or TypeScript's lib (ES2023 here) lacks. Each comes on once
+// both have it.
+const ALL_RULES_AHEAD_OF_THE_PLATFORM = {
+  // `using` declarations: in Node 24; the lib needs esnext.disposable.
+  'unicorn/prefer-dispose': 'off',
+  // Error.isError: in Node 24; the lib needs esnext.error.
+  'unicorn/prefer-error-is-error': 'off',
+  // Iterator.concat: not in Node 24, and no TypeScript lib declares it.
+  'unicorn/prefer-iterator-concat': 'off',
+  // RegExp.escape: in Node 24; the lib needs ES2025.
+  'unicorn/prefer-regexp-escape': 'off',
+  // Temporal: not in Node 24; the lib needs esnext.temporal.
+  'unicorn/prefer-temporal': 'off',
+  // Uint8Array's base64 and hex methods: not in Node 24; the lib needs
+  // esnext.typedarrays.
+  'unicorn/prefer-uint8array-base64': 'off',
+  'unicorn/prefer-uint8array-hex': 'off',
+};
+
+// Rules that repeat another rule, or work against the layout or the names
+// used here.
+const ALL_RULES_NOT_WANTED = {
+  // The core require-unicode-regexp already requires the u or v flag.
+  'regexp/require-unicode-regexp': 'off',
+  // It requires the v flag, which the regular expressions here do not use
+  // yet. Once they do, the core require-unicode-regexp can require it
+  // instead, with its requireFlag option.
+  'regexp/require-unicode-sets-regexp': 'off',
+  // It rewrites names quoted in comments, such as url to URL.
+  'unicorn/comment-content': 'off',
+  // It follows Prettier's line breaks, so a reformat can change its result.
+  'unicorn/consistent-arrow-return-style': 'off',
+  // Its default pattern matches any name. Names need a naming rule, not one
+  // pattern for every identifier.
+  'unicorn/id-match': 'off',
+  // A package's entry point re-exports its modules by design.
+  'unicorn/no-barrel-files': 'off',
+  // Names such as newValue and className are idiomatic.
+  'unicorn/no-keyword-prefix': 'off',
+  // Comments here wrap by hand at the line length, which it reports.
+  'unicorn/no-manually-wrapped-comments': 'off',
+};
+
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
 export default tseslint.config(
@@ -34,11 +107,16 @@ export default tseslint.config(
     extends: [
       js.configs.recommended,
       perfectionist.configs['recommended-natural'],
-      regexp.configs.recommended,
-      unicorn.configs.recommended,
+      regexp.configs.all,
+      unicorn.configs.all,
     ],
     files: ['**/*.{ts,js,mjs,cjs}'],
     rules: {
+      ...ALL_RULES_TO_FIX_FIRST,
+      ...ALL_RULES_AHEAD_OF_THE_PLATFORM,
+      ...ALL_RULES_NOT_WANTED,
+      'accessor-pairs': ['error', { enforceForTSTypes: true }],
+      'array-callback-return': ['error', { checkForEach: true }],
       // Cyclomatic complexity of at most 10, the cap in every language here.
       // A rule may be broken at one site only, a line or a function, never a
       // file or the whole repository, and the directive says why after
@@ -48,46 +126,83 @@ export default tseslint.config(
       'default-case-last': 'error',
       'default-param-last': 'error',
       eqeqeq: ['error', 'always'],
+      'grouped-accessor-pairs': [
+        'error',
+        'getBeforeSet',
+        { enforceForTSTypes: true },
+      ],
+      'guard-for-in': 'error',
       // unicorn/logical-assignment-operators replaces this core rule.
       'logical-assignment-operators': 'off',
+      'max-classes-per-file': ['error', { max: 1 }],
+      // Blocks nest at most three deep, and callbacks at most four, counting a
+      // callback passed to a constructor such as `new Promise`.
+      'max-depth': ['error', { max: 3 }],
+      'max-nested-callbacks': [
+        'error',
+        { checkConstructorCallCallbacks: true, max: 4 },
+      ],
+      'no-alert': 'error',
       'no-await-in-loop': 'error',
       'no-caller': 'error',
       'no-console': 'error',
       'no-constructor-return': 'error',
+      // A module is imported once, apart from an `import type` of it.
+      'no-duplicate-imports': [
+        'error',
+        { allowSeparateTypeImports: true, includeExports: true },
+      ],
       'no-else-return': ['error', { allowElseIf: false }],
+      'no-eval': 'error',
       'no-extend-native': 'error',
+      'no-extra-bind': 'error',
       'no-implicit-coercion': 'error',
+      'no-iterator': 'error',
+      'no-labels': 'error',
+      'no-lone-blocks': 'error',
       'no-lonely-if': 'error',
       'no-loop-func': 'error',
       // A number gets a name: a const, or the key of an object literal.
       'no-magic-numbers': ['error', { enforceConst: true, ignore: [-1, 0, 1] }],
+      'no-multi-assign': 'error',
+      'no-multi-str': 'error',
       // unicorn's preset turns this off for its own rule, which
       // eslint-config-prettier turns off; the core rule stays on.
       'no-nested-ternary': 'error',
+      'no-new': 'error',
       'no-new-wrappers': 'error',
+      'no-object-constructor': 'error',
+      'no-octal-escape': 'error',
       'no-param-reassign': ['error', { props: true }],
       'no-promise-executor-return': 'error',
       'no-proto': 'error',
       'no-return-assign': ['error', 'always'],
+      'no-script-url': 'error',
       'no-self-compare': 'error',
       'no-sequences': 'error',
       'no-shadow': 'error',
       'no-template-curly-in-string': 'error',
+      'no-undef-init': 'error',
       'no-unmodified-loop-condition': 'error',
       'no-unneeded-ternary': ['error', { defaultAssignment: false }],
       'no-unreachable-loop': 'error',
+      'no-unused-vars': ['error', UNUSED_VARIABLES],
+      'no-useless-call': 'error',
       'no-useless-computed-key': 'error',
       'no-useless-concat': 'error',
       'no-useless-rename': 'error',
       'no-useless-return': 'error',
       'object-shorthand': 'error',
+      'operator-assignment': 'error',
+      'prefer-arrow-callback': 'error',
       'prefer-exponentiation-operator': 'error',
+      'prefer-numeric-literals': 'error',
       'prefer-object-has-own': 'error',
       'prefer-object-spread': 'error',
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
       'prefer-template': 'error',
       radix: 'error',
-      // The recommended preset ships these six as warnings.
+      // regexp's configs ship these six as warnings.
       'regexp/confusing-quantifier': 'error',
       'regexp/no-empty-alternative': 'error',
       'regexp/no-lazy-ends': 'error',
@@ -96,6 +211,7 @@ export default tseslint.config(
       'regexp/optimal-lookaround-quantifier': 'error',
       'require-unicode-regexp': 'error',
       'symbol-description': 'error',
+      'unicode-bom': 'error',
       'unicorn/logical-assignment-operators': [
         'error',
         'always',
@@ -113,6 +229,7 @@ export default tseslint.config(
       ],
       // A comment that fits on one line takes one line, `/** ... */`.
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
+      yoda: 'error',
     },
   },
   {
@@ -128,21 +245,70 @@ export default tseslint.config(
       },
     },
     rules: {
+      '@typescript-eslint/class-methods-use-this': 'error',
       '@typescript-eslint/consistent-return': 'error',
+      // No `as` on an object or array literal: annotate the variable, or check
+      // the literal with `satisfies`.
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        {
+          arrayLiteralTypeAssertions: 'never',
+          assertionStyle: 'as',
+          objectLiteralTypeAssertions: 'never',
+        },
+      ],
       '@typescript-eslint/consistent-type-exports': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/default-param-last': 'error',
-      '@typescript-eslint/explicit-module-boundary-types': 'error',
+      // An exported function states its parameter and return types, with none
+      // of the rule's exemptions.
+      '@typescript-eslint/explicit-module-boundary-types': [
+        'error',
+        {
+          allowDirectConstAssertionInArrowFunctions: false,
+          allowHigherOrderFunctions: false,
+          allowTypedFunctionExpressions: false,
+        },
+      ],
       '@typescript-eslint/method-signature-style': 'error',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { checkThenables: true },
+      ],
       '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/no-magic-numbers': [
         'error',
         { enforceConst: true, ignore: [-1, 0, 1] },
       ],
       '@typescript-eslint/no-shadow': 'error',
+      // `flag === true` is reported when flag may be undefined too. Write
+      // `flag ?? false`, which strict-boolean-expressions accepts as well.
+      '@typescript-eslint/no-unnecessary-boolean-literal-compare': [
+        'error',
+        {
+          allowComparingNullableBooleansToFalse: false,
+          allowComparingNullableBooleansToTrue: false,
+        },
+      ],
       '@typescript-eslint/no-unnecessary-qualifier': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': [
+        'error',
+        { checkLiteralConstAssertions: true },
+      ],
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARIABLES],
       '@typescript-eslint/no-useless-empty-export': 'error',
+      // Only an Error is thrown, never a value typed any or unknown, though a
+      // catch block may rethrow the error it caught.
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        { allowThrowingAny: false, allowThrowingUnknown: false },
+      ],
+      // In a condition too: `if (a || b)` where a may be null or undefined.
+      '@typescript-eslint/prefer-nullish-coalescing': [
+        'error',
+        { ignoreConditionalTests: false },
+      ],
       '@typescript-eslint/prefer-readonly': 'error',
       '@typescript-eslint/require-array-sort-compare': [
         'error',

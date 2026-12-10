@@ -21,9 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The Node in mise.toml, and Node 24, the oldest release the engines field
+      # in package.json allows, for the step that tests it.
       - uses: jdx/mise-action@v5
         with:
-          install_args: node
+          install_args: node node@24
           cache_key_prefix: mise-ts
       - uses: pnpm/action-setup@v6
       - name: Install dependencies
@@ -36,6 +38,8 @@ jobs:
         run: pnpm -r typecheck
       - name: Test
         run: pnpm -r test
+      - name: Test on Node 24, the engines floor
+        run: mise exec node@24 -- pnpm -r test
       - name: Build
         run: pnpm -r build
 

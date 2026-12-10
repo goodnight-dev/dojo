@@ -181,7 +181,8 @@ request — one per language, plus a grading job — each on the runtimes
 pinned in `mise.toml`:
 
 - **typescript** installs the workspace, then runs Prettier, ESLint,
-  tsc, Vitest, and the `tsdown` build.
+  tsc, Vitest with its coverage gate, the tests again on Node 24 (the
+  oldest release the `engines` field allows), and the `tsdown` build.
 - **python** runs `ruff check`, `ruff format --check`, and
   `mypy --strict`.
 - **perl** runs `perlcritic` and a `perltidy` check through [Carton].

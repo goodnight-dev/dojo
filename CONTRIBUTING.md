@@ -86,10 +86,11 @@ leaves them out, since a CI checkout has none and an attempt in
 progress should not block a push.
 
 Every rule is an error, and a finding fails the check. Among them: no
-function, sub, or module body over a cyclomatic complexity of 10, and,
-in TypeScript and Perl, no number but -1, 0, and 1 without a name (a
-constant, or the key of an object). When a rule is wrong for one
-place, break it at that site alone:
+function, sub, or module body over a cyclomatic complexity of 10; in
+TypeScript, no block nested more than three deep and no callback more
+than four; and, in TypeScript and Perl, no number but -1, 0, and 1
+without a name (a constant, or the key of an object). When a rule is
+wrong for one place, break it at that site alone:
 
 - In TypeScript, an ESLint directive covers one line or one function,
   never a file, names the rule, and says why after `--`.
@@ -105,6 +106,17 @@ TypeScript code awaits nothing inside a loop. Independent work runs at
 once, with `Promise.all`; work whose order is the point, such as
 grading one case at a time, goes through `inSequence` or
 `allInSequence` in `packages/cli/src/sequence.ts`.
+
+Tests run in a random order, and before each test every mock is reset
+and every stubbed global and environment variable put back, so no test
+relies on another. A run prints its seed; Vitest's `--sequence.seed`
+replays that order. A test that writes to the console fails: the CLI
+writes through `process.stdout` and `process.stderr`, so a test that
+expects console output mocks the method it checks.
+
+The tests also measure coverage, and the check fails when it falls
+below the thresholds in `packages/cli/vitest.config.ts`. Those rise as
+the tests cover more and are never lowered.
 
 ## Commits
 

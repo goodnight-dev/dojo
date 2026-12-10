@@ -46,7 +46,7 @@ export async function show(argv: readonly string[]): Promise<number> {
     out.write(`services:  ${meta.services.join(', ')}\n`);
   }
   const text =
-    values.closed === true ? omitSections(body, CLOSED_BOOK_HIDDEN) : body;
+    (values.closed ?? false) ? omitSections(body, CLOSED_BOOK_HIDDEN) : body;
   out.write(`\n${text}\n`);
   return 0;
 }
