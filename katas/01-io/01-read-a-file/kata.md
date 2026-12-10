@@ -42,13 +42,25 @@ exiting `0`.
 
 ## References
 
-- [`node:fs` `readFileSync`](https://nodejs.org/api/fs.html#fsreadfilesyncpath-options):
+- [Node `node:fs` `readFileSync`](https://nodejs.org/api/fs.html#fsreadfilesyncpath-options):
   read the whole file in one call, or
-  [`node:fs/promises` `readFile`](https://nodejs.org/api/fs.html#fspromisesreadfilepath-options)
+  [Node `node:fs/promises` `readFile`](https://nodejs.org/api/fs.html#fspromisesreadfilepath-options)
   for the async equivalent.
+- [Node `process.exitCode`](https://nodejs.org/api/process.html#processexitcode-1):
+  set the exit code without terminating the process immediately.
+- [Node `process.stderr`](https://nodejs.org/api/process.html#processstderr):
+  write bytes to standard error without adding a newline.
+- [Node `process.stdout`](https://nodejs.org/api/process.html#processstdout):
+  write bytes to standard output without adding a newline.
 - [Python `open`](https://docs.python.org/3/library/functions.html#open),
   or
   [`pathlib.Path.read_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_bytes)
   for a one-liner.
+- [Python `sys.stdout`](https://docs.python.org/3.14/library/sys.html#sys.stdout):
+  write bytes to standard output without adding a newline.
 - [Perl `open`](https://perldoc.perl.org/functions/open): prefer the
   three-argument form.
+- [Perl `binmode`](https://perldoc.perl.org/functions/binmode): set
+  the filehandle to binary mode to avoid newline translation.
+- [Perl `Carp`](https://perldoc.perl.org/Carp): use `croak` to report
+  errors from the caller's perspective.
