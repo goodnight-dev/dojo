@@ -179,7 +179,9 @@ export function parseSections(body: string): readonly string[] {
 function doesCloseFence(line: string, fence: string): boolean {
   const marker = fence.charAt(0);
   const run = /^ {0,3}(`+|~+)\s*$/u.exec(line)?.[1];
-  return run?.startsWith(marker) === true && run.length >= fence.length;
+  return (
+    run !== undefined && run.startsWith(marker) && run.length >= fence.length
+  );
 }
 
 /**

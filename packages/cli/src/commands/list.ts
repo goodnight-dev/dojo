@@ -31,7 +31,7 @@ export async function list(argv: readonly string[]): Promise<number> {
     .filter((kata): kata is Kata => kata !== undefined)
     .filter((kata) => doesMatch(kata, values));
 
-  if (values.ids === true) {
+  if (values.ids ?? false) {
     for (const kata of katas) {
       process.stdout.write(`${kata.id}\n`);
     }
