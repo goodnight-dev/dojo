@@ -1,0 +1,24 @@
+import type { ViteUserConfig } from 'vitest/config';
+
+import { defineConfig } from 'vitest/config';
+
+// The package's test script runs Vitest in this directory, and a run from the
+// repository root runs this config as one of its projects.
+const config: ViteUserConfig = defineConfig({
+  test: {
+    // Before each test, mocks are reset and spies restored to their real
+    // implementations.
+    mockReset: true,
+    restoreMocks: true,
+    // Files, and the tests in each, run in a random order, so that no test
+    // relies on what another leaves behind. A run prints its seed, and
+    // --sequence.seed replays that order.
+    sequence: { shuffle: { files: true, tests: true } },
+    // Before each test, stubbed environment variables and globals are put
+    // back.
+    unstubEnvs: true,
+    unstubGlobals: true,
+  },
+});
+
+export default config;

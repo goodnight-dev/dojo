@@ -107,6 +107,11 @@ once, with `Promise.all`; work whose order is the point, such as
 grading one case at a time, goes through `inSequence` or
 `allInSequence` in `packages/cli/src/sequence.ts`.
 
+Tests run in a random order, and before each test every mock is reset
+and every stubbed global and environment variable put back, so no test
+relies on another. A run prints its seed; Vitest's `--sequence.seed`
+replays that order.
+
 ## Commits
 
 Commits follow
