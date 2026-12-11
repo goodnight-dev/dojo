@@ -1,0 +1,12 @@
+# zizmor's settings, found here by the workflows job in CI.
+rules:
+  dependabot-cooldown:
+    config:
+      # Dependabot holds a new release for three days, the repository's
+      # release-age window: each update in .github/dependabot.yml sets that
+      # cooldown, and pnpm waits as long before it installs a release
+      # (minimumReleaseAge in pnpm-workspace.yaml). uv has no window of its
+      # own yet (#41), and Perl modules are updated by hand. zizmor's default
+      # minimum is seven days; this sets it to the three the repository uses,
+      # so a shorter cooldown still fails the audit.
+      days: 3
