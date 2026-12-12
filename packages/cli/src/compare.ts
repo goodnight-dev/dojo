@@ -1,4 +1,4 @@
-import { isRecord } from '@goodnight-dev/predicate';
+import { isRecord } from '@goodnight-dev/utils/predicate';
 
 import type { Compare } from './acceptance.ts';
 

@@ -242,12 +242,9 @@ importers:
 
   packages/cli:
     devDependencies:
-      '@goodnight-dev/predicate':
-        specifier: ^0.7.0
-        version: 0.7.0
-      '@goodnight-dev/string':
-        specifier: ^0.6.2
-        version: 0.6.2
+      '@goodnight-dev/utils':
+        specifier: ^0.6.0
+        version: 0.6.0
 
   solutions/01-io/01-read-a-file/typescript: {}
 
@@ -439,6 +436,10 @@ packages:
 
   '@goodnight-dev/string@0.6.2':
     resolution: {integrity: sha512-jc4/JhLNnMElx8jTgR54xArUvg6FTdrvs4ZbgYcTIR0hN3jXHDOsexOsCPK9Geldg5oCfaEjNe3O+ulMidepYQ==}
+    engines: {node: '>=22'}
+
+  '@goodnight-dev/utils@0.6.0':
+    resolution: {integrity: sha512-0Qn/EBQb0kz9DN2Z3oWGfUi0b0lyEEt5aJhw7kdmFNQYgtKMifobt9u7mhIFtQKoEPZfuaP+OSV/VL3qjlonKg==}
     engines: {node: '>=22'}
 
   '@humanfs/core@0.19.2':
@@ -2165,6 +2166,11 @@ snapshots:
   '@goodnight-dev/predicate@0.7.0': {}
 
   '@goodnight-dev/string@0.6.2': {}
+
+  '@goodnight-dev/utils@0.6.0':
+    dependencies:
+      '@goodnight-dev/predicate': 0.7.0
+      '@goodnight-dev/string': 0.6.2
 
   '@humanfs/core@0.19.2':
     dependencies:

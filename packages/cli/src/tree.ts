@@ -1,6 +1,6 @@
 import type { Stats } from 'node:fs';
 
-import { isRecord } from '@goodnight-dev/predicate';
+import { isRecord } from '@goodnight-dev/utils/predicate';
 import {
   chmod,
   constants,

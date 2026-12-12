@@ -1,4 +1,4 @@
-import { kebabCase } from '@goodnight-dev/string';
+import { kebabCase } from '@goodnight-dev/utils/string';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
