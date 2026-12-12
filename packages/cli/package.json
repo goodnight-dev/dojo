@@ -16,7 +16,6 @@
     "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@goodnight-dev/predicate": "^0.7.0",
-    "@goodnight-dev/string": "^0.6.2"
+    "@goodnight-dev/utils": "^0.6.0"
   }
 }

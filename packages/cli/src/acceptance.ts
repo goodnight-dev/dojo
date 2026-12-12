@@ -1,4 +1,4 @@
-import { isRecord } from '@goodnight-dev/predicate';
+import { isRecord } from '@goodnight-dev/utils/predicate';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
