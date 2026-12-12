@@ -176,9 +176,9 @@ stick. It completes the kata-id argument of `grade`, `show`,
 
 ## Continuous integration
 
-GitHub Actions runs four jobs in parallel on every push and pull
-request — one per language, plus a grading job — each on the runtimes
-pinned in `mise.toml`:
+GitHub Actions runs five jobs in parallel on every push and pull
+request. One per language and a grading job run on the runtimes pinned
+in `mise.toml`; the fifth checks the workflow files:
 
 - **typescript** installs the workspace, then runs Prettier, ESLint,
   tsc, Vitest with its coverage gate, the tests again on Node 24 (the
@@ -189,9 +189,15 @@ pinned in `mise.toml`:
 - **grade** verifies the canonical answers with the same harness the
   practice loop uses (`dojo grade --solutions`), so every committed
   solution still passes its kata.
+- **workflows** checks the workflow files and Dependabot's config with
+  actionlint, which also runs shellcheck on the scripts in `run`
+  steps, and with zizmor at its strictest persona, which looks for
+  security problems.
 
 The language jobs hold the same bar as the pre-commit hooks, so a
-clean local commit is a clean CI run.
+clean local commit is a clean CI run. The workflows check has no hook;
+[CONTRIBUTING](CONTRIBUTING.md#style-and-checks) gives the commands
+that run it by hand.
 
 ## Status
 
@@ -205,12 +211,12 @@ headers, and body. A case can also set environment variables and its
 own time limit, check help text for required pieces, and compare JSON
 as values. It can start from a tree of files, check the tree a tool
 leaves behind, and run a tool several times in the same directory. CI
-runs a lint-and-type-check lane per language plus a job that grades
-every committed solution. The first I/O katas are solved and promoted
-in all three languages. The command-line (`02-cli`), text (`03-text`),
-find (`05-find`), and file operations (`06-file-ops`) chapters are
-open, and the HTTP server chapter (`11-serve`) starts with a
-hello-server kata; more katas are next.
+runs a lint-and-type-check lane per language, a job that grades every
+committed solution, and a check of the workflow files. The first I/O
+katas are solved and promoted in all three languages. The command-line
+(`02-cli`), text (`03-text`), find (`05-find`), and file operations
+(`06-file-ops`) chapters are open, and the HTTP server chapter
+(`11-serve`) starts with a hello-server kata; more katas are next.
 
 ## License
 

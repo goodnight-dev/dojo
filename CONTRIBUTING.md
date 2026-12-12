@@ -85,6 +85,23 @@ attempts in `mat/`, as does ESLint in an editor. `pnpm run check`
 leaves them out, since a CI checkout has none and an attempt in
 progress should not block a push.
 
+The workflows in `.github/workflows/` and Dependabot's config have no
+hook. CI's `workflows` job checks them with actionlint, which also
+runs shellcheck on the scripts in `run` steps, and with zizmor at its
+strictest persona, `auditor`, which looks for security problems. To
+run both by hand, with Docker running and the GitHub CLI signed in:
+
+```sh
+GH_TOKEN="$(gh auth token)" uvx zizmor@1.33.1 --persona auditor --strict-collection .
+docker run --rm -v "$PWD:/repo:ro" -w /repo \
+  rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+```
+
+zizmor reads its settings from `.github/zizmor.yml`. Without a token
+it skips its online audits, such as the one that checks each pinned
+commit against the version in its comment. The commands use the
+versions the job runs; change them here when it moves to new ones.
+
 Every rule is an error, and a finding fails the check. Among them: no
 function, sub, or module body over a cyclomatic complexity of 10; in
 TypeScript, no block nested more than three deep and no callback more
@@ -96,6 +113,10 @@ wrong for one place, break it at that site alone:
   never a file, names the rule, and says why after `--`.
 - Ruff and perlcritic cannot require a reason, so a comment beside the
   `# noqa: <code>` or `## no critic (<policy>)` says why.
+- In a workflow, a zizmor finding is ignored on the line it reports,
+  with `# zizmor: ignore[<audit>]` and the reason after it in the same
+  comment, never in `.github/zizmor.yml`, where the reason would sit
+  away from the line.
 - Performance is a reason; such an override cites the benchmark.
 
 Turning a rule off for the whole repository, or narrowing where it
@@ -128,9 +149,9 @@ Keep each commit focused.
 ## Submitting changes
 
 Work on a branch and open a pull request against `main`. CI runs a
-lane per language plus a grading job (see the
-[README](README.md#continuous-integration)); keep it green. The pull
-request template lists the checks to confirm before you ask for
+lane per language, a grading job, and a check of the workflows (see
+the [README](README.md#continuous-integration)); keep it green. The
+pull request template lists the checks to confirm before you ask for
 review.
 
 Pull requests merge with a merge commit, the only method this
@@ -140,6 +161,6 @@ no bypass:
 
 - Every commit is signed, and GitHub shows it as **Verified** (see
   [Signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)).
-- The four CI jobs, `typescript`, `python`, `perl`, and `grade`, pass
-  on a branch that is up to date with `main`.
+- The five CI jobs, `typescript`, `python`, `perl`, `grade`, and
+  `workflows`, pass on a branch that is up to date with `main`.
 - Every review thread is resolved.

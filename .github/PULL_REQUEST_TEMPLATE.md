@@ -13,7 +13,7 @@
 ## Checklist
 
 - [ ] `pnpm run check` passes (format, lint, typecheck, test)
-- [ ] Cross-language checks pass where relevant (`ruff`, `mypy`, `perlcritic`, `perltidy`)
+- [ ] Cross-language checks pass where relevant (`ruff`, `mypy`, `perlcritic`, `perltidy`, `actionlint`, `zizmor`)
 - [ ] For a solution: `dojo grade <kata-id>` passes
 - [ ] For a kata: `dojo validate <kata-id>` passes
 - [ ] Commits follow Conventional Commits

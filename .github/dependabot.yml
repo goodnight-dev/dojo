@@ -8,6 +8,11 @@ updates:
     schedule:
       interval: 'weekly'
       day: 'wednesday'
+    # Wait three days before proposing a new version, as for npm below. Three
+    # days is also Dependabot's default, set here so that a change to the
+    # default cannot shorten it. Security updates ignore the cooldown.
+    cooldown:
+      default-days: 3
     groups:
       actions:
         patterns: ['*']
@@ -54,6 +59,10 @@ updates:
     schedule:
       interval: 'weekly'
       day: 'wednesday'
+    # Wait three days before proposing a new version, as for GitHub Actions
+    # and npm above.
+    cooldown:
+      default-days: 3
     groups:
       uv:
         patterns: ['*']
