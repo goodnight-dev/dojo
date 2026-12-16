@@ -16,6 +16,6 @@
     "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@goodnight-dev/utils": "^0.6.0"
+    "@goodnight-dev/utils": "^0.7.0"
   }
 }
