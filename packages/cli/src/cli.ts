@@ -12,6 +12,7 @@ import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
 import { USAGE_ERROR } from './exit.ts';
+import { ignoreBrokenPipe } from './output.ts';
 
 type Command = (argv: readonly string[]) => Promise<number>;
 
@@ -69,6 +70,9 @@ function main(argv: readonly string[]): Promise<number> {
   }
   return handler(rest);
 }
+
+ignoreBrokenPipe(process.stdout);
+ignoreBrokenPipe(process.stderr);
 
 try {
   process.exitCode = await main(process.argv.slice(ARGUMENTS_START));
