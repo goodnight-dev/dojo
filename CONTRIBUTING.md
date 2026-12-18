@@ -164,3 +164,7 @@ no bypass:
 - The five CI jobs, `typescript`, `python`, `perl`, `grade`, and
   `workflows`, pass on a branch that is up to date with `main`.
 - Every review thread is resolved.
+
+GitHub requests a review from the maintainer, the code owner of every
+path in `.github/CODEOWNERS`, when a pull request opens. The ruleset
+does not require that review.
