@@ -1,0 +1,5 @@
+# The maintainer owns every path, so GitHub requests their review on
+# each pull request that someone else opens, Dependabot's included. The
+# ruleset on main does not require a code owner's review, so this file
+# asks for one and never blocks a merge.
+* @iangoodnight
