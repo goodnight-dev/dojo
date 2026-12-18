@@ -45,6 +45,7 @@ export interface AcceptanceResult {
  * Changes to a graded process's environment: a string sets a variable, and
  * null removes it.
  */
+// eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
 export type EnvironmentChanges = Readonly<Record<string, null | string>>;
 
 export interface HttpAcceptance {
