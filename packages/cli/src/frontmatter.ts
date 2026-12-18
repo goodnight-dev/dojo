@@ -3,6 +3,7 @@ export interface Frontmatter {
   readonly data: Readonly<Record<string, FrontmatterValue>>;
 }
 
+// eslint-disable-next-line unicorn/no-null -- A front-matter null is a value of its own, as in YAML.
 export type FrontmatterValue = null | readonly string[] | string;
 
 export class FrontmatterError extends Error {

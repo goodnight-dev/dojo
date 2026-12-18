@@ -1,3 +1,5 @@
+import type { ChildProcess } from 'node:child_process';
+
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { text } from 'node:stream/consumers';
@@ -10,7 +12,7 @@ const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 /** How a run ended, and what it wrote to the stream left open. */
 interface ClosedRun {
-  readonly code: null | number;
+  readonly code: ChildProcess['exitCode'];
   readonly written: string;
 }
 
