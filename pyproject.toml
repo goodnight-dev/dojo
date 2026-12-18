@@ -10,6 +10,13 @@ requires-python = ">=3.14"
 
 [tool.uv]
 package = false
+# New releases wait three days before uv locks them, the window pnpm keeps
+# (minimumReleaseAge in pnpm-workspace.yaml) and Dependabot's cooldown. uv.lock
+# records the span, not a date, so each resolution leaves out what was
+# published in the three days before it, and a locked version stays until an
+# upgrade. An urgent fix younger than that needs its package in
+# exclude-newer-package.
+exclude-newer = "3 days"
 
 [dependency-groups]
 dev = ["ruff==0.17.7", "mypy"]

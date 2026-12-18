@@ -15,9 +15,10 @@ allowBuilds:
 trustPolicy: no-downgrade
 
 # New releases wait three days before they can be installed, the same cooldown
-# .github/dependabot.yml gives Dependabot. When nothing old enough satisfies a
-# range, resolution fails instead of falling back to a younger release, and so
-# does a package whose registry metadata has no publish times to check.
+# .github/dependabot.yml gives Dependabot and the window uv keeps (exclude-newer
+# in pyproject.toml). When nothing old enough satisfies a range, resolution
+# fails instead of falling back to a younger release, and so does a package
+# whose registry metadata has no publish times to check.
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
