@@ -60,7 +60,9 @@ updates:
       interval: 'weekly'
       day: 'wednesday'
     # Wait three days before proposing a new version, as for GitHub Actions
-    # and npm above.
+    # and npm above, matching exclude-newer in pyproject.toml. Security updates
+    # skip the cooldown but not uv's window: a fix younger than three days needs
+    # its package in exclude-newer-package.
     cooldown:
       default-days: 3
     groups:
