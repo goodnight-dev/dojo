@@ -693,7 +693,7 @@ function readEnvironment(
     errors.push(`${what} must be an object`);
     return undefined;
   }
-  const environment: Record<string, null | string> = {};
+  const environment: Record<string, EnvironmentChanges[string]> = {};
   let isValid = true;
   for (const [key, entry] of Object.entries(value)) {
     if (!ENV_NAME.test(key)) {
