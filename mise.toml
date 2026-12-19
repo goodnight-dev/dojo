@@ -18,4 +18,8 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 # typescript job runs the tests on it as well.
 node = ["26", "24"]
 python = "3.14"
+# uv at an exact release, for the Python dev tools in uv.lock. It is pinned
+# here, not as required-version in pyproject.toml, since Dependabot updates
+# uv.lock with a uv of its own and fails when that does not match.
+uv = "0.14.0"
 perl = "5.42"
