@@ -109,8 +109,19 @@ jobs:
           version: 2026.12.10
           install_args: perl
           cache_key_prefix: mise-perl
+      # Carton at the exact versions in .github/carton.cpanfile, installed by
+      # cpm v1.1.7, fetched from a pinned commit and checked by its SHA-256 (the
+      # grade job fetches the same file; the two move together). cpm fetches
+      # over HTTPS, and so does Carton, through the mirror mise.toml sets.
       - name: Install Carton
-        run: cpanm --notest Carton
+        env:
+          CPM_URL: https://raw.githubusercontent.com/skaji/cpm/bcd4a1072bea4b21f8424eca574b81f627ccd18b/cpm
+          CPM_SHA256: 7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/cpm" "$CPM_URL"
+          echo "$CPM_SHA256  $RUNNER_TEMP/cpm" | sha256sum --check --strict
+          perl "$RUNNER_TEMP/cpm" install --global --show-build-log-on-failure \
+            --cpanfile .github/carton.cpanfile
       - name: Cache CPAN deps
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -153,9 +164,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # A promoted Perl solution may require CPAN modules in its own cpanfile (a
-      # server needs HTTP::Daemon). Install them into that solution's local/,
-      # which the grader puts on PERL5LIB; skip the step when none requires any.
+      # server needs HTTP::Daemon). Carton installs them into that solution's
+      # local/, which the grader puts on PERL5LIB, at the versions in the
+      # cpanfile.snapshot beside it; a solution without one fails the step.
+      # Carton comes as in the perl job. Skip the step when none requires any.
       - name: Install Perl solution dependencies
+        env:
+          CPM_URL: https://raw.githubusercontent.com/skaji/cpm/bcd4a1072bea4b21f8424eca574b81f627ccd18b/cpm
+          CPM_SHA256: 7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959
         run: |
           dirs=()
           while IFS= read -r -d '' cpanfile; do
@@ -167,10 +183,17 @@ jobs:
             echo 'No promoted Perl solution requires a CPAN module.'
             exit 0
           fi
-          cpanm --notest App::cpm
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/cpm" "$CPM_URL"
+          echo "$CPM_SHA256  $RUNNER_TEMP/cpm" | sha256sum --check --strict
+          perl "$RUNNER_TEMP/cpm" install --global --show-build-log-on-failure \
+            --cpanfile .github/carton.cpanfile
           for dir in "${dirs[@]}"; do
-            echo "cpm install in $dir"
-            (cd "$dir" && cpm install --show-build-log-on-failure)
+            if [ ! -f "$dir/cpanfile.snapshot" ]; then
+              echo "::error file=$dir/cpanfile::no cpanfile.snapshot beside it"
+              exit 1
+            fi
+            echo "carton install --deployment in $dir"
+            (cd "$dir" && carton install --deployment)
           done
       - name: Grade canonical solutions
         run: node packages/cli/src/cli.ts grade --solutions
