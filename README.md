@@ -48,7 +48,8 @@ docs/       architecture decision records and kata catalog
 
 ## Toolchain
 
-Runtime versions are pinned in `mise.toml`; install them with
+Runtime versions, and uv's, are pinned in `mise.toml`, at the exact
+releases and checksums in `mise.lock`; install them with
 `mise install`. If you do not have mise yet, see
 <https://mise.jdx.dev>.
 
@@ -71,7 +72,8 @@ same versions:
   the committed lockfile).
 - **Python** — `uv sync` installs Ruff and mypy into `.venv` from
   `uv.lock`; run them with `uv run` (for example `uv run ruff check`).
-- **Perl** — install Carton once with `cpan -T Carton`, then
+- **Perl** — install Carton once, at the versions CI uses, as
+  [CONTRIBUTING](CONTRIBUTING.md#getting-set-up) shows, then
   `carton install` reads `cpanfile` and `cpanfile.snapshot` into
   `local/`; run tools with `carton exec` (for example
   `carton exec perlcritic`).
@@ -128,10 +130,10 @@ recovery, it asks before deleting unless you pass `--force`.
 
 ### Activating the toolchain
 
-`dojo grade` runs each attempt on the versions pinned in `mise.toml`,
-resolved from the repository config regardless of your working
-directory, so grading never depends on whichever `node`, `python`, or
-`perl` is first on your PATH.
+`dojo grade` runs each attempt on the versions pinned in `mise.toml`
+and `mise.lock`, resolved from the repository config regardless of
+your working directory, so grading never depends on whichever `node`,
+`python`, or `perl` is first on your PATH.
 
 To point your own shell at the same pinned tools, activate mise:
 
@@ -178,7 +180,7 @@ stick. It completes the kata-id argument of `grade`, `show`,
 
 GitHub Actions runs five jobs in parallel on every push and pull
 request. One per language and a grading job run on the runtimes pinned
-in `mise.toml`; the fifth checks the workflow files:
+in `mise.toml` and `mise.lock`; the fifth checks the workflow files:
 
 - **typescript** installs the workspace, then runs Prettier, ESLint,
   tsc, Vitest with its coverage gate, the tests again on Node 24 (the
