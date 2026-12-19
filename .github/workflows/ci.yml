@@ -74,18 +74,21 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+      # --locked fails when uv.lock does not match pyproject.toml (its release
+      # window included), as --frozen-lockfile does for pnpm. The later steps
+      # run --frozen, so none of them resolves again and rewrites the lock.
       - name: Install dev tooling
-        run: uv sync --frozen
+        run: uv sync --locked
       - name: Ruff lint
-        run: uv run ruff check .
+        run: uv run --frozen ruff check .
       - name: Ruff format
-        run: uv run ruff format --check .
+        run: uv run --frozen ruff format --check .
       # Each solution.py is a standalone script; mypy's module map can't hold two
       # files of the same basename, so check them one at a time.
       - name: Mypy (strict)
         run: |
           find solutions -name '*.py' -print0 |
-            xargs -0 -r -n1 uv run mypy
+            xargs -0 -r -n1 uv run --frozen mypy
 
   perl:
     name: perl
