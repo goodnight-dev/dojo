@@ -1,10 +1,30 @@
 # Runtime versions for the dojo monorepo.
 # Install with: mise install
 #
-# Note: mise installs Node and Python from prebuilt binaries, but compiles Perl
-# from source, so the first install of Perl can take several minutes.
+# mise installs each tool from a prebuilt release, at the version, download URL,
+# and checksum that mise.lock records for each platform, so every clone and
+# every CI job runs the same build. `mise lock` refreshes the lock after a
+# change here.
+
+[settings]
+# New releases wait three days before mise resolves them, the window pnpm, uv,
+# and Dependabot keep.
+minimum_release_age = "3d"
+# The platforms mise.lock covers: macOS on Apple silicon, and CI's Linux.
+lockfile_platforms = ["linux-x64", "macos-arm64"]
+
+[env]
+# Carton fetches from this CPAN mirror over HTTPS; its own default is plain
+# HTTP. mise-action exports it to the CI jobs as well.
+PERL_CARTON_MIRROR = "https://cpan.metacpan.org/"
 
 [tools]
-node = "26"
+# Node 24 is the oldest release the engines field in package.json allows; the
+# typescript job runs the tests on it as well.
+node = ["26", "24"]
 python = "3.14"
+# uv at an exact release, for the Python dev tools in uv.lock. It is pinned
+# here, not as required-version in pyproject.toml, since Dependabot updates
+# uv.lock with a uv of its own and fails when that does not match.
+uv = "0.14.0"
 perl = "5.42"

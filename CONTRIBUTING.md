@@ -10,13 +10,22 @@ By participating you agree to the
 ## Getting set up
 
 dojo pins its runtimes with [mise](https://mise.jdx.dev) and manages
-each language's tooling from a committed lockfile.
+each language's tooling from a committed lockfile, at the versions CI
+installs (see [Pinned tools](#pinned-tools)). Run these in a shell
+where mise is active, so that `perl` is the pinned one:
 
 ```sh
-mise install                      # node, python, perl (see mise.toml)
+mise install                      # node, python, uv, perl (see mise.lock)
 pnpm install                      # TypeScript tooling and the CLI
 uv sync                           # Ruff and mypy
-cpan -T Carton && carton install  # perlcritic, perltidy (into local/)
+# Carton, at the versions in .github/carton.cpanfile, by a pinned cpm
+mkdir -p .tmp
+curl -fsSL --proto '=https' -o .tmp/cpm \
+  https://raw.githubusercontent.com/skaji/cpm/bcd4a1072bea4b21f8424eca574b81f627ccd18b/cpm
+echo '7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959  .tmp/cpm' |
+  shasum -a 256 -c &&
+  (cd .github && perl ../.tmp/cpm install --global --cpanfile carton.cpanfile)
+carton install                    # perlcritic, perltidy (into local/)
 eval "$(dojo activate)"           # put the pinned tools on your PATH
 ```
 
@@ -138,6 +147,39 @@ expects console output mocks the method it checks.
 The tests also measure coverage, and the check fails when it falls
 below the thresholds in `packages/cli/vitest.config.ts`. Those rise as
 the tests cover more and are never lowered.
+
+## Pinned tools
+
+CI installs every tool at an exact version, from a lockfile or checked
+by a hash, and the commands under [Getting set up](#getting-set-up)
+install the same versions locally. A pin moves by hand, and only to a
+release at least three days old, the window the lockfiles and
+Dependabot keep:
+
+- **mise**: the `version` of the four `mise-action` steps in
+  `.github/workflows/ci.yml`, which move together. The action checks
+  what it downloads against mise's signed release manifest. Match it
+  locally with `mise self-update <version>`.
+- **Node, Python, uv, and Perl**: `mise.toml` and `mise.lock`, which
+  records each release with its download URL and checksum for macOS on
+  Apple silicon and for CI's Linux. `mise lock --bump` moves Node,
+  Python, and Perl to their newest releases old enough for the window
+  (`minimum_release_age`). uv is an exact version: change it in
+  `mise.toml`, then run `mise lock`. Then `mise install` installs the
+  new releases.
+- **pnpm**: `packageManager` in `package.json`, which
+  `pnpm/action-setup` reads.
+- **cpm**: `CPM_URL`, a commit of skaji/cpm, and its `CPM_SHA256`, in
+  the `perl` and `grade` jobs and in the commands above, which all
+  move together.
+- **Carton**: `.github/carton.cpanfile`, with Carton and each
+  distribution it needs at an exact version. To move it, install the
+  new Carton into an empty directory, as in
+  `perl .tmp/cpm install -L <dir> --home <dir> Carton@<version>`, and
+  pin every distribution cpm installs there.
+- **The packages**: `pnpm-lock.yaml` and `uv.lock`, which Dependabot
+  moves each week, and `cpanfile.snapshot`, which `carton update`
+  moves by hand, since Dependabot has no CPAN support.
 
 ## Commits
 

@@ -1,8 +1,8 @@
 # Perl dev tooling (linter + formatter), installed into ./local with Carton
-# so every clone uses the same versions. Bootstrap in a mise shell (targets
-# the pinned perl, not Homebrew's):
+# so every clone uses the same versions. In a mise shell (the pinned perl,
+# not Homebrew's), install Carton as CONTRIBUTING's "Getting set up" shows,
+# at the versions in .github/carton.cpanfile, then:
 #
-#   cpan -T Carton      # one-time: install the Carton installer
 #   carton install      # reads this file + cpanfile.snapshot, writes ./local
 #
 # Then invoke the tools through Carton, e.g. `carton exec perlcritic`.
