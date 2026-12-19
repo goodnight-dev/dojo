@@ -112,7 +112,9 @@ jobs:
       # Carton at the exact versions in .github/carton.cpanfile, installed by
       # cpm v1.1.7, fetched from a pinned commit and checked by its SHA-256 (the
       # grade job fetches the same file; the two move together). cpm fetches
-      # over HTTPS, and so does Carton, through the mirror mise.toml sets.
+      # over HTTPS, and so does Carton, through the mirror mise.toml sets. cpm
+      # runs in .github: in the root it would find cpanfile.snapshot, which it
+      # can read only once Carton is installed.
       - name: Install Carton
         env:
           CPM_URL: https://raw.githubusercontent.com/skaji/cpm/bcd4a1072bea4b21f8424eca574b81f627ccd18b/cpm
@@ -120,8 +122,9 @@ jobs:
         run: |
           curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/cpm" "$CPM_URL"
           echo "$CPM_SHA256  $RUNNER_TEMP/cpm" | sha256sum --check --strict
+          cd .github
           perl "$RUNNER_TEMP/cpm" install --global --show-build-log-on-failure \
-            --cpanfile .github/carton.cpanfile
+            --cpanfile carton.cpanfile
       - name: Cache CPAN deps
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -185,8 +188,9 @@ jobs:
           fi
           curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/cpm" "$CPM_URL"
           echo "$CPM_SHA256  $RUNNER_TEMP/cpm" | sha256sum --check --strict
-          perl "$RUNNER_TEMP/cpm" install --global --show-build-log-on-failure \
-            --cpanfile .github/carton.cpanfile
+          (cd .github &&
+            perl "$RUNNER_TEMP/cpm" install --global \
+              --show-build-log-on-failure --cpanfile carton.cpanfile)
           for dir in "${dirs[@]}"; do
             if [ ! -f "$dir/cpanfile.snapshot" ]; then
               echo "::error file=$dir/cpanfile::no cpanfile.snapshot beside it"

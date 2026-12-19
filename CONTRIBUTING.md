@@ -24,7 +24,7 @@ curl -fsSL --proto '=https' -o .tmp/cpm \
   https://raw.githubusercontent.com/skaji/cpm/bcd4a1072bea4b21f8424eca574b81f627ccd18b/cpm
 echo '7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959  .tmp/cpm' |
   shasum -a 256 -c &&
-  perl .tmp/cpm install --global --cpanfile .github/carton.cpanfile
+  (cd .github && perl ../.tmp/cpm install --global --cpanfile carton.cpanfile)
 carton install                    # perlcritic, perltidy (into local/)
 eval "$(dojo activate)"           # put the pinned tools on your PATH
 ```
