@@ -92,11 +92,12 @@ function splitLine(
   if (raw.trim() === '') {
     return undefined;
   }
-  const match = /^([A-Za-z][\w-]*):(.*)$/u.exec(raw);
+  const match = /^(?<key>[A-Za-z][\w-]*):(?<value>.*)$/u.exec(raw);
   if (match === null) {
     throw new FrontmatterError('expected "key: value"', lineNumber);
   }
-  const [, key, rawValue] = match;
+  const key = match.groups?.['key'];
+  const rawValue = match.groups?.['value'];
   if (key === undefined || rawValue === undefined) {
     throw new FrontmatterError('malformed line', lineNumber);
   }

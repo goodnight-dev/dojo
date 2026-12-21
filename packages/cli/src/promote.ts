@@ -75,7 +75,7 @@ function hasCpanfileRequires(contents: string): boolean {
 }
 
 function hasPyprojectDependencies(contents: string): boolean {
-  const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
+  const match = /dependencies\s*=\s*\[(?<entries>[^\]]*)\]/u.exec(contents);
   // Not the scaffold shape? Keep it rather than guess what it declares.
-  return match === null || /["']/u.test(match[1] ?? '');
+  return match === null || /["']/u.test(match.groups?.['entries'] ?? '');
 }
