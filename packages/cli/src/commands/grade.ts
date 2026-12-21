@@ -3,11 +3,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { CacheSession } from '../cache.ts';
-import type { Kata } from '../kata.ts';
-
 import { openCache } from '../cache.ts';
 import { USAGE_ERROR } from '../exit.ts';
 import { gradeKata } from '../grade-kata.ts';
+import type { Kata } from '../kata.ts';
 import { discoverKatas, loadKata } from '../kata.ts';
 import {
   findRepositoryRoot,

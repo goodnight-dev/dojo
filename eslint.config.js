@@ -176,6 +176,19 @@ export default tseslint.config(
       'no-param-reassign': ['error', { props: true }],
       'no-promise-executor-return': 'error',
       'no-proto': 'error',
+      // A type is imported in a statement of its own, `import type { ... }`,
+      // never named inside the braces of a value import. No other rule here
+      // reports `import { type Stats, statSync }`: consistent-type-imports
+      // accepts it, though its own fix writes a separate statement.
+      'no-restricted-syntax': [
+        'error',
+        {
+          message:
+            'Import types in a statement of their own: import type { ... }.',
+          selector:
+            'ImportDeclaration[importKind!="type"] > ImportSpecifier[importKind="type"]',
+        },
+      ],
       'no-return-assign': ['error', 'always'],
       'no-script-url': 'error',
       'no-self-compare': 'error',
@@ -194,6 +207,30 @@ export default tseslint.config(
       'no-useless-return': 'error',
       'object-shorthand': 'error',
       'operator-assignment': 'error',
+      // Imports in one order, natural and ignoring case, with a blank line
+      // between groups: side effects, in the order written, which is the
+      // order they run in; packages, Node's built-ins among them; internal
+      // paths (`@/`, `#`); parents; then siblings and the index. The preset
+      // gives type imports groups of their own, away from the values. Here a
+      // type import stays in its module's group, right before the import of
+      // that module's values, so a module's imports read together.
+      'perfectionist/sort-imports': [
+        'error',
+        {
+          fallbackSort: { type: 'type-import-first' },
+          groups: [
+            ['side-effect', 'side-effect-style'],
+            ['builtin', 'external'],
+            'internal',
+            'parent',
+            ['sibling', 'index'],
+            'ts-equals-import',
+            'unknown',
+          ],
+          order: 'asc',
+          type: 'natural',
+        },
+      ],
       'prefer-arrow-callback': 'error',
       'prefer-exponentiation-operator': 'error',
       'prefer-numeric-literals': 'error',

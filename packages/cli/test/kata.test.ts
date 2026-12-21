@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import type { KataResult } from '../src/kata.ts';
-
 import { discoverKatas, omitSections, parseSections } from '../src/kata.ts';
 
 const fixturesDirectory = fileURLToPath(

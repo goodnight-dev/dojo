@@ -2,11 +2,10 @@ import { isRecord } from '@goodnight-dev/utils/predicate';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Kind } from './kata.ts';
-import type { TreeSource } from './tree.ts';
-
 import { isComplete, withoutUndefined } from './fields.ts';
+import type { Kind } from './kata.ts';
 import { allInSequence } from './sequence.ts';
+import type { TreeSource } from './tree.ts';
 import { checkFixtureTree, readIgnore, readTreeSource } from './tree.ts';
 
 export const MODES = ['stdin', 'arg', 'fixed'] as const;

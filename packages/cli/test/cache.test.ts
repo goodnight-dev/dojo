@@ -4,7 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { CacheEntry, FileStamp } from '../src/cache.ts';
-
 import {
   fingerprint,
   isFresh,

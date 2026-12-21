@@ -2,10 +2,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { Kata } from '../kata.ts';
-
 import { openCache } from '../cache.ts';
 import { gradeKata } from '../grade-kata.ts';
+import type { Kata } from '../kata.ts';
 import { discoverKatas } from '../kata.ts';
 import { firstUnstarted, selectNext } from '../next.ts';
 import { findRepositoryRoot, katasDirectory, matDirectory } from '../paths.ts';

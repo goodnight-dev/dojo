@@ -4,7 +4,6 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 
 import type { CacheSession } from '../cache.ts';
-
 import { openCache } from '../cache.ts';
 import {
   cleanMat,

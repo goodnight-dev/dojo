@@ -4,9 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HttpAcceptance } from '../src/acceptance.ts';
-import type { TreeSource } from '../src/tree.ts';
-
 import { gradeHttpAttempt } from '../src/http-grade.ts';
+import type { TreeSource } from '../src/tree.ts';
 import { parseManifest } from '../src/tree.ts';
 
 // A small server used as the "solution under test": GET / greets, POST /echo

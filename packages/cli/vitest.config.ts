@@ -1,5 +1,4 @@
 import type { ViteUserConfig } from 'vitest/config';
-
 import { defineConfig } from 'vitest/config';
 
 // The package's test script runs Vitest in this directory, and a run from the
