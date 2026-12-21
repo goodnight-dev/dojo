@@ -1,9 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
-
 import { validateAcceptance } from './acceptance.ts';
+import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
 

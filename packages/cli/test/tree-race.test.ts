@@ -1,7 +1,6 @@
-import type * as FileSystem from 'node:fs/promises';
-
 import { execFileSync } from 'node:child_process';
 import { renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import type * as FileSystem from 'node:fs/promises';
 import {
   chmod,
   mkdir,
@@ -16,7 +15,6 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Tree } from '../src/tree.ts';
-
 import { compareTree, parseManifest, removeTree } from '../src/tree.ts';
 
 /** When a race makes its change: just before the call on its path, or just after it returns. */

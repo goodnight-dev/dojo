@@ -1,9 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { RunOutcome } from './process.ts';
-
 import { findRepositoryRoot } from './paths.ts';
+import type { RunOutcome } from './process.ts';
 import { runProcess } from './process.ts';
 import { allInSequence } from './sequence.ts';
 

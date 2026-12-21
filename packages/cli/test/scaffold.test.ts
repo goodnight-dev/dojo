@@ -5,7 +5,6 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Language } from '../src/kata.ts';
 import type { ScaffoldContext, ScaffoldFile } from '../src/scaffold.ts';
-
 import {
   resolveLanguages,
   scaffoldFiles,

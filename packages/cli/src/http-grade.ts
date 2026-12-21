@@ -1,5 +1,4 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile } from 'node:fs/promises';
@@ -8,16 +7,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
-import type { AttemptReport, CaseResult } from './grade.ts';
-import type { Language } from './kata.ts';
-
 import { compareOutput } from './compare.ts';
 import {
   attemptEnvironment,
   gradingEnvironment,
   withEnvironment,
 } from './environment.ts';
+import type { AttemptReport, CaseResult } from './grade.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
+import type { Language } from './kata.ts';
 import { allInSequence } from './sequence.ts';
 import {
   compareTree,

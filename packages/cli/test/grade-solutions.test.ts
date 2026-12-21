@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { Kata } from '../src/kata.ts';
-
 import { gradeKata } from '../src/grade-kata.ts';
+import type { Kata } from '../src/kata.ts';
 import { loadKata } from '../src/kata.ts';
 
 const KATA_MD = `---

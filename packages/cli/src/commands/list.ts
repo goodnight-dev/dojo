@@ -1,7 +1,6 @@
 import { parseArgs } from 'node:util';
 
 import type { Kata } from '../kata.ts';
-
 import { discoverKatas } from '../kata.ts';
 import { katasDirectory } from '../paths.ts';
 

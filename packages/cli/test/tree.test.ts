@@ -15,9 +15,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { Tree } from '../src/tree.ts';
-
 import { allInSequence } from '../src/sequence.ts';
+import type { Tree } from '../src/tree.ts';
 import {
   checkFixtureTree,
   compareTree,

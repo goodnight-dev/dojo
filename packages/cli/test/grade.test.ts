@@ -12,9 +12,6 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Acceptance, Mode } from '../src/acceptance.ts';
-import type { RunOutcome } from '../src/process.ts';
-import type { TreeSource } from '../src/tree.ts';
-
 import {
   cleanUpCase,
   evaluate,
@@ -23,6 +20,8 @@ import {
   runnerCommand,
   RUNNERS,
 } from '../src/grade.ts';
+import type { RunOutcome } from '../src/process.ts';
+import type { TreeSource } from '../src/tree.ts';
 import { parseManifest } from '../src/tree.ts';
 
 /** Read, write, and search for the owner alone. */

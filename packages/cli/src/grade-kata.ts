@@ -2,12 +2,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { LoadedAcceptance } from './acceptance.ts';
-import type { AttemptReport } from './grade.ts';
-import type { Kata, Language } from './kata.ts';
-
 import { loadAcceptanceByKind } from './acceptance.ts';
+import type { AttemptReport } from './grade.ts';
 import { gradeAttempt } from './grade.ts';
 import { gradeHttpAttempt } from './http-grade.ts';
+import type { Kata, Language } from './kata.ts';
 import { katasDirectory, matDirectory } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
 import { allInSequence } from './sequence.ts';

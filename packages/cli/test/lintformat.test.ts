@@ -4,9 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Targets, Task } from '../src/lintformat.ts';
-import type { RunOutcome } from '../src/process.ts';
-
 import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
+import type { RunOutcome } from '../src/process.ts';
 
 function outcome(code: number | undefined): RunOutcome {
   return {

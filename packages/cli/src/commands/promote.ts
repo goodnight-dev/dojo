@@ -4,12 +4,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { LoadedAcceptance } from '../acceptance.ts';
-import type { AttemptReport } from '../grade.ts';
-import type { Kata, Language } from '../kata.ts';
-
 import { loadAcceptanceByKind } from '../acceptance.ts';
 import { USAGE_ERROR } from '../exit.ts';
 import { gradeAttemptByKind } from '../grade-kata.ts';
+import type { AttemptReport } from '../grade.ts';
+import type { Kata, Language } from '../kata.ts';
 import { loadKata } from '../kata.ts';
 import {
   findRepositoryRoot,

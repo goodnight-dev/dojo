@@ -4,18 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { Acceptance, AcceptanceCase, Mode, Step } from './acceptance.ts';
-import type { Language } from './kata.ts';
-import type { RunOutcome } from './process.ts';
-import type { TreeSource } from './tree.ts';
-
 import { compareOutput } from './compare.ts';
 import {
   attemptEnvironment,
   gradingEnvironment,
   withEnvironment,
 } from './environment.ts';
+import type { Language } from './kata.ts';
+import type { RunOutcome } from './process.ts';
 import { runProcess } from './process.ts';
 import { allInSequence, inSequence } from './sequence.ts';
+import type { TreeSource } from './tree.ts';
 import {
   compareTree,
   loadTree,

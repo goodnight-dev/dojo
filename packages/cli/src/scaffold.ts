@@ -3,7 +3,6 @@ import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Kind, Language } from './kata.ts';
-
 import { LANGUAGES } from './kata.ts';
 
 export type LanguageSelection =
