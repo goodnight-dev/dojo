@@ -31,7 +31,7 @@ export const REQUIRED_SECTIONS = [
   'Acceptance Criteria',
 ] as const;
 
-const DIR_PATTERN = /^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const DIR_PATTERN = /^\d{2}-[0-9a-z]+(?:-[0-9a-z]+)*$/u;
 
 export interface Kata {
   readonly body: string;

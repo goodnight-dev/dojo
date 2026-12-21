@@ -71,7 +71,7 @@ export function doesCarryContent(name: string, contents: string): boolean {
 }
 
 function hasCpanfileRequires(contents: string): boolean {
-  return /^[ \t]*requires\b/mu.test(contents);
+  return /^[\t ]*requires\b/mu.test(contents);
 }
 
 function hasPyprojectDependencies(contents: string): boolean {

@@ -1243,7 +1243,7 @@ function segmentPattern(segment: string): RegExp {
     } else if (char === '?') {
       source += '.';
     } else {
-      source += char.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&');
+      source += char.replace(/[$()*+./?[\\\]^{|}]/gu, '\\$&');
     }
   }
   return new RegExp(`^${source}$`, 'su');
