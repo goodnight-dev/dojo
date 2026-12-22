@@ -201,11 +201,13 @@ trailer that references its issue, in lowercase:
 refs: #50
 ```
 
-The `commit-msg` hook checks both with commitlint, and so does CI's
-`commits` job, for every commit a pull request adds. Dependabot's own
-commits, merges, reverts, and `fixup!` commits are exempt. commitlint
-reads any body line that starts with a word and a colon as a trailer,
-so wrap such a line another way. Keep each commit focused.
+A header is at most 72 characters, and a blank line separates it from
+the body and the body from the trailer. The `commit-msg` hook checks
+all of this with commitlint, and so does CI's `commits` job, for every
+commit a pull request adds. Dependabot's own commits, merges, reverts,
+and `fixup!` commits are exempt. commitlint reads any body line that
+starts with a word and a colon as a trailer, so wrap such a line
+another way. Keep each commit focused.
 
 A pull request closes its issue: its description says `Closes #50`, or
 `Fixes #50` for a bug, so the issue closes when the pull request
