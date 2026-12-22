@@ -38,7 +38,7 @@ export function isMember<T extends string>(
 export function withoutUndefined<T extends object>(
   fields: T,
 ): OptionalWhereUndefined<T> {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Object.fromEntries cannot keep the key types; the filter leaves out exactly the undefined values that the type makes optional.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unsafe-type-assertion -- Object.fromEntries cannot keep the key types; the filter leaves out exactly the undefined values that the type makes optional.
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   ) as OptionalWhereUndefined<T>;
