@@ -34,8 +34,9 @@ createServer((req, res) => {
 }).listen(port, '127.0.0.1');
 `;
 
-// A server for the case options: /env reports two variables, /json answers
-// with JSON spelled differently from the expected body, and /slow answers late.
+// A server for the case options: `/env` reports two variables, `/json`
+// answers with JSON spelled differently from the expected body, and `/slow`
+// answers late.
 const OPTIONS_SERVER = [
   "import { createServer } from 'node:http';",
   '',

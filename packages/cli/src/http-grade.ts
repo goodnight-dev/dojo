@@ -57,7 +57,7 @@ interface HttpCaseDirectories {
 }
 
 /**
- * Grade one http attempt: start the solution as a server on a free `$PORT`,
+ * Grade one `http` attempt: start the solution as a server on a free `$PORT`,
  * wait for it to accept connections, run each request/response case against it,
  * then tear it down. Every case shares one server instance, which runs in the
  * grading environment (see `gradingEnvironment`) changed by the spec's `env`,

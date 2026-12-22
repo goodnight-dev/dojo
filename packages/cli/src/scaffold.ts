@@ -28,7 +28,7 @@ export interface ScaffoldFile {
 export interface ScaffoldOptions {
   /**
    * Give each entrypoint only its header comment, for a closed-book solve:
-   * the `main` skeleton, or an http kata's server, is left to memory.
+   * the `main` skeleton, or an `http` kata's server, is left to memory.
    */
   readonly bare?: boolean;
 }

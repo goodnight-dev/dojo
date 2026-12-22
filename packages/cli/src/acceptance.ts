@@ -252,10 +252,10 @@ export async function loadAcceptanceByKind(
 }
 
 /**
- * Parse an http kata's acceptance.json: a list of request/response cases, the
- * server's environment, and an optional readiness timeout. Returns the parsed
- * spec (undefined when its structure is invalid) alongside any error messages,
- * including cases whose referenced body fixtures are missing.
+ * Parse an `http` kata's acceptance.json: a list of request/response cases,
+ * the server's environment, and an optional readiness timeout. Returns the
+ * parsed spec (undefined when its structure is invalid) alongside any error
+ * messages, including cases whose referenced body fixtures are missing.
  */
 export async function loadHttpAcceptance(
   kataDirectory: string,
@@ -382,7 +382,7 @@ async function checkFixture(
   }
 }
 
-/** Check that the fixture trees and body fixtures an http spec names exist. */
+/** Check that the fixture trees and body fixtures of an `http` spec exist. */
 async function checkHttpFixtures(
   kataDirectory: string,
   specTree: TreeSource | undefined,
