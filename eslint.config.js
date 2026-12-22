@@ -189,7 +189,8 @@ export default tseslint.config(
       'no-script-url': 'error',
       'no-self-compare': 'error',
       'no-sequences': 'error',
-      'no-shadow': 'error',
+      // Hoisted declarations count, as in typescript-eslint's version below.
+      'no-shadow': ['error', { hoist: 'all' }],
       'no-template-curly-in-string': 'error',
       'no-undef-init': 'error',
       'no-unmodified-loop-condition': 'error',
@@ -322,16 +323,30 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/method-signature-style': 'error',
+      // A value of unknown type too: String() of a thrown object that is not
+      // an Error prints [object Object]. errorMessage turns a caught value
+      // into its message.
+      '@typescript-eslint/no-base-to-string': ['error', { checkUnknown: true }],
+      // A promise left unawaited is named, with its reason, in
+      // allowForKnownSafeCalls or allowForKnownSafePromises, where a `void`
+      // before it would carry none. None is left unawaited today.
       '@typescript-eslint/no-floating-promises': [
         'error',
-        { checkThenables: true },
+        { checkThenables: true, ignoreVoid: false },
       ],
       '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/no-magic-numbers': [
         'error',
         { enforceConst: true, ignore: [-1, 0, 1] },
       ],
-      '@typescript-eslint/no-shadow': 'error',
+      // Hoisted declarations count, so a name an inner block declares before
+      // the outer scope declares it again is reported, and so is a type that
+      // shares a value's name. Names inside a function type bind nothing at
+      // run time and stay allowed.
+      '@typescript-eslint/no-shadow': [
+        'error',
+        { hoist: 'all', ignoreTypeValueShadow: false },
+      ],
       // `flag === true` is reported when flag may be undefined too. Write
       // `flag ?? false`, which strict-boolean-expressions accepts as well.
       '@typescript-eslint/no-unnecessary-boolean-literal-compare': [
@@ -340,6 +355,12 @@ export default tseslint.config(
           allowComparingNullableBooleansToFalse: false,
           allowComparingNullableBooleansToTrue: false,
         },
+      ],
+      // A type guard called on a value that already has its type checks
+      // nothing.
+      '@typescript-eslint/no-unnecessary-condition': [
+        'error',
+        { checkTypePredicates: true },
       ],
       '@typescript-eslint/no-unnecessary-qualifier': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': [
@@ -361,10 +382,16 @@ export default tseslint.config(
         { ignoreConditionalTests: false },
       ],
       '@typescript-eslint/prefer-readonly': 'error',
-      '@typescript-eslint/require-array-sort-compare': [
-        'error',
-        { ignoreStringArrays: false },
-      ],
+      // A function that returns a promise is async, so it cannot throw before
+      // it returns: every failure is a rejection.
+      '@typescript-eslint/promise-function-async': 'error',
+      // unicorn/require-array-sort-compare checks the same calls, sort and
+      // toSorted, on arrays of every element type.
+      '@typescript-eslint/require-array-sort-compare': 'off',
+      // A returned promise is awaited, which keeps the calling function in the
+      // stack trace of an error from the awaited call, and keeps a
+      // surrounding try in force.
+      '@typescript-eslint/return-await': ['error', 'always'],
       '@typescript-eslint/strict-boolean-expressions': [
         'error',
         { allowNullableObject: false, allowNumber: false, allowString: false },
