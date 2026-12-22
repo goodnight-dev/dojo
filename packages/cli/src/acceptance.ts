@@ -3,7 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { errorMessage } from './error-message.ts';
-import { isComplete, withoutUndefined } from './fields.ts';
+import { isComplete, isMember, withoutUndefined } from './fields.ts';
 import type { Kind } from './kata.ts';
 import { allInSequence } from './sequence.ts';
 import type { TreeSource } from './tree.ts';
@@ -153,10 +153,22 @@ const HTTP_RESERVED_ENV = ['PORT'];
 
 const ENV_NAME = /^[A-Z_a-z]\w*$/v;
 
+/** The keys an object may have, and what an error calls the object. */
+interface AllowedKeys {
+  readonly allowed: readonly string[];
+  readonly what: string;
+}
+
 /** The bodies a request sends or an expectation compares: at most one. */
 interface Bodies {
   readonly body?: string;
   readonly bodyFixture?: string;
+}
+
+/** Which part of a case a body is in, and the case's label for errors. */
+interface BodiesPlace {
+  readonly label: string;
+  readonly part: 'expect' | 'request';
 }
 
 /** A case's name, its label for messages, and its keys. */
@@ -164,6 +176,43 @@ interface CaseHead {
   readonly label: string;
   readonly name: string;
   readonly record: Readonly<Record<string, unknown>>;
+}
+
+/** Where a case is in the list, and the keys it may have. */
+interface CaseSlot {
+  readonly index: number;
+  readonly keys: readonly string[];
+}
+
+/** How an expected body is to be compared, and the case's label for errors. */
+interface Comparison {
+  readonly compare: Compare | undefined;
+  readonly label: string;
+}
+
+/** What an error calls an `env`, and the names it may not set. */
+interface EnvironmentPlace {
+  readonly reserved?: readonly string[];
+  readonly what: string;
+}
+
+/**
+ * Where a spec's fixtures are: the kata's directory, and the tree a case
+ * starts from unless it gives its own.
+ */
+interface FixturePlace {
+  readonly kataDirectory: string;
+  readonly specTree: TreeSource | undefined;
+}
+
+/**
+ * The case that names a fixture, the directory of the kata it belongs to, and
+ * whether it is compared as JSON.
+ */
+interface FixtureUse {
+  readonly caseName: string;
+  readonly isJson: boolean;
+  readonly kataDirectory: string;
 }
 
 /** An optional field's parsed value; a parser returns undefined if invalid. */
@@ -184,6 +233,12 @@ interface SpecRead {
   readonly spec: Readonly<Record<string, unknown>> | undefined;
 }
 
+/** The tree a case or step expects to leave, and the paths it ignores. */
+interface TreeExpectation {
+  readonly expectTree: Optional<TreeSource>;
+  readonly ignore: Optional<readonly string[]>;
+}
+
 /**
  * Parse a stdio kata's acceptance.json. Returns the parsed spec (undefined when
  * its structure is invalid) alongside any error messages, including cases
@@ -199,16 +254,19 @@ export async function loadAcceptance(
 
   const hasOnlyKnownKeys = hasOnlyKeys(
     spec,
-    SPEC_KEYS,
-    'acceptance.json',
+    { allowed: SPEC_KEYS, what: 'acceptance.json' },
     errors,
   );
   const mode = readMode(spec['mode'], errors);
-  const environment = readEnvironment(spec['env'], '"env"', errors);
+  const environment = readEnvironment(spec['env'], { what: '"env"' }, errors);
   const tree = readTreeSource(spec['tree'], '"tree"', errors);
   const cases = readCases(spec['cases'], errors);
   const isMissingMode = isModeMissing(mode, cases, errors);
-  await checkCaseFixtures(kataDirectory, tree?.value, cases ?? [], errors);
+  await checkCaseFixtures(
+    cases ?? [],
+    { kataDirectory, specTree: tree?.value },
+    errors,
+  );
 
   const fields = { cases, environment, mode, tree };
   const acceptance =
@@ -267,20 +325,22 @@ export async function loadHttpAcceptance(
 
   const hasOnlyKnownKeys = hasOnlyKeys(
     spec,
-    HTTP_SPEC_KEYS,
-    'acceptance.json',
+    { allowed: HTTP_SPEC_KEYS, what: 'acceptance.json' },
     errors,
   );
   const readyTimeoutMs = readReadyTimeout(spec['readyTimeoutMs'], errors);
   const environment = readEnvironment(
     spec['env'],
-    '"env"',
+    { reserved: HTTP_RESERVED_ENV, what: '"env"' },
     errors,
-    HTTP_RESERVED_ENV,
   );
   const tree = readTreeSource(spec['tree'], '"tree"', errors);
   const cases = readHttpCases(spec['cases'], errors);
-  await checkHttpFixtures(kataDirectory, tree?.value, cases ?? [], errors);
+  await checkHttpFixtures(
+    cases ?? [],
+    { kataDirectory, specTree: tree?.value },
+    errors,
+  );
 
   const fields = { cases, environment, tree };
   const acceptance =
@@ -317,9 +377,8 @@ function caseTree(entry: HttpCase): TreeSource | undefined {
  * and fixture trees, each tree checked once.
  */
 async function checkCaseFixtures(
-  kataDirectory: string,
-  specTree: TreeSource | undefined,
   cases: readonly AcceptanceCase[],
+  { kataDirectory, specTree }: FixturePlace,
   errors: string[],
 ): Promise<void> {
   const trees = new Set<string>();
@@ -335,20 +394,16 @@ async function checkCaseFixtures(
     await allInSequence(steps, async (step) => {
       if (step.input !== undefined) {
         await checkFixture(
-          kataDirectory,
-          entry.name,
           step.input,
-          false,
+          { caseName: entry.name, isJson: false, kataDirectory },
           errors,
         );
       }
       if (step.expect !== undefined) {
         const isJson = step.compare === 'json';
         await checkFixture(
-          kataDirectory,
-          entry.name,
           step.expect,
-          isJson,
+          { caseName: entry.name, isJson, kataDirectory },
           errors,
         );
       }
@@ -360,10 +415,8 @@ async function checkCaseFixtures(
 
 /** Confirm a case's fixture exists and, when compared as JSON, parses. */
 async function checkFixture(
-  kataDirectory: string,
-  caseName: string,
   file: string,
-  isJson: boolean,
+  { caseName, isJson, kataDirectory }: FixtureUse,
   errors: string[],
 ): Promise<void> {
   const fixturePath = path.join(kataDirectory, 'fixtures', file);
@@ -384,9 +437,8 @@ async function checkFixture(
 
 /** Check that the fixture trees and body fixtures of an `http` spec exist. */
 async function checkHttpFixtures(
-  kataDirectory: string,
-  specTree: TreeSource | undefined,
   cases: readonly HttpCase[],
+  { kataDirectory, specTree }: FixturePlace,
   errors: string[],
 ): Promise<void> {
   const trees = new Set<string>();
@@ -401,10 +453,8 @@ async function checkHttpFixtures(
     const { expect, request } = entry;
     if (request.bodyFixture !== undefined) {
       await checkFixture(
-        kataDirectory,
-        entry.name,
         request.bodyFixture,
-        false,
+        { caseName: entry.name, isJson: false, kataDirectory },
         errors,
       );
     }
@@ -413,10 +463,8 @@ async function checkHttpFixtures(
     }
     const isJson = expect.compare === 'json';
     await checkFixture(
-      kataDirectory,
-      entry.name,
       expect.bodyFixture,
-      isJson,
+      { caseName: entry.name, isJson, kataDirectory },
       errors,
     );
   });
@@ -448,8 +496,7 @@ function hasInput(entry: AcceptanceCase): boolean {
 /** Report each key of `value` that is not in `allowed`; true when none. */
 function hasOnlyKeys(
   value: Readonly<Record<string, unknown>>,
-  allowed: readonly string[],
-  what: string,
+  { allowed, what }: AllowedKeys,
   errors: string[],
 ): boolean {
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
@@ -461,8 +508,7 @@ function hasOnlyKeys(
 
 /** An "ignore" list needs an "expectTree" to apply to; report one without. */
 function hasTreeForIgnore(
-  ignore: Optional<readonly string[]>,
-  expectTree: Optional<TreeSource>,
+  { expectTree, ignore }: TreeExpectation,
   label: string,
   errors: string[],
 ): boolean {
@@ -478,9 +524,8 @@ function hasTreeForIgnore(
  * body to compare, and a JSON comparison an inline body that parses.
  */
 function isComparable(
-  compare: Compare | undefined,
   bodies: Bodies,
-  label: string,
+  { compare, label }: Comparison,
   errors: string[],
 ): boolean {
   if (compare === undefined) {
@@ -501,16 +546,8 @@ function isComparable(
   return true;
 }
 
-function isCompare(value: string): value is Compare {
-  return (COMPARES as readonly string[]).includes(value);
-}
-
 function isExit(value: unknown): value is 'nonzero' | number {
   return typeof value === 'number' || value === 'nonzero';
-}
-
-function isMode(value: string): value is Mode {
-  return (MODES as readonly string[]).includes(value);
 }
 
 /**
@@ -581,8 +618,7 @@ function parseJsonSafely(raw: string): { error?: string; value: unknown } {
 /** Read the body and body fixture of a request or an expectation. */
 function readBodies(
   record: Readonly<Record<string, unknown>>,
-  part: 'expect' | 'request',
-  label: string,
+  { label, part }: BodiesPlace,
   errors: string[],
 ): Bodies | undefined {
   const { body, bodyFixture } = record;
@@ -604,14 +640,14 @@ function readCase(
   index: number,
   errors: string[],
 ): AcceptanceCase | undefined {
-  const head = readCaseHead(value, index, CASE_KEYS, errors);
+  const head = readCaseHead(value, { index, keys: CASE_KEYS }, errors);
   if (head === undefined) {
     return undefined;
   }
   const { label, name, record } = head;
   const tree = readTreeSource(record['tree'], `${label} "tree"`, errors);
   if (record['steps'] !== undefined) {
-    return readStepsCase(record, head, tree, errors);
+    return readStepsCase(head, tree, errors);
   }
   const run = readStep(record, label, errors);
   return tree === undefined || run === undefined
@@ -622,8 +658,7 @@ function readCase(
 /** Check that a case is an object with a name and only the keys it may have. */
 function readCaseHead(
   value: unknown,
-  index: number,
-  keys: readonly string[],
+  { index, keys }: CaseSlot,
   errors: string[],
 ): CaseHead | undefined {
   if (!isRecord(value)) {
@@ -637,7 +672,7 @@ function readCaseHead(
     errors.push(`${label} must have a non-empty string "name"`);
     return undefined;
   }
-  return hasOnlyKeys(value, keys, label, errors)
+  return hasOnlyKeys(value, { allowed: keys, what: label }, errors)
     ? { label, name, record: value }
     : undefined;
 }
@@ -672,7 +707,7 @@ function readCompare(
   if (value === undefined) {
     return { value: undefined };
   }
-  if (typeof value === 'string' && isCompare(value)) {
+  if (typeof value === 'string' && isMember(COMPARES, value)) {
     return { value };
   }
   errors.push(`${what} must be one of: ${COMPARES.join(', ')}`);
@@ -685,9 +720,8 @@ function readCompare(
  */
 function readEnvironment(
   value: unknown,
-  what: string,
+  { reserved = [], what }: EnvironmentPlace,
   errors: string[],
-  reserved: readonly string[] = [],
 ): Optional<EnvironmentChanges> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -748,7 +782,7 @@ function readHttpCase(
   index: number,
   errors: string[],
 ): HttpCase | undefined {
-  const head = readCaseHead(value, index, HTTP_CASE_KEYS, errors);
+  const head = readCaseHead(value, { index, keys: HTTP_CASE_KEYS }, errors);
   if (head === undefined) {
     return undefined;
   }
@@ -767,10 +801,7 @@ function readHttpCase(
   );
   const ignore = readIgnore(record['ignore'], `${label} "ignore"`, errors);
   const fields = { expected, expectTree, ignore, request, timeoutMs };
-  if (
-    !isComplete(fields) ||
-    !hasTreeForIgnore(fields.ignore, fields.expectTree, label, errors)
-  ) {
+  if (!isComplete(fields) || !hasTreeForIgnore(fields, label, errors)) {
     return undefined;
   }
   return {
@@ -816,7 +847,13 @@ function readHttpExpect(
     errors.push(`${label} must have an object "expect"`);
     return undefined;
   }
-  if (!hasOnlyKeys(value, HTTP_EXPECT_KEYS, `${label} "expect"`, errors)) {
+  if (
+    !hasOnlyKeys(
+      value,
+      { allowed: HTTP_EXPECT_KEYS, what: `${label} "expect"` },
+      errors,
+    )
+  ) {
     return undefined;
   }
   const { status } = value;
@@ -832,7 +869,7 @@ function readHttpExpect(
   if (headers === undefined) {
     return undefined;
   }
-  const bodies = readBodies(value, 'expect', label, errors);
+  const bodies = readBodies(value, { label, part: 'expect' }, errors);
   if (bodies === undefined) {
     return undefined;
   }
@@ -843,7 +880,7 @@ function readHttpExpect(
   );
   if (
     compare === undefined ||
-    !isComparable(compare.value, bodies, label, errors)
+    !isComparable(bodies, { compare: compare.value, label }, errors)
   ) {
     return undefined;
   }
@@ -864,7 +901,13 @@ function readHttpRequest(
     errors.push(`${label} must have an object "request"`);
     return undefined;
   }
-  if (!hasOnlyKeys(value, HTTP_REQUEST_KEYS, `${label} "request"`, errors)) {
+  if (
+    !hasOnlyKeys(
+      value,
+      { allowed: HTTP_REQUEST_KEYS, what: `${label} "request"` },
+      errors,
+    )
+  ) {
     return undefined;
   }
   const { method, path: requestPath } = value;
@@ -884,7 +927,7 @@ function readHttpRequest(
   if (headers === undefined) {
     return undefined;
   }
-  const bodies = readBodies(value, 'request', label, errors);
+  const bodies = readBodies(value, { label, part: 'request' }, errors);
   if (bodies === undefined) {
     return undefined;
   }
@@ -901,7 +944,7 @@ function readMode(
   if (value === undefined) {
     return { value: undefined };
   }
-  if (typeof value === 'string' && isMode(value)) {
+  if (typeof value === 'string' && isMember(MODES, value)) {
     return { value };
   }
   errors.push(`"mode" must be one of: ${MODES.join(', ')}`);
@@ -979,7 +1022,11 @@ function readStep(
   if (run === undefined) {
     return undefined;
   }
-  const environment = readEnvironment(value['env'], `${label} "env"`, errors);
+  const environment = readEnvironment(
+    value['env'],
+    { what: `${label} "env"` },
+    errors,
+  );
   const compare = readCompare(value['compare'], `${label} "compare"`, errors);
   const stdoutContains = readTexts(
     value['stdoutContains'],
@@ -1014,7 +1061,7 @@ function readStep(
     errors.push(`${label} "compare" needs an "expect" fixture`);
     return undefined;
   }
-  if (!hasTreeForIgnore(fields.ignore, fields.expectTree, label, errors)) {
+  if (!hasTreeForIgnore(fields, label, errors)) {
     return undefined;
   }
   return withoutUndefined({
@@ -1045,7 +1092,7 @@ function readSteps(
       errors.push(`${stepLabel} must be an object`);
       continue;
     }
-    if (!hasOnlyKeys(raw, STEP_KEYS, stepLabel, errors)) {
+    if (!hasOnlyKeys(raw, { allowed: STEP_KEYS, what: stepLabel }, errors)) {
       continue;
     }
     const step = readStep(raw, stepLabel, errors);
@@ -1058,8 +1105,7 @@ function readSteps(
 
 /** Read a case that runs as a list of steps, sharing one directory. */
 function readStepsCase(
-  record: Readonly<Record<string, unknown>>,
-  { label, name }: CaseHead,
+  { label, name, record }: CaseHead,
   tree: Optional<TreeSource> | undefined,
   errors: string[],
 ): AcceptanceCase | undefined {
@@ -1067,7 +1113,11 @@ function readStepsCase(
   for (const key of stray) {
     errors.push(`${label} has "steps", so "${key}" belongs in a step`);
   }
-  const environment = readEnvironment(record['env'], `${label} "env"`, errors);
+  const environment = readEnvironment(
+    record['env'],
+    { what: `${label} "env"` },
+    errors,
+  );
   const steps = readSteps(record['steps'], label, errors);
   const fields = { environment, steps, tree };
   if (!isComplete(fields) || stray.length > 0) {

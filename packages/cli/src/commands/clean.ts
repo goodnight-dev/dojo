@@ -14,6 +14,16 @@ import {
 import { USAGE_ERROR } from '../exit.ts';
 import { findRepositoryRoot, matDirectory } from '../paths.ts';
 
+/**
+ * What a clean works with: the mat directory, the grade cache it keeps in
+ * step, and whether to skip the question before deleting.
+ */
+interface CleanContext {
+  readonly cache: CacheSession;
+  readonly isForced: boolean;
+  readonly matPath: string;
+}
+
 type Decision = 'abort' | 'proceed' | 'refuse';
 type Writer = (text: string) => void;
 
@@ -32,22 +42,24 @@ export async function clean(argv: readonly string[]): Promise<number> {
     args: [...argv],
     options: { force: { short: 'f', type: 'boolean' } },
   });
-  const isForced = values.force ?? false;
   const root = findRepositoryRoot();
-  const matPath = matDirectory(root);
-  const cache = openCache(root);
+  const context: CleanContext = {
+    cache: openCache(root),
+    isForced: values.force ?? false,
+    matPath: matDirectory(root),
+  };
 
   const id = positionals[0];
   return id === undefined
-    ? await cleanAll(matPath, isForced, cache)
-    : await cleanOne(matPath, id, isForced, cache);
+    ? await cleanAll(context)
+    : await cleanOne(id, context);
 }
 
-async function cleanAll(
-  matPath: string,
-  isForced: boolean,
-  cache: CacheSession,
-): Promise<number> {
+async function cleanAll({
+  cache,
+  isForced,
+  matPath,
+}: CleanContext): Promise<number> {
   const ids = listAttempts(matPath);
   if (ids.length === 0) {
     cache.clear();
@@ -70,10 +82,8 @@ async function cleanAll(
 }
 
 async function cleanOne(
-  matPath: string,
   id: string,
-  isForced: boolean,
-  cache: CacheSession,
+  { cache, isForced, matPath }: CleanContext,
 ): Promise<number> {
   if (!existsSync(path.join(matPath, id))) {
     cache.drop(id);

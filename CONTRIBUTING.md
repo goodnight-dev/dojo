@@ -113,10 +113,14 @@ versions the job runs; change them here when it moves to new ones.
 
 Every rule is an error, and a finding fails the check. Among them: no
 function, sub, or module body over a cyclomatic complexity of 10; in
-TypeScript, no block nested more than three deep and no callback more
-than four; and, in TypeScript and Perl, no number but -1, 0, and 1
-without a name (a constant, or the key of an object). When a rule is
-wrong for one place, break it at that site alone:
+TypeScript, no block nested more than three deep, no callback more
+than four, no function with more than three parameters (one that needs
+more takes an object, which counts as one), and no type assertion but
+`as const`; in Python, no function with more than three positional
+parameters (the rest are keyword-only, after `*`); and, in TypeScript
+and Perl, no number but -1, 0, and 1 without a name (a constant, or
+the key of an object). When a rule is wrong for one place, break it at
+that site alone:
 
 - In TypeScript, an ESLint directive covers one line or one function,
   never a file, names the rule, and says why after `--`.

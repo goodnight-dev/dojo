@@ -140,7 +140,9 @@ describe('parseManifest', () => {
     [{ a: 'x', 'a/b': 'y' }, '"a" is not a directory, so it cannot hold "a/b"'],
   ])('rejects %j', (manifest, message) => {
     const errors: string[] = [];
-    expect(parseManifest(manifest, 'tree', errors, false)).toBeUndefined();
+    expect(
+      parseManifest(manifest, { isMetaAllowed: false, what: 'tree' }, errors),
+    ).toBeUndefined();
     expect(errors.join('\n')).toContain(message);
   });
 
@@ -151,7 +153,11 @@ describe('parseManifest', () => {
       'a/sibling': { symlink: '../b/missing.txt' },
       'a/up': { symlink: '..' },
     };
-    const manifest = parseManifest(links, 'tree', errors, false);
+    const manifest = parseManifest(
+      links,
+      { isMetaAllowed: false, what: 'tree' },
+      errors,
+    );
     expect(errors).toStrictEqual([]);
     expect(manifest).toHaveLength(Object.keys(links).length);
   });
@@ -161,9 +167,8 @@ describe('parseManifest', () => {
     expect(
       parseManifest(
         { 'old.txt': { mode: '600', mtime: '2020-01-01T00:00:00Z' } },
-        'root.meta.json',
+        { isMetaAllowed: true, what: 'root.meta.json' },
         errors,
-        true,
       ),
     ).toStrictEqual([
       {
@@ -179,7 +184,11 @@ describe('parseManifest', () => {
   it('rejects a metadata entry that sets nothing', () => {
     const errors: string[] = [];
     expect(
-      parseManifest({ 'old.txt': {} }, 'root.meta.json', errors, true),
+      parseManifest(
+        { 'old.txt': {} },
+        { isMetaAllowed: true, what: 'root.meta.json' },
+        errors,
+      ),
     ).toBeUndefined();
     expect(errors).toStrictEqual([
       'root.meta.json "old.txt" sets nothing; give it a "mode" or an "mtime"',
@@ -246,7 +255,11 @@ async function check(fixturesDirectory: string): Promise<string[]> {
 /** The inline tree for a manifest. */
 function inline(manifest: Readonly<Record<string, unknown>>): Tree {
   const errors: string[] = [];
-  const parsed = parseManifest(manifest, 'tree', errors, false);
+  const parsed = parseManifest(
+    manifest,
+    { isMetaAllowed: false, what: 'tree' },
+    errors,
+  );
   expect(errors).toStrictEqual([]);
   return { dir: undefined, manifest: parsed ?? [] };
 }

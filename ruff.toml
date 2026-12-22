@@ -47,5 +47,12 @@ ignore = [
 [lint.mccabe]
 max-complexity = 10
 
+# A function takes at most three positional parameters, the cap in every
+# language here. One that needs more takes the rest by keyword, after `*`,
+# which is Python's options object. max-args (PLR0913) stays at Ruff's default
+# of five in all.
+[lint.pylint]
+max-positional-args = 3
+
 [format]
 docstring-code-format = true

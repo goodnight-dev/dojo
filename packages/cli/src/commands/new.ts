@@ -53,8 +53,7 @@ export async function create(argv: readonly string[]): Promise<number> {
   const { created, skipped } = await scaffoldKata(
     { id: kata.id, kind: kata.meta.kind, title: kata.meta.title },
     selection.languages,
-    destinationDirectory,
-    { bare: values.bare ?? false },
+    { bare: values.bare ?? false, destinationDirectory },
   );
 
   for (const entry of created) {

@@ -76,7 +76,11 @@ export async function next(argv: readonly string[]): Promise<number> {
       return false;
     }
     const environment = await resolveEnvironment();
-    const summary = await gradeKata(kata, root, [], environment, silent, false);
+    const summary = await gradeKata(kata, root, {
+      environment,
+      requested: [],
+      write: silent,
+    });
     const didPass = summary.graded > 0 && summary.failed === 0;
     cache.record(id, didPass);
     out(`  ${didPass ? 'pass' : 'fail'}  ${id}\n`);
@@ -115,7 +119,7 @@ async function scaffold(
   const result = await scaffoldKata(
     { id: kata.id, kind: kata.meta.kind, title: kata.meta.title },
     kata.meta.languages,
-    destinationDirectory,
+    { destinationDirectory },
   );
   out(`Next: ${id}  ${kata.meta.title}\n`);
   for (const entry of result.created) {

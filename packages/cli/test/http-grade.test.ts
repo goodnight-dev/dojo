@@ -80,7 +80,11 @@ const TREE_SERVER = [
 
 /** An inline tree from a manifest. */
 function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
-  const parsed = parseManifest(manifest, 'tree', [], false);
+  const parsed = parseManifest(
+    manifest,
+    { isMetaAllowed: false, what: 'tree' },
+    [],
+  );
   if (parsed === undefined) {
     throw new Error('invalid test manifest');
   }
@@ -138,9 +142,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toStrictEqual([
@@ -161,9 +167,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('pass');
@@ -177,9 +185,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -194,9 +204,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -215,9 +227,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases[0]?.status).toBe('fail');
@@ -233,9 +247,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
       { readyTimeoutMs: 1_000 },
     );
@@ -253,9 +269,11 @@ describe('gradeHttpAttempt', () => {
       ],
     };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
       { readyTimeoutMs: 500 },
     );
@@ -267,9 +285,11 @@ describe('gradeHttpAttempt', () => {
     const { fixturesDirectory, solutionDirectory } =
       await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -288,9 +308,11 @@ describe('gradeHttpAttempt', () => {
     const { fixturesDirectory, solutionDirectory } =
       await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -316,9 +338,11 @@ describe('gradeHttpAttempt', () => {
     const { fixturesDirectory, solutionDirectory } =
       await solution(OPTIONS_SERVER);
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -344,9 +368,11 @@ describe('gradeHttpAttempt', () => {
       await solution(TREE_SERVER);
     const site = { 'public/index.txt': 'hello\n', 'uploads/': {} };
     const report = await gradeHttpAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {

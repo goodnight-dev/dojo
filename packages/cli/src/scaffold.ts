@@ -2,6 +2,7 @@ import { kebabCase } from '@goodnight-dev/utils/string';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isMember } from './fields.ts';
 import type { Kind, Language } from './kata.ts';
 import { LANGUAGES } from './kata.ts';
 
@@ -23,6 +24,11 @@ export interface ScaffoldEntry {
 export interface ScaffoldFile {
   readonly contents: string;
   readonly name: string;
+}
+
+/** Where `scaffoldKata` writes each language's directory, and how. */
+export interface ScaffoldKataOptions extends ScaffoldOptions {
+  readonly destinationDirectory: string;
 }
 
 export interface ScaffoldOptions {
@@ -53,7 +59,7 @@ export function resolveLanguages(
   }
   const declaredSet = new Set<string>(declared);
   for (const name of requested) {
-    if (!isLanguage(name)) {
+    if (!isMember(LANGUAGES, name)) {
       return {
         error: `unknown language "${name}"; known: ${LANGUAGES.join(', ')}`,
         ok: false,
@@ -95,8 +101,7 @@ export function scaffoldFiles(
 export async function scaffoldKata(
   context: ScaffoldContext,
   languages: readonly Language[],
-  destinationDirectory: string,
-  options: ScaffoldOptions = {},
+  { destinationDirectory, ...options }: ScaffoldKataOptions,
 ): Promise<ScaffoldResult> {
   const outcomes = await Promise.all(
     languages.map(async (language) => {
@@ -359,10 +364,6 @@ async function doesPathExist(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function isLanguage(value: string): value is Language {
-  return (LANGUAGES as readonly string[]).includes(value);
 }
 
 function packageName(id: string): string {

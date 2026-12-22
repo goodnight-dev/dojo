@@ -223,7 +223,9 @@ describe('scaffoldKata', () => {
   });
 
   it('creates each language directory with its files', async () => {
-    const result = await scaffoldKata(CONTEXT, ALL, destination);
+    const result = await scaffoldKata(CONTEXT, ALL, {
+      destinationDirectory: destination,
+    });
     expect(result.created.map((entry) => entry.language)).toStrictEqual(ALL);
     expect(result.skipped).toStrictEqual([]);
     const solution = await readFile(
@@ -234,7 +236,10 @@ describe('scaffoldKata', () => {
   });
 
   it('writes bare entrypoints when asked', async () => {
-    await scaffoldKata(CONTEXT, ['python'], destination, { bare: true });
+    await scaffoldKata(CONTEXT, ['python'], {
+      bare: true,
+      destinationDirectory: destination,
+    });
     const solution = await readFile(
       path.join(destination, 'python', 'solution.py'),
       'utf8',
@@ -257,11 +262,9 @@ describe('scaffoldKata', () => {
       'utf8',
     );
 
-    const result = await scaffoldKata(
-      CONTEXT,
-      ['typescript', 'python'],
-      destination,
-    );
+    const result = await scaffoldKata(CONTEXT, ['typescript', 'python'], {
+      destinationDirectory: destination,
+    });
     expect(result.created.map((entry) => entry.language)).toStrictEqual([
       'python',
     ]);

@@ -40,6 +40,16 @@ export interface FileStamp {
   readonly path: string;
 }
 
+/**
+ * A grade to record: whether the attempt passed, the fingerprint of the files
+ * graded, and when it was graded, which is now unless given.
+ */
+export interface Grade {
+  readonly didPass: boolean;
+  readonly fingerprint: string;
+  readonly gradedAt?: Date;
+}
+
 export type GradeCache = Readonly<Record<string, CacheEntry>>;
 
 /** Order-independent fingerprint of an attempt's files by relative path + mtime. */
@@ -87,7 +97,10 @@ export function openCache(root: string): CacheSession {
       return isFresh(entry, stampOf(id)) ? { pass: entry.pass } : undefined;
     },
     record(id, pass) {
-      cache = recordGrade(cache, id, pass, stampOf(id));
+      cache = recordGrade(cache, id, {
+        didPass: pass,
+        fingerprint: stampOf(id),
+      });
     },
   };
 }
@@ -127,15 +140,13 @@ export function readCache(file: string): GradeCache {
 export function recordGrade(
   cache: GradeCache,
   id: string,
-  didPass: boolean,
-  fingerprintValue: string,
-  now: Date = new Date(),
+  { didPass, fingerprint: fingerprintValue, gradedAt = new Date() }: Grade,
 ): GradeCache {
   return {
     ...cache,
     [id]: {
       fingerprint: fingerprintValue,
-      gradedAt: now.toISOString(),
+      gradedAt: gradedAt.toISOString(),
       pass: didPass,
     },
   };

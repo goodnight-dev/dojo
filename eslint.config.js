@@ -179,6 +179,9 @@ export default tseslint.config(
         'error',
         { checkConstructorCallCallbacks: true, max: 4 },
       ],
+      // A function takes at most three parameters. One that needs more takes
+      // an object, which counts as one, so that each call names what it passes.
+      'max-params': ['error', { max: 3 }],
       'no-alert': 'error',
       'no-await-in-loop': 'error',
       'no-caller': 'error',
@@ -355,15 +358,11 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/class-methods-use-this': 'error',
       '@typescript-eslint/consistent-return': 'error',
-      // No `as` on an object or array literal: annotate the variable, or check
-      // the literal with `satisfies`.
+      // No type assertion but `as const`: a type comes from an annotation, a
+      // check with `satisfies`, or a type guard, which TypeScript can verify.
       '@typescript-eslint/consistent-type-assertions': [
         'error',
-        {
-          arrayLiteralTypeAssertions: 'never',
-          assertionStyle: 'as',
-          objectLiteralTypeAssertions: 'never',
-        },
+        { assertionStyle: 'never' },
       ],
       '@typescript-eslint/consistent-type-exports': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
@@ -378,6 +377,9 @@ export default tseslint.config(
           allowTypedFunctionExpressions: false,
         },
       ],
+      // The cap on parameters above, where a `this: void` parameter does not
+      // count.
+      '@typescript-eslint/max-params': ['error', { max: 3 }],
       '@typescript-eslint/method-signature-style': 'error',
       '@typescript-eslint/naming-convention': ['error', ...NAMING_CONVENTION],
       // A value of unknown type too: String() of a thrown object that is not
@@ -465,6 +467,7 @@ export default tseslint.config(
       // The typescript-eslint rules above extend these core rules.
       'consistent-return': 'off',
       'default-param-last': 'off',
+      'max-params': 'off',
       'no-magic-numbers': 'off',
       'no-shadow': 'off',
     },

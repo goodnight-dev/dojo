@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { validateAcceptance } from './acceptance.ts';
 import { errorMessage } from './error-message.ts';
+import { isMember } from './fields.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
@@ -55,6 +56,16 @@ export interface KataMeta {
   readonly topics: readonly string[];
 }
 
+/**
+ * Where a kata's document is: the names of its chapter's directory and its
+ * own, and its path.
+ */
+export interface KataPlace {
+  readonly chapter: string;
+  readonly kataPath: string;
+  readonly slug: string;
+}
+
 export interface KataResult {
   readonly errors: readonly string[];
   readonly id: string;
@@ -62,12 +73,22 @@ export interface KataResult {
   readonly path: string;
 }
 
-/** Parse and validate one kata from its directory names and raw document. */
+/** A frontmatter key, and the values it may have. */
+interface EnumField<T extends string> {
+  readonly allowed: readonly T[];
+  readonly key: string;
+}
+
+/** A frontmatter key holding a list, and whether it must hold an item. */
+interface ListField {
+  readonly isRequired: boolean;
+  readonly key: string;
+}
+
+/** Parse and validate one kata from its raw document and where it is. */
 export function buildKata(
-  chapter: string,
-  slug: string,
-  kataPath: string,
   source: string,
+  { chapter, kataPath, slug }: KataPlace,
 ): KataResult {
   const id = `${chapter}/${slug}`;
   const errors: string[] = [];
@@ -208,7 +229,7 @@ async function loadKataAt(
       path: kataPath,
     };
   }
-  const base = buildKata(chapter, slug, kataPath, source);
+  const base = buildKata(source, { chapter, kataPath, slug });
   return await withAcceptance(base, path.join(directory, chapter, slug));
 }
 
@@ -232,11 +253,16 @@ function validateMeta(
   }
 
   const title = asString(data, 'title', errors);
-  const kind = asEnum(data, 'kind', KINDS, errors);
-  const belt = asEnum(data, 'belt', BELTS, errors);
-  const topics = asStringArray(data, 'topics', errors, true);
+  const kind = asEnum(data, { allowed: KINDS, key: 'kind' }, errors);
+  const belt = asEnum(data, { allowed: BELTS, key: 'belt' }, errors);
+  const topics = asStringArray(
+    data,
+    { isRequired: true, key: 'topics' },
+    errors,
+  );
   const languages = asLanguageArray(data, 'languages', errors);
-  const services = asStringArray(data, 'services', errors, false) ?? [];
+  const services =
+    asStringArray(data, { isRequired: false, key: 'services' }, errors) ?? [];
   const estimate = asOptionalString(data, 'estimate', errors);
   const source = asOptionalString(data, 'source', errors);
 
@@ -276,8 +302,7 @@ const KNOWN_KEYS = [
 
 function asEnum<T extends string>(
   data: Readonly<Record<string, FrontmatterValue>>,
-  key: string,
-  allowed: readonly T[],
+  { allowed, key }: EnumField<T>,
   errors: string[],
 ): T | undefined {
   const value = data[key];
@@ -297,7 +322,7 @@ function asLanguageArray(
   key: string,
   errors: string[],
 ): readonly Language[] | undefined {
-  const value = asStringArray(data, key, errors, true);
+  const value = asStringArray(data, { isRequired: true, key }, errors);
   if (value === undefined) {
     return undefined;
   }
@@ -349,9 +374,8 @@ function asString(
 
 function asStringArray(
   data: Readonly<Record<string, FrontmatterValue>>,
-  key: string,
+  { isRequired, key }: ListField,
   errors: string[],
-  isRequired: boolean,
 ): readonly string[] | undefined {
   const value = data[key];
   if (value === undefined) {
@@ -369,13 +393,6 @@ function asStringArray(
     return undefined;
   }
   return value;
-}
-
-function isMember<T extends string>(
-  allowed: readonly T[],
-  value: string,
-): value is T {
-  return (allowed as readonly string[]).includes(value);
 }
 
 async function listDirectories(directory: string): Promise<readonly string[]> {

@@ -85,15 +85,12 @@ async function gradeAll(run: GradeRun): Promise<number> {
   let graded = 0;
   let failed = 0;
   await allInSequence(attempted, async (kata) => {
-    const summary = await gradeKata(
-      kata,
-      root,
-      requested,
-      env,
-      out,
-      false,
+    const summary = await gradeKata(kata, root, {
       attemptsRoot,
-    );
+      environment: env,
+      requested,
+      write: out,
+    });
     if (summary.error !== undefined) {
       out(`${kata.id}: skipped (${summary.error})\n`);
       return;
@@ -122,15 +119,13 @@ async function gradeSingle(run: GradeRun, id: string): Promise<number> {
   }
 
   const { kata } = result;
-  const summary = await gradeKata(
-    kata,
-    root,
-    requested,
-    env,
-    out,
-    true,
+  const summary = await gradeKata(kata, root, {
     attemptsRoot,
-  );
+    environment: env,
+    requested,
+    shouldNoteAbsent: true,
+    write: out,
+  });
   if (summary.error !== undefined) {
     process.stderr.write(`error: ${summary.error}\n`);
     return 1;

@@ -157,10 +157,12 @@ async function promoteLanguage(
   }
 
   const report = await gradeAttemptByKind(
+    {
+      directory: attemptDirectory,
+      fixturesDirectory: run.fixturesDirectory,
+      language,
+    },
     run.acceptance,
-    language,
-    attemptDirectory,
-    run.fixturesDirectory,
     run.environment,
   );
   const passed = report.cases.filter((entry) => entry.status === 'pass').length;

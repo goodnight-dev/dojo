@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 
+import { isMember } from '../fields.ts';
 import type { Kata } from '../kata.ts';
 import { discoverKatas } from '../kata.ts';
 import { katasDirectory } from '../paths.ts';
@@ -60,10 +61,7 @@ function doesMatch(kata: Kata, filters: Filters): boolean {
   if (filters.topic !== undefined && !meta.topics.includes(filters.topic)) {
     return false;
   }
-  if (
-    filters.lang !== undefined &&
-    !(meta.languages as readonly string[]).includes(filters.lang)
-  ) {
+  if (filters.lang !== undefined && !isMember(meta.languages, filters.lang)) {
     return false;
   }
   return true;
