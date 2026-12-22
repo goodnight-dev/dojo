@@ -113,17 +113,14 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
   it('grades a canonical solution under the solutions dir', async () => {
     await writeTsSolution();
     const lines: string[] = [];
-    const summary = await gradeKata(
-      kata,
-      root,
-      ['typescript'],
-      undefined,
-      (text) => {
+    const summary = await gradeKata(kata, root, {
+      attemptsRoot: path.join(root, 'solutions'),
+      requested: ['typescript'],
+      shouldNoteAbsent: true,
+      write: (text) => {
         lines.push(text);
       },
-      true,
-      path.join(root, 'solutions'),
-    );
+    });
     expect(summary).toStrictEqual({ failed: 0, graded: 1 });
     expect(lines.join('')).toContain('PASS  basic');
   });
@@ -131,16 +128,12 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
   it('defaults to the mat dir, ignoring the solutions tree', async () => {
     await writeTsSolution();
     const lines: string[] = [];
-    const summary = await gradeKata(
-      kata,
-      root,
-      ['typescript'],
-      undefined,
-      (text) => {
+    const summary = await gradeKata(kata, root, {
+      requested: ['typescript'],
+      write: (text) => {
         lines.push(text);
       },
-      false,
-    );
+    });
     expect(summary.graded).toBe(0);
   });
 });

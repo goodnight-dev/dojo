@@ -3,13 +3,25 @@ import path from 'node:path';
 
 import type { LoadedAcceptance } from './acceptance.ts';
 import { loadAcceptanceByKind } from './acceptance.ts';
-import type { AttemptReport } from './grade.ts';
+import type { Attempt, AttemptReport } from './grade.ts';
 import { gradeAttempt } from './grade.ts';
 import { gradeHttpAttempt } from './http-grade.ts';
-import type { Kata, Language } from './kata.ts';
+import type { Kata } from './kata.ts';
 import { katasDirectory, matDirectory } from './paths.ts';
 import { resolveLanguages } from './scaffold.ts';
 import { allInSequence } from './sequence.ts';
+
+/** Which attempts of a kata to grade, and where the report goes. */
+export interface GradeKataOptions {
+  /** The directory the attempts are in: the mat directory unless given. */
+  readonly attemptsRoot?: string;
+  readonly environment?: NodeJS.ProcessEnv | undefined;
+  /** The languages to grade; every language the kata has when empty. */
+  readonly requested: readonly string[];
+  /** Whether to note each language with no attempt. */
+  readonly shouldNoteAbsent?: boolean;
+  readonly write: (text: string) => void;
+}
 
 export interface GradeSummary {
   readonly error?: string;
@@ -19,30 +31,16 @@ export interface GradeSummary {
 
 /** Grade one attempt with the grader for its acceptance kind. */
 export async function gradeAttemptByKind(
+  attempt: Attempt,
   acceptance: LoadedAcceptance,
-  language: Language,
-  attemptDirectory: string,
-  fixturesDirectory: string,
   environment: NodeJS.ProcessEnv | undefined,
 ): Promise<AttemptReport> {
   if (acceptance.kind === 'http') {
-    return await gradeHttpAttempt(
-      language,
-      attemptDirectory,
-      fixturesDirectory,
-      acceptance.spec,
-      {
-        ...(environment !== undefined && { env: environment }),
-      },
-    );
+    return await gradeHttpAttempt(attempt, acceptance.spec, {
+      ...(environment !== undefined && { env: environment }),
+    });
   }
-  return await gradeAttempt(
-    language,
-    attemptDirectory,
-    fixturesDirectory,
-    acceptance.spec,
-    { environment },
-  );
+  return await gradeAttempt(attempt, acceptance.spec, { environment });
 }
 
 /**
@@ -55,11 +53,13 @@ export async function gradeAttemptByKind(
 export async function gradeKata(
   kata: Kata,
   root: string,
-  requested: readonly string[],
-  environment: NodeJS.ProcessEnv | undefined,
-  write: (text: string) => void,
-  shouldNoteAbsent: boolean,
-  attemptsRoot: string = matDirectory(root),
+  {
+    attemptsRoot = matDirectory(root),
+    environment,
+    requested,
+    shouldNoteAbsent = false,
+    write,
+  }: GradeKataOptions,
 ): Promise<GradeSummary> {
   const kataDirectory = path.join(
     katasDirectory(root),
@@ -98,10 +98,8 @@ export async function gradeKata(
       return;
     }
     const report = await gradeAttemptByKind(
+      { directory: attemptDirectory, fixturesDirectory, language },
       acceptance,
-      language,
-      attemptDirectory,
-      fixturesDirectory,
       environment,
     );
     writeReport(kata.id, report, write);

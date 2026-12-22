@@ -6,7 +6,7 @@ import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { HttpAcceptance, HttpCase, HttpExpect } from './acceptance.ts';
+import type { HttpAcceptance, HttpCase } from './acceptance.ts';
 import { compareOutput } from './compare.ts';
 import {
   attemptEnvironment,
@@ -14,7 +14,7 @@ import {
   withEnvironment,
 } from './environment.ts';
 import { errorMessage } from './error-message.ts';
-import type { AttemptReport, CaseResult } from './grade.ts';
+import type { Attempt, AttemptReport, CaseResult } from './grade.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
 import type { Language } from './kata.ts';
 import { allInSequence } from './sequence.ts';
@@ -41,6 +41,18 @@ export interface HttpGradeOptions {
   readonly requestTimeoutMs?: number;
 }
 
+/**
+ * What became of a server that did not become ready: whether it exited, why
+ * it could not start, if it could not, how long it was given, and what it
+ * wrote to standard error.
+ */
+interface BootState {
+  readonly hasExited: boolean;
+  readonly readyTimeoutMs: number;
+  readonly spawnError: string | undefined;
+  readonly stderr: Buffer;
+}
+
 interface CancelableDelay {
   readonly cancel: () => void;
   readonly promise: Promise<void>;
@@ -50,10 +62,22 @@ interface Capture {
   read: () => Buffer;
 }
 
-/** Where a case's fixtures are, and the server's working directory. */
-interface HttpCaseDirectories {
+/** A server's answer to one request: the response, and its body as bytes. */
+interface Reply {
+  readonly body: Buffer;
+  readonly response: Response;
+}
+
+/**
+ * What every case sent to one server shares: the server's port and working
+ * directory, where the fixtures are, and a request's limit unless a case sets
+ * its own.
+ */
+interface ServerContext {
   readonly cwd: string;
   readonly fixturesDirectory: string;
+  readonly port: number;
+  readonly requestTimeoutMs: number;
 }
 
 /**
@@ -64,14 +88,13 @@ interface HttpCaseDirectories {
  * in a directory holding the spec's `tree`, if it has one.
  */
 export async function gradeHttpAttempt(
-  language: Language,
-  attemptDirectory: string,
-  fixturesDirectory: string,
+  attempt: Attempt,
   acceptance: HttpAcceptance,
   options: HttpGradeOptions = {},
 ): Promise<AttemptReport> {
+  const { directory, fixturesDirectory, language } = attempt;
   const { command, file } = runnerCommand(language, options.env);
-  const solutionPath = path.join(attemptDirectory, file);
+  const solutionPath = path.join(directory, file);
   if (!existsSync(solutionPath)) {
     return allFail(language, acceptance.cases, `missing ${file}`);
   }
@@ -98,7 +121,7 @@ export async function gradeHttpAttempt(
   const base = withEnvironment(gradingEnvironment(options.env), acceptance.env);
   const child = spawn(command, [solutionPath], {
     cwd,
-    env: attemptEnvironment(language, attemptDirectory, {
+    env: attemptEnvironment(language, directory, {
       ...base,
       PORT: String(port),
     }),
@@ -123,21 +146,26 @@ export async function gradeHttpAttempt(
   let cases: readonly CaseResult[];
   try {
     const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
+    const server: ServerContext = {
+      cwd,
+      fixturesDirectory,
+      port,
+      requestTimeoutMs,
+    };
     cases = isReady
       ? await allInSequence(
           acceptance.cases,
-          async (testCase) =>
-            await runHttpCase(
-              port,
-              testCase,
-              { cwd, fixturesDirectory },
-              testCase.timeoutMs ?? requestTimeoutMs,
-            ),
+          async (testCase) => await runHttpCase(testCase, server),
         )
       : allFail(
           language,
           acceptance.cases,
-          bootFailure(spawnError, hasExited, readyTimeoutMs, stderr.read()),
+          bootFailure({
+            hasExited,
+            readyTimeoutMs,
+            spawnError,
+            stderr: stderr.read(),
+          }),
         ).cases;
   } catch (error) {
     await shutdown(child, exit);
@@ -184,12 +212,12 @@ async function allocatePort(): Promise<number> {
   });
 }
 
-function bootFailure(
-  spawnError: string | undefined,
-  hasExited: boolean,
-  readyTimeoutMs: number,
-  stderr: Buffer,
-): string {
+function bootFailure({
+  hasExited,
+  readyTimeoutMs,
+  spawnError,
+  stderr,
+}: BootState): string {
   if (spawnError !== undefined) {
     return `could not run: ${spawnError}`;
   }
@@ -282,10 +310,8 @@ async function didBecomeReady(
  * body, as bytes or, with `compare: "json"`, as a JSON value.
  */
 async function evaluateHttp(
-  name: string,
-  expect: HttpExpect,
-  response: Response,
-  actual: Buffer,
+  { expect, name }: HttpCase,
+  { body: actual, response }: Reply,
   fixturesDirectory: string,
 ): Promise<CaseResult> {
   const status = expect.status ?? DEFAULT_STATUS;
@@ -352,12 +378,12 @@ async function readBody(
  * case has an `expectTree`, the server's working directory.
  */
 async function runHttpCase(
-  port: number,
   testCase: HttpCase,
-  { cwd, fixturesDirectory }: HttpCaseDirectories,
-  timeoutMs: number,
+  server: ServerContext,
 ): Promise<CaseResult> {
-  const { expect, name, request } = testCase;
+  const { cwd, fixturesDirectory, port } = server;
+  const { name, request } = testCase;
+  const timeoutMs = testCase.timeoutMs ?? server.requestTimeoutMs;
   const url = `http://127.0.0.1:${String(port)}${request.path}`;
   const body = await readBody(
     request.body,
@@ -376,12 +402,9 @@ async function runHttpCase(
       ...(request.headers !== undefined && { headers: { ...request.headers } }),
       signal: controller.signal,
     });
-    const actual = Buffer.from(await response.arrayBuffer());
     const result = await evaluateHttp(
-      name,
-      expect,
-      response,
-      actual,
+      testCase,
+      { body: Buffer.from(await response.arrayBuffer()), response },
       fixturesDirectory,
     );
     if (result.status === 'fail' || testCase.expectTree === undefined) {

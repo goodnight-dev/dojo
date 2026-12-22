@@ -43,18 +43,16 @@ describe('evaluate', () => {
   it('passes when stdout matches and the exit code is zero', () => {
     const result = evaluate(
       { name: 'basic' },
-      Buffer.from('hi\n'),
       outcome({ stdout: Buffer.from('hi\n') }),
+      { expected: Buffer.from('hi\n') },
     );
     expect(result.status).toBe('pass');
   });
 
   it('fails a zero-exit case on a nonzero exit code', () => {
-    const result = evaluate(
-      { name: 'basic' },
-      Buffer.alloc(0),
-      outcome({ code: 1 }),
-    );
+    const result = evaluate({ name: 'basic' }, outcome({ code: 1 }), {
+      expected: Buffer.alloc(0),
+    });
     expect(result.status).toBe('fail');
     expect(result.detail).toContain('expected exit 0, got 1');
   });
@@ -62,8 +60,8 @@ describe('evaluate', () => {
   it('passes an error case that is expected to fail', () => {
     const result = evaluate(
       { exit: 'nonzero', name: 'no-arg' },
-      Buffer.alloc(0),
       outcome({ code: 1, stdout: Buffer.alloc(0) }),
+      { expected: Buffer.alloc(0) },
     );
     expect(result.status).toBe('pass');
   });
@@ -71,7 +69,6 @@ describe('evaluate', () => {
   it('fails an error case that unexpectedly succeeds', () => {
     const result = evaluate(
       { exit: 'nonzero', name: 'no-arg' },
-      undefined,
       outcome({ code: 0 }),
     );
     expect(result.status).toBe('fail');
@@ -81,7 +78,6 @@ describe('evaluate', () => {
   it('checks a required stderr substring', () => {
     const miss = evaluate(
       { exit: 'nonzero', name: 'usage', stderr: ['usage'] },
-      undefined,
       outcome({ code: 1, stderr: Buffer.from('boom') }),
     );
     expect(miss.status).toBe('fail');
@@ -89,7 +85,6 @@ describe('evaluate', () => {
 
     const hit = evaluate(
       { exit: 'nonzero', name: 'usage', stderr: ['usage'] },
-      undefined,
       outcome({ code: 1, stderr: Buffer.from('usage: solution FILE') }),
     );
     expect(hit.status).toBe('pass');
@@ -102,7 +97,6 @@ describe('evaluate', () => {
     };
     const miss = evaluate(
       testCase,
-      undefined,
       outcome({ stdout: Buffer.from('usage: tool [-h]\n') }),
     );
     expect(miss.status).toBe('fail');
@@ -111,7 +105,6 @@ describe('evaluate', () => {
 
     const hit = evaluate(
       testCase,
-      undefined,
       outcome({ stdout: Buffer.from('usage: tool [-h] [--count N]\n') }),
     );
     expect(hit.status).toBe('pass');
@@ -125,15 +118,15 @@ describe('evaluate', () => {
     };
     const same = evaluate(
       testCase,
-      Buffer.from('{"a":1,"b":[1]}\n'),
       outcome({ stdout: Buffer.from('{ "b": [1.0], "a": 1 }') }),
+      { expected: Buffer.from('{"a":1,"b":[1]}\n') },
     );
     expect(same.status).toBe('pass');
 
     const different = evaluate(
       testCase,
-      Buffer.from('{"a":1}'),
       outcome({ stdout: Buffer.from('{"a":2}') }),
+      { expected: Buffer.from('{"a":1}') },
     );
     expect(different.detail).toBe('JSON mismatch at $.a: expected 1, got 2');
   });
@@ -141,8 +134,8 @@ describe('evaluate', () => {
   it('fails when the process times out', () => {
     const result = evaluate(
       { name: 'basic' },
-      Buffer.alloc(0),
       outcome({ code: undefined, timedOut: true }),
+      { expected: Buffer.alloc(0) },
     );
     expect(result.status).toBe('fail');
     expect(result.detail).toContain('timed out');
@@ -152,9 +145,8 @@ describe('evaluate', () => {
     const timeLimitMs = 250;
     const result = evaluate(
       { name: 'slow' },
-      undefined,
       outcome({ code: undefined, timedOut: true }),
-      timeLimitMs,
+      { timeoutMs: timeLimitMs },
     );
     expect(result.detail).toBe(`timed out after ${String(timeLimitMs)}ms`);
   });
@@ -162,8 +154,8 @@ describe('evaluate', () => {
   it('fails on a byte mismatch and shows both sides', () => {
     const result = evaluate(
       { name: 'no-newline' },
-      Buffer.from('hi\n'),
       outcome({ stdout: Buffer.from('hi') }),
+      { expected: Buffer.from('hi\n') },
     );
     expect(result.status).toBe('fail');
     expect(result.detail).toContain('expected (3 bytes)');
@@ -283,9 +275,11 @@ describe('gradeAttempt (typescript)', () => {
         'process.stdout.write(readFileSync(0));\n',
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toStrictEqual(['pass']);
@@ -298,9 +292,11 @@ describe('gradeAttempt (typescript)', () => {
         'process.stdout.write(readFileSync(process.argv[2]));\n',
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases.map((entry) => entry.status)).toStrictEqual(['pass']);
@@ -313,9 +309,11 @@ describe('gradeAttempt (typescript)', () => {
         "process.stdout.write(readFileSync('input.txt'));\n",
     );
     const okReport = await gradeAttempt(
-      'typescript',
-      good.solutionDirectory,
-      good.fixturesDirectory,
+      {
+        directory: good.solutionDirectory,
+        fixturesDirectory: good.fixturesDirectory,
+        language: 'typescript',
+      },
       good.acceptance,
     );
     expect(okReport.cases[0]?.status).toBe('pass');
@@ -326,9 +324,11 @@ describe('gradeAttempt (typescript)', () => {
       'utf8',
     );
     const badReport = await gradeAttempt(
-      'typescript',
-      good.solutionDirectory,
-      good.fixturesDirectory,
+      {
+        directory: good.solutionDirectory,
+        fixturesDirectory: good.fixturesDirectory,
+        language: 'typescript',
+      },
       good.acceptance,
     );
     expect(badReport.cases[0]?.status).toBe('fail');
@@ -411,9 +411,11 @@ describe('gradeAttempt case options (typescript)', () => {
       mode: 'arg',
     };
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       acceptance,
     );
     expect(report.cases).toStrictEqual([
@@ -430,9 +432,11 @@ describe('gradeAttempt case options (typescript)', () => {
       { 'path.out': '/nowhere\n' },
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -453,9 +457,11 @@ describe('gradeAttempt case options (typescript)', () => {
       'setTimeout(() => undefined, 5_000);\n',
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [{ args: [], name: 'slow', timeoutMs: 300 }],
         mode: 'arg',
@@ -532,9 +538,11 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       },
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -562,9 +570,11 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       "renameSync('a.txt', 'b.txt');",
     ]);
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -617,9 +627,11 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       { 'one.out': '1 case\n', 'two.out': '2 step\n' },
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [
           {
@@ -668,9 +680,11 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       },
     );
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [{ args: [], expect: 'stat.out', name: 'stat' }],
         tree: tree({
@@ -704,9 +718,11 @@ describe('gradeAttempt trees and steps (typescript)', () => {
     ]);
     const marker = path.join(root, 'cwd.txt');
     const report = await gradeAttempt(
-      'typescript',
-      solutionDirectory,
-      fixturesDirectory,
+      {
+        directory: solutionDirectory,
+        fixturesDirectory,
+        language: 'typescript',
+      },
       {
         cases: [{ args: [], name: 'deep' }],
         env: { MARKER: marker },

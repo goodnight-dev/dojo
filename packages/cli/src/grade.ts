@@ -44,6 +44,13 @@ export const RUNNERS: Record<Language, Runner> = {
 /** Interpreter names to try when a runner's primary command is absent. */
 const FALLBACKS: Record<string, string> = { python: 'python3' };
 
+/** One attempt to grade: its language, its directory, and the kata's fixtures. */
+export interface Attempt {
+  readonly directory: string;
+  readonly fixturesDirectory: string;
+  readonly language: Language;
+}
+
 export interface AttemptReport {
   readonly cases: readonly CaseResult[];
   readonly language: Language;
@@ -57,13 +64,12 @@ export interface CaseResult {
 
 export type CaseStatus = 'fail' | 'pass';
 
-/**
- * Grade every case of one attempt directory against the acceptance spec. Each
- * case runs in a new directory holding its tree, if it has one, and in the
- * grading environment (see `gradingEnvironment`), changed by the spec's `env`,
- * the case's, and a step's, in that order. A run's limit is its own `timeoutMs`
- * or the default.
- */
+/** The bytes a case's standard output must match, if any, and its run's limit. */
+export interface EvaluateOptions {
+  readonly expected?: Buffer | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
 /** The environment a grade starts from, and the default limit for a run. */
 export interface GradeOptions {
   readonly environment?: NodeJS.ProcessEnv | undefined;
@@ -80,10 +86,28 @@ interface CaseContext {
   readonly timeoutMs: number;
 }
 
+/**
+ * One run of the solution: the command and the file it runs, the arguments or
+ * input it gets, and the directory, environment, and time limit it runs with.
+ */
 interface Invocation {
   readonly args: readonly string[] | undefined;
+  readonly command: string;
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
   readonly inputPath: string | undefined;
   readonly mode: Mode | undefined;
+  readonly solutionPath: string;
+  readonly timeoutMs: number;
+}
+
+/**
+ * What every step of one case shares: the attempt's context, with the case's
+ * environment, and the case's name and directory.
+ */
+interface StepContext extends CaseContext {
+  readonly cwd: string;
+  readonly name: string;
 }
 
 /**
@@ -115,9 +139,8 @@ export async function cleanUpCase(
  */
 export function evaluate(
   testCase: AcceptanceCase,
-  expected: Buffer | undefined,
   outcome: RunOutcome,
-  timeoutMs?: number,
+  { expected, timeoutMs }: EvaluateOptions = {},
 ): CaseResult {
   const { name } = testCase;
   if (outcome.spawnError !== undefined) {
@@ -173,27 +196,29 @@ export function evaluate(
   return { name, status: 'pass' };
 }
 
+/**
+ * Grade every case of one attempt against the acceptance spec. Each case runs
+ * in a new directory holding its tree, if it has one, and in the grading
+ * environment (see `gradingEnvironment`), changed by the spec's `env`, the
+ * case's, and a step's, in that order. A run's limit is its own `timeoutMs` or
+ * the default.
+ */
 export async function gradeAttempt(
-  language: Language,
-  solutionDirectory: string,
-  fixturesDirectory: string,
+  attempt: Attempt,
   acceptance: Acceptance,
   { environment, timeoutMs = DEFAULT_TIMEOUT_MS }: GradeOptions = {},
 ): Promise<AttemptReport> {
+  const { directory, fixturesDirectory, language } = attempt;
   const { command, file } = runnerCommand(language, environment);
   const context: CaseContext = {
     command,
     env: withEnvironment(
-      attemptEnvironment(
-        language,
-        solutionDirectory,
-        gradingEnvironment(environment),
-      ),
+      attemptEnvironment(language, directory, gradingEnvironment(environment)),
       acceptance.env,
     ),
     fixturesDirectory,
     mode: acceptance.mode,
-    solutionPath: path.join(solutionDirectory, file),
+    solutionPath: path.join(directory, file),
     timeoutMs,
   };
   const cases = await allInSequence(
@@ -320,7 +345,11 @@ async function gradeCase(
   const cwd = await mkdtemp(path.join(tmpdir(), 'dojo-grade-'));
   let result: CaseResult;
   try {
-    result = await runCase(testCase, tree, cwd, context);
+    result = await runCase(testCase, tree, {
+      ...context,
+      cwd,
+      name: testCase.name,
+    });
   } catch (error) {
     await removeTreeQuietly(cwd);
     throw error;
@@ -343,30 +372,35 @@ function isOnPath(command: string): boolean {
 }
 
 /**
- * Copy a case's tree into `cwd`, then run the case once or run each of its
- * steps, stopping at the first that fails.
+ * Copy a case's tree into its directory, then run the case once or run each
+ * of its steps, stopping at the first that fails.
  */
 async function runCase(
   testCase: AcceptanceCase,
   tree: TreeSource | undefined,
-  cwd: string,
-  context: CaseContext,
+  context: StepContext,
 ): Promise<CaseResult> {
   const { name } = testCase;
   if (tree !== undefined) {
-    await materializeTree(await loadTree(context.fixturesDirectory, tree), cwd);
+    await materializeTree(
+      await loadTree(context.fixturesDirectory, tree),
+      context.cwd,
+    );
   }
   if (testCase.steps === undefined) {
-    return await runStep(name, testCase, cwd, context.env, context);
+    return await runStep(testCase, context);
   }
-  const caseEnvironment = withEnvironment(context.env, testCase.env);
+  const stepContext: StepContext = {
+    ...context,
+    env: withEnvironment(context.env, testCase.env),
+  };
   // The steps share one directory, so each runs after the one before it, and
   // the first that fails ends the case.
   const results = inSequence(
     testCase.steps.entries(),
     async ([index, step]) => ({
       index,
-      result: await runStep(name, step, cwd, caseEnvironment, context),
+      result: await runStep(step, stepContext),
     }),
   );
   for await (const { index, result } of results) {
@@ -386,15 +420,17 @@ async function runCase(
  * Run the solution once in `cwd`. Its input reaches it as the mode says: as
  * the last argument, piped to standard input, or copied to `input.txt`.
  */
-async function runInvocation(
-  command: string,
-  solutionPath: string,
-  invocation: Invocation,
-  cwd: string,
-  timeoutMs: number,
-  environment: NodeJS.ProcessEnv,
-): Promise<RunOutcome> {
-  const { args: explicitArguments, inputPath, mode } = invocation;
+async function runInvocation(invocation: Invocation): Promise<RunOutcome> {
+  const {
+    args: explicitArguments,
+    command,
+    cwd,
+    environment,
+    inputPath,
+    mode,
+    solutionPath,
+    timeoutMs,
+  } = invocation;
   const commandArguments: string[] = [solutionPath];
   if (explicitArguments !== undefined) {
     commandArguments.push(...explicitArguments);
@@ -417,15 +453,12 @@ async function runInvocation(
   });
 }
 
-/** Run the solution once in `cwd`, then check the run and the tree it left. */
-async function runStep(
-  name: string,
-  step: Step,
-  cwd: string,
-  environment: NodeJS.ProcessEnv,
-  context: CaseContext,
-): Promise<CaseResult> {
-  const { fixturesDirectory } = context;
+/**
+ * Run the solution once in the case's directory, then check the run and the
+ * tree it left.
+ */
+async function runStep(step: Step, context: StepContext): Promise<CaseResult> {
+  const { cwd, fixturesDirectory, name } = context;
   const expected =
     step.expect === undefined
       ? undefined
@@ -435,15 +468,20 @@ async function runStep(
       ? undefined
       : path.join(fixturesDirectory, step.input);
   const limit = step.timeoutMs ?? context.timeoutMs;
-  const outcome = await runInvocation(
-    context.command,
-    context.solutionPath,
-    { args: step.args, inputPath, mode: context.mode },
+  const outcome = await runInvocation({
+    args: step.args,
+    command: context.command,
     cwd,
-    limit,
-    withEnvironment(environment, step.env),
-  );
-  const result = evaluate({ ...step, name }, expected, outcome, limit);
+    environment: withEnvironment(context.env, step.env),
+    inputPath,
+    mode: context.mode,
+    solutionPath: context.solutionPath,
+    timeoutMs: limit,
+  });
+  const result = evaluate({ ...step, name }, outcome, {
+    expected,
+    timeoutMs: limit,
+  });
   if (result.status === 'fail' || step.expectTree === undefined) {
     return result;
   }

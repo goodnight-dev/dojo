@@ -76,7 +76,11 @@ export async function next(argv: readonly string[]): Promise<number> {
       return false;
     }
     const environment = await resolveEnvironment();
-    const summary = await gradeKata(kata, root, [], environment, silent, false);
+    const summary = await gradeKata(kata, root, {
+      environment,
+      requested: [],
+      write: silent,
+    });
     const didPass = summary.graded > 0 && summary.failed === 0;
     cache.record(id, didPass);
     out(`  ${didPass ? 'pass' : 'fail'}  ${id}\n`);
