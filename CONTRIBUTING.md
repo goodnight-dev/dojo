@@ -132,6 +132,10 @@ Turning a rule off for the whole repository, or narrowing where it
 applies, is the maintainer's decision, and its reason goes in the
 config beside the rule.
 
+A TODO names the issue that tracks it, as in `TODO(#123)`; a bare one
+fails the check in TypeScript and Python alike. ESLint applies this to
+any comment line that mentions TODO, FIXME, or XXX, even in passing.
+
 TypeScript code awaits nothing inside a loop. Independent work runs at
 once, with `Promise.all`; work whose order is the point, such as
 grading one case at a time, goes through `inSequence` or
