@@ -56,6 +56,16 @@ export interface KataMeta {
   readonly topics: readonly string[];
 }
 
+/**
+ * Where a kata's document is: the names of its chapter's directory and its
+ * own, and its path.
+ */
+export interface KataPlace {
+  readonly chapter: string;
+  readonly kataPath: string;
+  readonly slug: string;
+}
+
 export interface KataResult {
   readonly errors: readonly string[];
   readonly id: string;
@@ -75,12 +85,10 @@ interface ListField {
   readonly key: string;
 }
 
-/** Parse and validate one kata from its directory names and raw document. */
+/** Parse and validate one kata from its raw document and where it is. */
 export function buildKata(
-  chapter: string,
-  slug: string,
-  kataPath: string,
   source: string,
+  { chapter, kataPath, slug }: KataPlace,
 ): KataResult {
   const id = `${chapter}/${slug}`;
   const errors: string[] = [];
@@ -221,7 +229,7 @@ async function loadKataAt(
       path: kataPath,
     };
   }
-  const base = buildKata(chapter, slug, kataPath, source);
+  const base = buildKata(source, { chapter, kataPath, slug });
   return await withAcceptance(base, path.join(directory, chapter, slug));
 }
 

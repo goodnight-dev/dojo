@@ -119,7 +119,7 @@ async function scaffold(
   const result = await scaffoldKata(
     { id: kata.id, kind: kata.meta.kind, title: kata.meta.title },
     kata.meta.languages,
-    destinationDirectory,
+    { destinationDirectory },
   );
   out(`Next: ${id}  ${kata.meta.title}\n`);
   for (const entry of result.created) {

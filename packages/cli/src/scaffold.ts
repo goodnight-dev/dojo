@@ -26,6 +26,11 @@ export interface ScaffoldFile {
   readonly name: string;
 }
 
+/** Where `scaffoldKata` writes each language's directory, and how. */
+export interface ScaffoldKataOptions extends ScaffoldOptions {
+  readonly destinationDirectory: string;
+}
+
 export interface ScaffoldOptions {
   /**
    * Give each entrypoint only its header comment, for a closed-book solve:
@@ -96,8 +101,7 @@ export function scaffoldFiles(
 export async function scaffoldKata(
   context: ScaffoldContext,
   languages: readonly Language[],
-  destinationDirectory: string,
-  options: ScaffoldOptions = {},
+  { destinationDirectory, ...options }: ScaffoldKataOptions,
 ): Promise<ScaffoldResult> {
   const outcomes = await Promise.all(
     languages.map(async (language) => {

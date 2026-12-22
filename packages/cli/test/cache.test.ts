@@ -64,7 +64,13 @@ describe('isFresh', () => {
 
 describe('recordGrade', () => {
   it('stores pass, fingerprint, and an ISO timestamp', () => {
-    expect(recordGrade({}, '01-io/01-a', true, 'fp', EPOCH)).toStrictEqual({
+    expect(
+      recordGrade({}, '01-io/01-a', {
+        didPass: true,
+        fingerprint: 'fp',
+        gradedAt: EPOCH,
+      }),
+    ).toStrictEqual({
       '01-io/01-a': {
         fingerprint: 'fp',
         gradedAt: '1970-01-01T00:00:00.000Z',
@@ -74,8 +80,16 @@ describe('recordGrade', () => {
   });
 
   it('replaces an existing entry without mutating the input', () => {
-    const before = recordGrade({}, 'x', false, 'old', EPOCH);
-    const after = recordGrade(before, 'x', true, 'new', EPOCH);
+    const before = recordGrade({}, 'x', {
+      didPass: false,
+      fingerprint: 'old',
+      gradedAt: EPOCH,
+    });
+    const after = recordGrade(before, 'x', {
+      didPass: true,
+      fingerprint: 'new',
+      gradedAt: EPOCH,
+    });
     expect(before['x']?.pass).toBe(false);
     expect(after['x']?.pass).toBe(true);
     expect(after['x']?.fingerprint).toBe('new');
@@ -85,11 +99,13 @@ describe('recordGrade', () => {
 describe('withoutEntry', () => {
   it('drops the named entry without mutating the input', () => {
     const before = recordGrade(
-      recordGrade({}, 'a', true, 'fa', EPOCH),
+      recordGrade({}, 'a', {
+        didPass: true,
+        fingerprint: 'fa',
+        gradedAt: EPOCH,
+      }),
       'b',
-      true,
-      'fb',
-      EPOCH,
+      { didPass: true, fingerprint: 'fb', gradedAt: EPOCH },
     );
     const after = withoutEntry(before, 'a');
     expect(Object.keys(before)).toStrictEqual(['a', 'b']);
@@ -97,14 +113,22 @@ describe('withoutEntry', () => {
   });
 
   it('returns the cache unchanged when the entry is absent', () => {
-    const before = recordGrade({}, 'a', true, 'fa', EPOCH);
+    const before = recordGrade({}, 'a', {
+      didPass: true,
+      fingerprint: 'fa',
+      gradedAt: EPOCH,
+    });
     expect(withoutEntry(before, 'missing')).toBe(before);
   });
 });
 
 describe('parseCache', () => {
   it('round-trips well-formed entries through serializeCache', () => {
-    const cache = recordGrade({}, 'a', true, 'fa', EPOCH);
+    const cache = recordGrade({}, 'a', {
+      didPass: true,
+      fingerprint: 'fa',
+      gradedAt: EPOCH,
+    });
     expect(parseCache(serializeCache(cache))).toStrictEqual(cache);
   });
 
