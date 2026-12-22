@@ -22,6 +22,35 @@ const UNUSED_VARIABLES = {
   varsIgnorePattern: '^_',
 };
 
+// The names @typescript-eslint/naming-convention allows: camelCase by default,
+// and PascalCase for types. A module-level const may also be UPPER_CASE, the
+// form of the named numbers that no-magic-numbers asks for, or PascalCase, and
+// a default or namespace import may also be PascalCase. An object key or a
+// type property may also be UPPER_CASE or snake_case, as a data format names
+// its fields, and a name that needs quotes is left as it is. A parameter kept
+// only for its position starts with `_`.
+const NAMING_CONVENTION = [
+  { format: ['camelCase'], selector: 'default' },
+  { format: ['PascalCase'], selector: 'typeLike' },
+  { format: ['camelCase', 'PascalCase'], selector: 'import' },
+  {
+    format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
+    modifiers: ['const', 'global'],
+    selector: 'variable',
+  },
+  { format: ['camelCase'], leadingUnderscore: 'allow', selector: 'parameter' },
+  {
+    format: ['camelCase', 'snake_case', 'UPPER_CASE'],
+    selector: ['objectLiteralProperty', 'typeProperty'],
+  },
+  {
+    // eslint-disable-next-line unicorn/no-null -- `null` skips the case check.
+    format: null,
+    modifiers: ['requiresQuotes'],
+    selector: ['objectLiteralMethod', 'objectLiteralProperty', 'typeProperty'],
+  },
+];
+
 // unicorn's and regexp's `all` configs turn on every rule in both plugins, so
 // a rule that a new release adds arrives with the upgrade. The rules in the
 // three groups below stay off, each group for the reason above it.
@@ -61,10 +90,12 @@ const ALL_RULES_NOT_WANTED = {
   // so each would report the same regular expression a second time.
   'regexp/require-unicode-regexp': 'off',
   'regexp/require-unicode-sets-regexp': 'off',
-  // It rewrites names quoted in comments, such as url to URL.
-  'unicorn/comment-content': 'off',
   // It follows Prettier's line breaks, so a reformat can change its result.
   'unicorn/consistent-arrow-return-style': 'off',
+  // It puts private fields and methods before public ones, and static methods
+  // before the constructor; perfectionist/sort-classes, which runs here, puts
+  // them the other way round, so a class with such members cannot pass both.
+  'unicorn/consistent-class-member-order': 'off',
   // Its default pattern matches any name. Names need a naming rule, not one
   // pattern for every identifier.
   'unicorn/id-match': 'off',
@@ -202,6 +233,9 @@ export default tseslint.config(
       'no-useless-concat': 'error',
       'no-useless-rename': 'error',
       'no-useless-return': 'error',
+      // It would fail even TODO(#123), which unicorn/expiring-todo-comments
+      // allows, since it names its issue.
+      'no-warning-comments': 'off',
       'object-shorthand': 'error',
       'operator-assignment': 'error',
       // Imports in one order, natural and ignoring case, with a blank line
@@ -264,6 +298,18 @@ export default tseslint.config(
       'require-unicode-regexp': ['error', { requireFlag: 'v' }],
       'symbol-description': 'error',
       'unicode-bom': 'error',
+      // In a comment, a name that means code goes in backticks, which this rule
+      // skips, and any other name takes its proper form, such as HTTP or JSON.
+      // The one exception is git, the command, which stays as it is.
+      'unicorn/comment-content': [
+        'error',
+        { replacements: { '\\bgit\\b': false } },
+      ],
+      // A TODO names its issue, as in TODO(#123), and a bare one fails.
+      'unicorn/expiring-todo-comments': [
+        'error',
+        { allowWarningComments: false, ignore: [String.raw`\(#\d+\)`] },
+      ],
       'unicorn/logical-assignment-operators': [
         'error',
         'always',
@@ -323,6 +369,7 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/method-signature-style': 'error',
+      '@typescript-eslint/naming-convention': ['error', ...NAMING_CONVENTION],
       // A value of unknown type too: String() of a thrown object that is not
       // an Error prints [object Object]. errorMessage turns a caught value
       // into its message.

@@ -1,6 +1,9 @@
 // commitlint's level for a rule whose failure stops the commit; 1 only warns.
 const ERROR = 2;
 
+// The longest header that git and GitHub show on one line.
+const HEADER_MAX_LENGTH = 72;
+
 // Dependabot writes its own commit messages, which reference no issue. Its
 // commits are exempt only when both the header and the sign-off that ends the
 // message are Dependabot's, so a dependency commit that a person writes still
@@ -22,6 +25,12 @@ export default {
   // commitlint's default ignores also skip merges, reverts, and fixups.
   ignores: [isDependabotCommit],
   rules: {
+    // config-conventional ships these two as warnings, which let a commit
+    // through. Each is an error here, as every lint rule in the repository is.
+    'body-leading-blank': [ERROR, 'always'],
+    'footer-leading-blank': [ERROR, 'always'],
+    // config-conventional allows a header of up to 100 characters.
+    'header-max-length': [ERROR, 'always', HEADER_MAX_LENGTH],
     // Every commit references the issue it belongs to.
     'references-empty': [ERROR, 'never'],
     // The reference is a trailer at the end of the message, spelled

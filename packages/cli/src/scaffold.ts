@@ -28,7 +28,7 @@ export interface ScaffoldFile {
 export interface ScaffoldOptions {
   /**
    * Give each entrypoint only its header comment, for a closed-book solve:
-   * the `main` skeleton, or an http kata's server, is left to memory.
+   * the `main` skeleton, or an `http` kata's server, is left to memory.
    */
   readonly bare?: boolean;
 }
@@ -172,7 +172,7 @@ sub main {
 
     while ( my $conn = $daemon->accept ) {
         while ( my $req = $conn->get_request ) {
-            $conn->send_error(RC_NOT_FOUND);    # TODO: route and respond
+            $conn->send_error(RC_NOT_FOUND);    # Route and respond here.
         }
     }
     return 0;
@@ -190,7 +190,7 @@ ${comment(context, '#', 'perl solution.pl')}
 
 use v5.42;
 
-# TODO: solve the kata
+# Solve the kata here.
 sub main {
     return 0;
 }
@@ -232,7 +232,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 class Handler(BaseHTTPRequestHandler):
     # http.server dispatches to a method named do_<HTTP-VERB>.
     def do_GET(self) -> None:
-        # TODO: respond as the kata requires
+        # Respond as the kata requires.
         self.send_response(404)
         self.end_headers()
 
@@ -253,7 +253,7 @@ function pythonStdioSolution(context: ScaffoldContext): string {
 
 
 def main() -> None:
-    # TODO: solve the kata
+    # Solve the kata here.
     pass
 
 
@@ -306,7 +306,7 @@ const NOT_FOUND = 404;
 
 const server = createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/') {
-    // TODO: respond as the kata requires
+    // Respond as the kata requires.
     response.writeHead(OK, { 'content-type': 'text/plain; charset=utf-8' });
     response.end('TODO\n');
     return;
@@ -323,7 +323,7 @@ function typescriptStdioSolution(context: ScaffoldContext): string {
   return `${comment(context, '//', 'node solution.ts')}
 
 async function main(): Promise<void> {
-  // TODO: solve the kata
+  // Solve the kata here.
 }
 
 await main();

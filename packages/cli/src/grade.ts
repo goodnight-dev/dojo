@@ -227,7 +227,7 @@ export function resolveCommand(
  * Resolve the interpreter command and entrypoint file for a language against
  * the given environment's PATH. The interpreter comes back as an absolute path
  * when it is found, so a case that changes PATH for the solution cannot hide
- * it. Shared by the stdio and http graders.
+ * it. Shared by the `stdio` and `http` graders.
  */
 export function runnerCommand(
   language: Language,
