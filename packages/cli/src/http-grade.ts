@@ -46,6 +46,7 @@ export interface HttpGradeOptions {
  * it could not start, if it could not, how long it was given, and what it
  * wrote to standard error.
  */
+// eslint-disable-next-line functional/type-declaration-immutability -- `stderr` is a Buffer, which has no read-only form.
 interface BootState {
   readonly hasExited: boolean;
   readonly readyTimeoutMs: number;
@@ -63,6 +64,7 @@ interface Capture {
 }
 
 /** A server's answer to one request: the response, and its body as bytes. */
+// eslint-disable-next-line functional/type-declaration-immutability -- `body` is a Buffer and `response` a fetch Response, and neither has a read-only form.
 interface Reply {
   readonly body: Buffer;
   readonly response: Response;

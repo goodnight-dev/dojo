@@ -122,6 +122,7 @@ export type TreeSource =
   { readonly fixture: string } | { readonly inline: Manifest };
 
 /** A path as an expected tree describes it; mode and time only if declared. */
+// eslint-disable-next-line functional/type-declaration-immutability -- `contents` is a Buffer, which has no read-only form.
 export interface WantedNode {
   readonly contents?: Buffer;
   readonly mode?: number;

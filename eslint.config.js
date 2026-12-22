@@ -2,6 +2,7 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import functional from 'eslint-plugin-functional';
 import perfectionist from 'eslint-plugin-perfectionist';
 import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
@@ -441,6 +442,33 @@ export default tseslint.config(
         { ignoreConditionalTests: false },
       ],
       '@typescript-eslint/prefer-readonly': 'error',
+      // A function does not change what it is given, checked all the way down.
+      // A list it adds to takes a type that offers only that, as ErrorList
+      // offers `push`. A type a library infers for a callback's parameter is
+      // not ours to change, and the types allowed below have no read-only
+      // form: a Buffer is a mutable view of bytes, a child process and a stream
+      // change as they run, Stats and a Date carry methods that read or set
+      // their fields, and a fetch Response is read by consuming its body.
+      '@typescript-eslint/prefer-readonly-parameter-types': [
+        'error',
+        {
+          allow: [
+            { from: 'lib', name: 'Date' },
+            { from: 'package', name: 'Buffer', package: 'buffer' },
+            {
+              from: 'package',
+              name: 'ChildProcessWithoutNullStreams',
+              package: 'node:child_process',
+            },
+            // NodeJS.ReadableStream, declared by @types/node.
+            { from: 'package', name: 'ReadableStream', package: 'node' },
+            { from: 'package', name: 'Response', package: 'undici-types' },
+            { from: 'package', name: 'Stats', package: 'node:fs' },
+            { from: 'package', name: 'Writable', package: 'node:stream' },
+          ],
+          ignoreInferredTypes: true,
+        },
+      ],
       // A function that returns a promise is async, so it cannot throw before
       // it returns: every failure is a rejection.
       '@typescript-eslint/promise-function-async': 'error',
@@ -470,6 +498,30 @@ export default tseslint.config(
       'max-params': 'off',
       'no-magic-numbers': 'off',
       'no-shadow': 'off',
+    },
+  },
+  // A declared type is read-only all the way down: at `ReadonlyDeep`, what a
+  // property holds is read-only too, an array a `readonly` array and a map a
+  // `Readonly<ReadonlyMap>`. The plugin's default, `Immutable`, would also ask
+  // it of methods, which even TypeScript's `ReadonlyMap` meets only inside
+  // `Readonly<...>`. A type that holds a Buffer, which has no read-only form,
+  // says so in a one-line directive at its declaration.
+  {
+    files: ['**/*.ts'],
+    plugins: { functional },
+    rules: {
+      'functional/type-declaration-immutability': [
+        'error',
+        {
+          rules: [
+            {
+              comparator: 'AtLeast',
+              identifiers: '.+',
+              immutability: 'ReadonlyDeep',
+            },
+          ],
+        },
+      ],
     },
   },
   // Every Vitest rule but those turned off below. Of two rules that contradict

@@ -115,12 +115,14 @@ Every rule is an error, and a finding fails the check. Among them: no
 function, sub, or module body over a cyclomatic complexity of 10; in
 TypeScript, no block nested more than three deep, no callback more
 than four, no function with more than three parameters (one that needs
-more takes an object, which counts as one), and no type assertion but
-`as const`; in Python, no function with more than three positional
-parameters (the rest are keyword-only, after `*`); and, in TypeScript
-and Perl, no number but -1, 0, and 1 without a name (a constant, or
-the key of an object). When a rule is wrong for one place, break it at
-that site alone:
+more takes an object, which counts as one), no parameter or declared
+type that is not read-only all the way down (a list a function adds to
+takes a type that offers only that, such as `ErrorList`), and no type
+assertion but `as const`; in Python, no function with more than three
+positional parameters (the rest are keyword-only, after `*`); and, in
+TypeScript and Perl, no number but -1, 0, and 1 without a name (a
+constant, or the key of an object). When a rule is wrong for one
+place, break it at that site alone:
 
 - In TypeScript, an ESLint directive covers one line or one function,
   never a file, names the rule, and says why after `--`.

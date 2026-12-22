@@ -65,6 +65,7 @@ export interface CaseResult {
 export type CaseStatus = 'fail' | 'pass';
 
 /** The bytes a case's standard output must match, if any, and its run's limit. */
+// eslint-disable-next-line functional/type-declaration-immutability -- `expected` is a Buffer, which has no read-only form.
 export interface EvaluateOptions {
   readonly expected?: Buffer | undefined;
   readonly timeoutMs?: number | undefined;
