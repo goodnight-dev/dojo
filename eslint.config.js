@@ -29,8 +29,6 @@ const UNUSED_VARIABLES = {
 // Rules that report code still to be fixed. Each comes on once its findings
 // are fixed.
 const ALL_RULES_TO_FIX_FIRST = {
-  'regexp/prefer-named-capture-group': 'off',
-  'regexp/sort-character-class-elements': 'off',
   'unicorn/custom-error-definition': 'off',
   'unicorn/no-unreadable-new-expression': 'off',
   'unicorn/try-complexity': 'off',
@@ -59,11 +57,9 @@ const ALL_RULES_AHEAD_OF_THE_PLATFORM = {
 // Rules that repeat another rule, or work against the layout or the names
 // used here.
 const ALL_RULES_NOT_WANTED = {
-  // The core require-unicode-regexp already requires the u or v flag.
+  // Both repeat the core require-unicode-regexp, which requires the v flag,
+  // so each would report the same regular expression a second time.
   'regexp/require-unicode-regexp': 'off',
-  // It requires the v flag, which the regular expressions here do not use
-  // yet. Once they do, the core require-unicode-regexp can require it
-  // instead, with its requireFlag option.
   'regexp/require-unicode-sets-regexp': 'off',
   // It rewrites names quoted in comments, such as url to URL.
   'unicorn/comment-content': 'off',
@@ -239,14 +235,32 @@ export default tseslint.config(
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
       'prefer-template': 'error',
       radix: 'error',
-      // regexp's configs ship these six as warnings.
+      // regexp's configs ship six rules as warnings, each set to error here:
+      // confusing-quantifier, no-empty-alternative, no-lazy-ends,
+      // no-potentially-useless-backreference, no-useless-flag, and
+      // optimal-lookaround-quantifier.
       'regexp/confusing-quantifier': 'error',
+      // An escaped character takes one form, \u{A9}, in strings and regular
+      // expressions alike, as unicorn/prefer-unicode-code-point-escapes asks.
+      // This rule's default asks for \xA9 instead, and --fix would trade one
+      // form for the other without settling.
+      'regexp/hexadecimal-escape': ['error', 'never'],
+      // Escapes take uppercase hexadecimal digits, as unicorn/escape-case asks.
+      // This rule also checks a pattern passed to new RegExp as a string,
+      // where unicorn sees no escape.
+      'regexp/letter-case': [
+        'error',
+        { hexadecimalEscape: 'uppercase', unicodeEscape: 'uppercase' },
+      ],
       'regexp/no-empty-alternative': 'error',
       'regexp/no-lazy-ends': 'error',
       'regexp/no-potentially-useless-backreference': 'error',
       'regexp/no-useless-flag': 'error',
       'regexp/optimal-lookaround-quantifier': 'error',
-      'require-unicode-regexp': 'error',
+      // Every regular expression takes the v flag, the stricter successor to
+      // u. TypeScript accepts it only from target ES2024, which
+      // tsconfig.base.json sets.
+      'require-unicode-regexp': ['error', { requireFlag: 'v' }],
       'symbol-description': 'error',
       'unicode-bom': 'error',
       'unicorn/logical-assignment-operators': [
