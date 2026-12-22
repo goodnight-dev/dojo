@@ -107,6 +107,16 @@ const ALL_RULES_NOT_WANTED = {
   'unicorn/no-manually-wrapped-comments': 'off',
 };
 
+// Every rule of @vitest/eslint-plugin that is not deprecated, at error, read
+// from the plugin itself, so that a rule an upgrade adds comes on with it, as
+// with unicorn's and regexp's `all`. The block for test files turns off by
+// name the ones that do not fit, each with its reason.
+const VITEST_RULES = Object.fromEntries(
+  Object.entries(vitest.rules)
+    .filter(([, rule]) => !rule.meta?.deprecated)
+    .map(([name]) => [`vitest/${name}`, 'error']),
+);
+
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
 export default tseslint.config(
@@ -459,10 +469,19 @@ export default tseslint.config(
       'no-shadow': 'off',
     },
   },
+  // Every Vitest rule but those turned off below. Of two rules that contradict
+  // each other, the one the tests follow stays on.
   {
-    extends: [vitest.configs.recommended],
-    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}'],
+    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}', '**/*.test-d.ts'],
+    plugins: { vitest },
     rules: {
+      ...VITEST_RULES,
+      // It checks nothing without an option. The tests write `it.each`, so
+      // `.for` fails.
+      'vitest/consistent-each-for': [
+        'error',
+        { describe: 'each', it: 'each', suite: 'each', test: 'each' },
+      ],
       'vitest/consistent-test-it': [
         'error',
         { fn: 'it', withinDescribe: 'it' },
@@ -471,8 +490,37 @@ export default tseslint.config(
         'error',
         { assertFunctionNames: ['assert', 'expect', 'expectTypeOf'] },
       ],
-      'vitest/no-disabled-tests': 'error',
-      'vitest/no-focused-tests': 'error',
+      // A count limit.
+      'vitest/max-expects': 'off',
+      // The commit hook's `eslint --fix` fails on a `.only` rather than
+      // deleting it.
+      'vitest/no-focused-tests': ['error', { fixable: false }],
+      // The tests set up and clean up in hooks, and require-hook stays on.
+      'vitest/no-hooks': 'off',
+      // prefer-importing-vitest-globals stays on: the tests import what they
+      // use.
+      'vitest/no-importing-vitest-globals': 'off',
+      // They check nothing without a list.
+      'vitest/no-restricted-matchers': 'off',
+      'vitest/no-restricted-vi-methods': 'off',
+      // Style that rewrites tests without catching a wrong assertion.
+      'vitest/padding-around-all': 'off',
+      'vitest/padding-around-expect-groups': 'off',
+      // The tests write `toHaveBeenCalledTimes(1)`, and prefer-called-times
+      // stays on.
+      'vitest/prefer-called-once': 'off',
+      // Style that rewrites tests without catching a wrong assertion.
+      'vitest/prefer-describe-function-title': 'off',
+      // It asks each test for what the Vitest config sets once, with
+      // `expect.requireAssertions`.
+      'vitest/prefer-expect-assertions': 'off',
+      // prefer-strict-boolean-matchers is stricter.
+      'vitest/prefer-to-be-falsy': 'off',
+      'vitest/prefer-to-be-truthy': 'off',
+      // It asks each test for the timeout the Vitest config sets once.
+      'vitest/require-test-timeout': 'off',
+      // Style that rewrites tests without catching a wrong assertion.
+      'vitest/require-top-level-describe': 'off',
     },
   },
   prettier,
@@ -493,6 +541,21 @@ export default tseslint.config(
           tags: ['outdent', 'dedent', 'sql', 'styled'],
         },
       ],
+    },
+  },
+  // eslint-config-prettier turns off Vitest's eight padding rules too. These
+  // six ask only for a blank line between two statements, around a describe, a
+  // test, or a hook, which Prettier leaves as it is, so they go back on. The
+  // other two stay off for the reason given with them above.
+  {
+    files: ['**/*.{test,spec}.{ts,js,mjs,cjs}', '**/*.test-d.ts'],
+    rules: {
+      'vitest/padding-around-after-all-blocks': 'error',
+      'vitest/padding-around-after-each-blocks': 'error',
+      'vitest/padding-around-before-all-blocks': 'error',
+      'vitest/padding-around-before-each-blocks': 'error',
+      'vitest/padding-around-describe-blocks': 'error',
+      'vitest/padding-around-test-blocks': 'error',
     },
   },
 );

@@ -338,6 +338,7 @@ describe('gradeHttpAttempt', () => {
       },
     ]);
   });
+
   it('serves from the spec tree and checks the tree a request leaves', async () => {
     const { fixturesDirectory, solutionDirectory } =
       await solution(TREE_SERVER);

@@ -71,6 +71,9 @@ const { raced, races } = vi.hoisted(() => {
   };
 });
 
+/* eslint-disable-next-line vitest/prefer-import-in-mock -- The typed form
+   asks each stand-in to match the module's own type, and the one `raced`
+   makes for `lstat` takes only the last of its three overloads. */
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FileSystem>();
   return { ...actual, lstat: raced(actual.lstat), open: raced(actual.open) };
