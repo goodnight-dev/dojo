@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import type { PathLike } from 'node:fs';
 import { renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type * as FileSystem from 'node:fs/promises';
 import {
@@ -50,7 +51,7 @@ const { raced, races } = vi.hoisted(() => {
   const pending = new Map<string, Race>();
   return {
     raced:
-      <A extends readonly [unknown, ...unknown[]], R>(
+      <A extends readonly [PathLike, ...unknown[]], R>(
         call: (...callArguments: A) => Promise<R>,
       ) =>
       async (...callArguments: A): Promise<R> => {

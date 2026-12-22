@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Targets, Task } from '../src/lintformat.ts';
 import { buildTasks, findTargets, runTasks } from '../src/lintformat.ts';
@@ -86,6 +86,8 @@ describe('buildTasks', () => {
 });
 
 describe('runTasks', () => {
+  type Run = (task: Task) => Promise<RunOutcome>;
+
   const tasks: readonly Task[] = [
     { args: [], command: 'x', label: 'a' },
     { args: [], command: 'y', label: 'b' },
@@ -95,7 +97,7 @@ describe('runTasks', () => {
     let out = '';
     const code = await runTasks(
       tasks,
-      () => Promise.resolve(outcome(0)),
+      vi.fn<Run>().mockResolvedValue(outcome(0)),
       (text) => {
         out += text;
       },
@@ -109,7 +111,10 @@ describe('runTasks', () => {
     let out = '';
     const code = await runTasks(
       tasks,
-      (task) => Promise.resolve(outcome(task.label === 'b' ? 1 : 0)),
+      vi
+        .fn<Run>()
+        .mockResolvedValueOnce(outcome(0))
+        .mockResolvedValueOnce(outcome(1)),
       (text) => {
         out += text;
       },

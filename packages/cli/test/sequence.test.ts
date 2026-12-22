@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { allInSequence, inSequence } from '../src/sequence.ts';
 
@@ -18,16 +18,14 @@ describe('allInSequence', () => {
 
 describe('inSequence', () => {
   it('runs no step after the loop leaves', async () => {
-    const started: string[] = [];
-    const step = (name: string): Promise<string> => {
-      started.push(name);
-      return Promise.resolve(name);
-    };
+    const step = vi
+      .fn<(name: string) => Promise<string>>()
+      .mockResolvedValueOnce('a');
     for await (const name of inSequence(['a', 'b', 'c'], step)) {
       if (name === 'a') {
         break;
       }
     }
-    expect(started).toEqual(['a']);
+    expect(step).toHaveBeenCalledExactlyOnceWith('a');
   });
 });
