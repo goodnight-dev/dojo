@@ -518,7 +518,7 @@ describe('trees on disk', () => {
       await chmod(path.join(destination, 'locked/inner'), 0o000);
       await chmod(path.join(destination, 'locked'), READ_ONLY);
       await removeTree(destination);
-      await expect(lstat(destination)).rejects.toThrow();
+      await expect(lstat(destination)).rejects.toThrow('ENOENT');
     });
 
     it('removes a tree nested past the system path limit', async () => {
@@ -541,7 +541,7 @@ describe('trees on disk', () => {
       });
       await chmod(path.join(destination, name, name), READ_ONLY);
       await removeTree(destination);
-      await expect(lstat(destination)).rejects.toThrow();
+      await expect(lstat(destination)).rejects.toThrow('ENOENT');
     });
   });
 

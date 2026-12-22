@@ -713,7 +713,9 @@ describe('gradeAttempt trees and steps (typescript)', () => {
       },
     );
     expect(report.cases).toStrictEqual([{ name: 'deep', status: 'pass' }]);
-    await expect(lstat(await readFile(marker, 'utf8'))).rejects.toThrow();
+    await expect(lstat(await readFile(marker, 'utf8'))).rejects.toThrow(
+      'ENOENT',
+    );
   });
 });
 
@@ -742,7 +744,7 @@ describe('cleanUpCase', () => {
       name: 'a',
       status: 'pass',
     });
-    await expect(lstat(directory)).rejects.toThrow();
+    await expect(lstat(directory)).rejects.toThrow('ENOENT');
   });
 
   it.skipIf(typeof process.getuid === 'function' && process.getuid() === 0)(
