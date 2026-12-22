@@ -22,7 +22,9 @@ function directory(name: string): string {
 
 describe('validateAcceptance', () => {
   it('accepts a well-formed spec with present fixtures', async () => {
-    expect(await validateAcceptance(directory('good'))).toStrictEqual([]);
+    await expect(validateAcceptance(directory('good'))).resolves.toStrictEqual(
+      [],
+    );
   });
 
   it('reports a missing acceptance.json', async () => {
@@ -139,9 +141,9 @@ describe('loadAcceptanceByKind', () => {
   });
 
   it('validates http katas when asked for the http kind', async () => {
-    expect(
-      await validateAcceptance(directory('http-good'), 'http'),
-    ).toStrictEqual([]);
+    await expect(
+      validateAcceptance(directory('http-good'), 'http'),
+    ).resolves.toStrictEqual([]);
     const errors = await validateAcceptance(directory('http-bad-path'), 'http');
     expect(errors.join(' ')).toContain('request.path');
   });

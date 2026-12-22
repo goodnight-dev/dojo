@@ -141,7 +141,7 @@ describe('findTargets', () => {
       writeSources(path.join(root, '.claude', 'worktrees', 'x'));
       writeSources(path.join(root, '.planning'));
       writeSources(path.join(root, '.tmp'));
-      expect(await findTargets(root)).toStrictEqual({
+      await expect(findTargets(root)).resolves.toStrictEqual({
         perlFiles: ['mat/solution.pl'],
         pyFiles: ['mat/solution.py'],
         tsProjects: ['mat/tsconfig.json'],

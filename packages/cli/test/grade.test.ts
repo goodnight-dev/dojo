@@ -736,9 +736,9 @@ describe('cleanUpCase', () => {
   it('keeps the result once the directory is gone', async () => {
     const directory = path.join(root, 'case');
     await mkdir(path.join(directory, 'sub'), { recursive: true });
-    expect(
-      await cleanUpCase({ name: 'a', status: 'pass' }, directory),
-    ).toStrictEqual({
+    await expect(
+      cleanUpCase({ name: 'a', status: 'pass' }, directory),
+    ).resolves.toStrictEqual({
       name: 'a',
       status: 'pass',
     });

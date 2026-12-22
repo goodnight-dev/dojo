@@ -80,10 +80,10 @@ describe('copyPromotion', () => {
 
     expect(result.kept).toStrictEqual(['solution.pl']);
     expect(result.dropped).toStrictEqual(['cpanfile']);
-    expect(await readdir(destination)).toStrictEqual(['solution.pl']);
-    expect(await readFile(path.join(destination, 'solution.pl'), 'utf8')).toBe(
-      "say 'hi';\n",
-    );
+    await expect(readdir(destination)).resolves.toStrictEqual(['solution.pl']);
+    await expect(
+      readFile(path.join(destination, 'solution.pl'), 'utf8'),
+    ).resolves.toBe("say 'hi';\n");
   });
 
   it('keeps load-bearing typescript config', async () => {
