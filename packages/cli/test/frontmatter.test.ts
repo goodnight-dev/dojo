@@ -18,8 +18,8 @@ describe('parseFrontmatter', () => {
       ].join('\n'),
     );
     expect(data['title']).toBe('Read a File');
-    expect(data['topics']).toEqual(['io', 'files']);
-    expect(data['services']).toEqual([]);
+    expect(data['topics']).toStrictEqual(['io', 'files']);
+    expect(data['services']).toStrictEqual([]);
     expect(data['source']).toBeNull();
     expect(body).toBe('## Problem\nBody text.');
   });

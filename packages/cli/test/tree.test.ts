@@ -51,10 +51,10 @@ function utc(text: string): number {
 describe('readTreeSource', () => {
   it('names a fixture directory', () => {
     const errors: string[] = [];
-    expect(readTreeSource('trees/root', '"tree"', errors)).toEqual({
+    expect(readTreeSource('trees/root', '"tree"', errors)).toStrictEqual({
       value: { fixture: 'trees/root' },
     });
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it.each(['', '../root', '/root', 'root/', 'a//b', './root'])(
@@ -62,7 +62,7 @@ describe('readTreeSource', () => {
     (name) => {
       const errors: string[] = [];
       expect(readTreeSource(name, '"tree"', errors)).toBeUndefined();
-      expect(errors).toEqual([
+      expect(errors).toStrictEqual([
         '"tree" must name a directory under fixtures/, such as "root"',
       ]);
     },
@@ -71,7 +71,7 @@ describe('readTreeSource', () => {
   it('rejects a value that is neither a name nor a manifest', () => {
     const errors: string[] = [];
     expect(readTreeSource(['a'], '"tree"', errors)).toBeUndefined();
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       '"tree" must name a fixture directory or map paths to entries',
     ]);
   });
@@ -89,8 +89,8 @@ describe('readTreeSource', () => {
       '"tree"',
       errors,
     );
-    expect(errors).toEqual([]);
-    expect(parsed).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(parsed).toStrictEqual({
       value: {
         inline: [
           {
@@ -152,7 +152,7 @@ describe('parseManifest', () => {
       'a/up': { symlink: '..' },
     };
     const manifest = parseManifest(links, 'tree', errors, false);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(manifest).toHaveLength(Object.keys(links).length);
   });
 
@@ -165,7 +165,7 @@ describe('parseManifest', () => {
         errors,
         true,
       ),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'meta',
         mode: 0o600,
@@ -173,7 +173,7 @@ describe('parseManifest', () => {
         path: 'old.txt',
       },
     ]);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it('rejects a metadata entry that sets nothing', () => {
@@ -181,7 +181,7 @@ describe('parseManifest', () => {
     expect(
       parseManifest({ 'old.txt': {} }, 'root.meta.json', errors, true),
     ).toBeUndefined();
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'root.meta.json "old.txt" sets nothing; give it a "mode" or an "mtime"',
     ]);
   });
@@ -190,13 +190,15 @@ describe('parseManifest', () => {
 describe('readIgnore', () => {
   it('takes a pattern or a list of them', () => {
     const errors: string[] = [];
-    expect(readIgnore('*.log', '"ignore"', errors)).toEqual({
+    expect(readIgnore('*.log', '"ignore"', errors)).toStrictEqual({
       value: ['*.log'],
     });
-    expect(readIgnore(['.cache', '**/*.tmp'], '"ignore"', errors)).toEqual({
+    expect(
+      readIgnore(['.cache', '**/*.tmp'], '"ignore"', errors),
+    ).toStrictEqual({
       value: ['.cache', '**/*.tmp'],
     });
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it.each([[[]], [['/abs']], [['dir/']], [['../up']], [NOT_A_LIST]])(
@@ -204,7 +206,7 @@ describe('readIgnore', () => {
     (value) => {
       const errors: string[] = [];
       expect(readIgnore(value, '"ignore"', errors)).toBeUndefined();
-      expect(errors).toEqual([
+      expect(errors).toStrictEqual([
         '"ignore" must be a glob pattern or a list of them, such as "**/*.log"',
       ]);
     },
@@ -245,7 +247,7 @@ async function check(fixturesDirectory: string): Promise<string[]> {
 function inline(manifest: Readonly<Record<string, unknown>>): Tree {
   const errors: string[] = [];
   const parsed = parseManifest(manifest, 'tree', errors, false);
-  expect(errors).toEqual([]);
+  expect(errors).toStrictEqual([]);
   return { dir: undefined, manifest: parsed ?? [] };
 }
 
@@ -545,15 +547,15 @@ describe('trees on disk', () => {
         { 'a.txt': 'a', 'docs/b.md': 'b' },
         { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'c/': {}, 'docs/': {} },
       );
-      expect(await check(fixturesDirectory)).toEqual([]);
+      expect(await check(fixturesDirectory)).toStrictEqual([]);
     });
 
     it('reports a missing tree, and a file where a tree should be', async () => {
-      expect(await check(path.join(root, 'nowhere'))).toEqual([
+      expect(await check(path.join(root, 'nowhere'))).toStrictEqual([
         'missing fixture tree "tree"',
       ]);
       await write(root, { 'fixtures/tree': 'not a directory' });
-      expect(await check(path.join(root, 'fixtures'))).toEqual([
+      expect(await check(path.join(root, 'fixtures'))).toStrictEqual([
         'fixture tree "tree" is not a directory',
       ]);
     });
@@ -561,7 +563,7 @@ describe('trees on disk', () => {
     it('rejects a committed link', async () => {
       const fixturesDirectory = await fixtureTree({ 'a.txt': 'a' });
       await symlink('a.txt', path.join(fixturesDirectory, 'tree', 'link'));
-      expect(await check(fixturesDirectory)).toEqual([
+      expect(await check(fixturesDirectory)).toStrictEqual([
         'fixture tree "tree" holds a symbolic link, "link"; declare it in tree.meta.json instead',
       ]);
     });
@@ -584,7 +586,7 @@ describe('trees on disk', () => {
           'gone.txt': { mtime: '2020-01-01T00:00:00Z' },
         },
       );
-      expect(await check(fixturesDirectory)).toEqual(
+      expect(await check(fixturesDirectory)).toStrictEqual(
         expect.arrayContaining([
           'tree.meta.json "a.txt/" is a file in the directory',
           'tree.meta.json "a.txt/x" is inside "a.txt", which is a file in the directory',
@@ -599,7 +601,7 @@ describe('trees on disk', () => {
         { 'docs/b.md': 'b' },
         { docs: { mtime: '2020-01-01T00:00:00Z' } },
       );
-      expect(await check(fixturesDirectory)).toEqual([
+      expect(await check(fixturesDirectory)).toStrictEqual([
         'tree.meta.json "docs" is a directory; end it with "/"',
       ]);
     });

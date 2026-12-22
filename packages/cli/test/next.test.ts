@@ -10,7 +10,7 @@ describe('selectNext', () => {
   it('scaffolds the first unstarted kata without grading anything', async () => {
     const doesPass = vi.fn<DoesPass>().mockResolvedValue(true);
     const outcome = await selectNext(IDS, () => false, doesPass);
-    expect(outcome).toEqual({ id: '01-io/01-a', kind: 'scaffold' });
+    expect(outcome).toStrictEqual({ id: '01-io/01-a', kind: 'scaffold' });
     expect(doesPass).not.toHaveBeenCalled();
   });
 
@@ -18,7 +18,7 @@ describe('selectNext', () => {
     const started = new Set(['01-io/01-a']);
     const doesPass = vi.fn<DoesPass>().mockResolvedValue(true);
     const outcome = await selectNext(IDS, (id) => started.has(id), doesPass);
-    expect(outcome).toEqual({ id: '01-io/02-b', kind: 'scaffold' });
+    expect(outcome).toStrictEqual({ id: '01-io/02-b', kind: 'scaffold' });
     expect(doesPass).toHaveBeenCalledTimes(1);
   });
 
@@ -28,7 +28,7 @@ describe('selectNext', () => {
       .mockResolvedValueOnce(true)
       .mockResolvedValue(false);
     const outcome = await selectNext(IDS, () => true, doesPass);
-    expect(outcome).toEqual({ id: '01-io/02-b', kind: 'open' });
+    expect(outcome).toStrictEqual({ id: '01-io/02-b', kind: 'open' });
     expect(doesPass).toHaveBeenCalledTimes(IDS.indexOf('01-io/02-b') + 1);
     expect(doesPass).not.toHaveBeenCalledWith('01-io/03-c');
   });
@@ -36,7 +36,7 @@ describe('selectNext', () => {
   it('reports done when every kata is started and passing', async () => {
     const doesPass = vi.fn<DoesPass>().mockResolvedValue(true);
     const outcome = await selectNext(IDS, () => true, doesPass);
-    expect(outcome).toEqual({ kind: 'done' });
+    expect(outcome).toStrictEqual({ kind: 'done' });
     expect(doesPass).toHaveBeenCalledTimes(IDS.length);
   });
 });

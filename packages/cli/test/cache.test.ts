@@ -64,7 +64,7 @@ describe('isFresh', () => {
 
 describe('recordGrade', () => {
   it('stores pass, fingerprint, and an ISO timestamp', () => {
-    expect(recordGrade({}, '01-io/01-a', true, 'fp', EPOCH)).toEqual({
+    expect(recordGrade({}, '01-io/01-a', true, 'fp', EPOCH)).toStrictEqual({
       '01-io/01-a': {
         fingerprint: 'fp',
         gradedAt: '1970-01-01T00:00:00.000Z',
@@ -92,8 +92,8 @@ describe('withoutEntry', () => {
       EPOCH,
     );
     const after = withoutEntry(before, 'a');
-    expect(Object.keys(before)).toEqual(['a', 'b']);
-    expect(Object.keys(after)).toEqual(['b']);
+    expect(Object.keys(before)).toStrictEqual(['a', 'b']);
+    expect(Object.keys(after)).toStrictEqual(['b']);
   });
 
   it('returns the cache unchanged when the entry is absent', () => {
@@ -105,7 +105,7 @@ describe('withoutEntry', () => {
 describe('parseCache', () => {
   it('round-trips well-formed entries through serializeCache', () => {
     const cache = recordGrade({}, 'a', true, 'fa', EPOCH);
-    expect(parseCache(serializeCache(cache))).toEqual(cache);
+    expect(parseCache(serializeCache(cache))).toStrictEqual(cache);
   });
 
   it('drops entries with missing or mistyped fields', () => {
@@ -114,13 +114,13 @@ describe('parseCache', () => {
       noPass: { fingerprint: 'f', gradedAt: 't' },
       ok: { fingerprint: 'f', gradedAt: 't', pass: true },
     });
-    expect(Object.keys(parseCache(text))).toEqual(['ok']);
+    expect(Object.keys(parseCache(text))).toStrictEqual(['ok']);
   });
 
   it('starts empty for malformed JSON, arrays, or null', () => {
-    expect(parseCache('not json')).toEqual({});
-    expect(parseCache('[1,2,3]')).toEqual({});
-    expect(parseCache('null')).toEqual({});
+    expect(parseCache('not json')).toStrictEqual({});
+    expect(parseCache('[1,2,3]')).toStrictEqual({});
+    expect(parseCache('null')).toStrictEqual({});
   });
 });
 
@@ -135,7 +135,7 @@ describe('stampDirectory', () => {
         stampDirectory(directory)
           .map((stamp) => stamp.path)
           .toSorted(byCodeUnit),
-      ).toEqual(['cpanfile', 'ts/solution.ts']);
+      ).toStrictEqual(['cpanfile', 'ts/solution.ts']);
     } finally {
       rmSync(directory, { force: true, recursive: true });
     }
@@ -143,6 +143,6 @@ describe('stampDirectory', () => {
 
   it('returns nothing for a missing directory', () => {
     const missing = path.join(tmpdir(), 'dojo-missing-xyz');
-    expect(stampDirectory(missing)).toEqual([]);
+    expect(stampDirectory(missing)).toStrictEqual([]);
   });
 });

@@ -11,8 +11,8 @@ describe('allInSequence', () => {
       events.push(`end ${name}`);
       return name;
     };
-    expect(await allInSequence(['a', 'b'], step)).toEqual(['a', 'b']);
-    expect(events).toEqual(['start a', 'end a', 'start b', 'end b']);
+    expect(await allInSequence(['a', 'b'], step)).toStrictEqual(['a', 'b']);
+    expect(events).toStrictEqual(['start a', 'end a', 'start b', 'end b']);
   });
 });
 

@@ -143,7 +143,10 @@ describe('gradeHttpAttempt', () => {
       fixturesDirectory,
       acceptance,
     );
-    expect(report.cases.map((entry) => entry.status)).toEqual(['pass', 'pass']);
+    expect(report.cases.map((entry) => entry.status)).toStrictEqual([
+      'pass',
+      'pass',
+    ]);
   });
 
   it('echoes a POST body back', async () => {
@@ -278,7 +281,7 @@ describe('gradeHttpAttempt', () => {
         env: { GREETING: 'hello' },
       },
     );
-    expect(report.cases).toEqual([{ name: 'env', status: 'pass' }]);
+    expect(report.cases).toStrictEqual([{ name: 'env', status: 'pass' }]);
   });
 
   it('compares a JSON body as a value only when asked', async () => {
@@ -303,7 +306,10 @@ describe('gradeHttpAttempt', () => {
         ],
       },
     );
-    expect(report.cases.map((entry) => entry.status)).toEqual(['pass', 'fail']);
+    expect(report.cases.map((entry) => entry.status)).toStrictEqual([
+      'pass',
+      'fail',
+    ]);
   });
 
   it('stops a request at its case time limit', async () => {
@@ -324,7 +330,7 @@ describe('gradeHttpAttempt', () => {
         ],
       },
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       {
         detail: 'request timed out after 200ms',
         name: 'slow',
@@ -363,7 +369,7 @@ describe('gradeHttpAttempt', () => {
         tree: tree(site),
       },
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       { name: 'serves', status: 'pass' },
       { name: 'stores', status: 'pass' },
       {

@@ -171,7 +171,7 @@ describe('evaluate', () => {
   });
 
   it('maps each language to an interpreter and entrypoint', () => {
-    expect(RUNNERS.typescript).toEqual({
+    expect(RUNNERS.typescript).toStrictEqual({
       command: 'node',
       file: 'solution.ts',
     });
@@ -212,7 +212,7 @@ describe('runnerCommand', () => {
       await writeFile(path.join(bin, 'perl'), '#!/bin/sh\n', { mode: 0o755 });
       expect(
         runnerCommand('perl', { PATH: [directory, bin].join(path.delimiter) }),
-      ).toEqual({ command: path.join(bin, 'perl'), file: 'solution.pl' });
+      ).toStrictEqual({ command: path.join(bin, 'perl'), file: 'solution.pl' });
       // A directory that shares the interpreter's name is not a match.
       expect(runnerCommand('typescript', { PATH: directory }).command).toBe(
         'node',
@@ -288,7 +288,7 @@ describe('gradeAttempt (typescript)', () => {
       fixturesDirectory,
       acceptance,
     );
-    expect(report.cases.map((entry) => entry.status)).toEqual(['pass']);
+    expect(report.cases.map((entry) => entry.status)).toStrictEqual(['pass']);
   });
 
   it('passes a correct arg solution', async () => {
@@ -303,7 +303,7 @@ describe('gradeAttempt (typescript)', () => {
       fixturesDirectory,
       acceptance,
     );
-    expect(report.cases.map((entry) => entry.status)).toEqual(['pass']);
+    expect(report.cases.map((entry) => entry.status)).toStrictEqual(['pass']);
   });
 
   it('passes a correct fixed solution and fails a wrong one', async () => {
@@ -416,7 +416,7 @@ describe('gradeAttempt case options (typescript)', () => {
       fixturesDirectory,
       acceptance,
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       { name: 'layered', status: 'pass' },
       { name: 'removed', status: 'pass' },
       { name: 'zone', status: 'pass' },
@@ -445,7 +445,7 @@ describe('gradeAttempt case options (typescript)', () => {
         mode: 'arg',
       },
     );
-    expect(report.cases).toEqual([{ name: 'path', status: 'pass' }]);
+    expect(report.cases).toStrictEqual([{ name: 'path', status: 'pass' }]);
   });
 
   it('stops a case at its own time limit', async () => {
@@ -461,7 +461,7 @@ describe('gradeAttempt case options (typescript)', () => {
         mode: 'arg',
       },
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       { detail: 'timed out after 300ms', name: 'slow', status: 'fail' },
     ]);
   });
@@ -471,7 +471,7 @@ describe('gradeAttempt case options (typescript)', () => {
 function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
   const errors: string[] = [];
   const parsed = parseManifest(manifest, 'tree', errors, false);
-  expect(errors).toEqual([]);
+  expect(errors).toStrictEqual([]);
   return { inline: parsed ?? [] };
 }
 
@@ -549,7 +549,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         tree: { fixture: 'project' },
       },
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       { name: 'first', status: 'pass' },
       { name: 'again', status: 'pass' },
       { name: 'own-tree', status: 'pass' },
@@ -587,7 +587,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         tree: tree({ 'a.txt': 'alpha\n' }),
       },
     );
-    expect(report.cases).toEqual([
+    expect(report.cases).toStrictEqual([
       { name: 'renamed', status: 'pass' },
       {
         detail: [
@@ -646,7 +646,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         ],
       },
     );
-    expect(report.cases[0]).toEqual({ name: 'counts', status: 'pass' });
+    expect(report.cases[0]).toStrictEqual({ name: 'counts', status: 'pass' });
     expect(report.cases[1]?.status).toBe('fail');
     expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/v);
   });
@@ -684,7 +684,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         }),
       },
     );
-    expect(report.cases).toEqual([{ name: 'stat', status: 'pass' }]);
+    expect(report.cases).toStrictEqual([{ name: 'stat', status: 'pass' }]);
   });
 
   it('removes a case directory nested past the system path limit', async () => {
@@ -712,7 +712,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
         env: { MARKER: marker },
       },
     );
-    expect(report.cases).toEqual([{ name: 'deep', status: 'pass' }]);
+    expect(report.cases).toStrictEqual([{ name: 'deep', status: 'pass' }]);
     await expect(lstat(await readFile(marker, 'utf8'))).rejects.toThrow();
   });
 });
@@ -736,12 +736,12 @@ describe('cleanUpCase', () => {
   it('keeps the result once the directory is gone', async () => {
     const directory = path.join(root, 'case');
     await mkdir(path.join(directory, 'sub'), { recursive: true });
-    expect(await cleanUpCase({ name: 'a', status: 'pass' }, directory)).toEqual(
-      {
-        name: 'a',
-        status: 'pass',
-      },
-    );
+    expect(
+      await cleanUpCase({ name: 'a', status: 'pass' }, directory),
+    ).toStrictEqual({
+      name: 'a',
+      status: 'pass',
+    });
     await expect(lstat(directory)).rejects.toThrow();
   });
 

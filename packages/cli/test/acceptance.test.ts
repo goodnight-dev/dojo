@@ -22,12 +22,12 @@ function directory(name: string): string {
 
 describe('validateAcceptance', () => {
   it('accepts a well-formed spec with present fixtures', async () => {
-    expect(await validateAcceptance(directory('good'))).toEqual([]);
+    expect(await validateAcceptance(directory('good'))).toStrictEqual([]);
   });
 
   it('reports a missing acceptance.json', async () => {
     const errors = await validateAcceptance(directory('does-not-exist'));
-    expect(errors).toEqual(['missing acceptance.json']);
+    expect(errors).toStrictEqual(['missing acceptance.json']);
   });
 
   it('rejects an unknown mode', async () => {
@@ -49,8 +49,8 @@ describe('validateAcceptance', () => {
 describe('loadAcceptance', () => {
   it('returns the parsed spec for a well-formed file', async () => {
     const { acceptance, errors } = await loadAcceptance(directory('good'));
-    expect(errors).toEqual([]);
-    expect(acceptance).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance).toStrictEqual({
       cases: [{ expect: 'a.out', input: 'a.in', name: 'a' }],
       mode: 'stdin',
     });
@@ -58,8 +58,8 @@ describe('loadAcceptance', () => {
 
   it('parses a case with args, exit, and stderr expectations', async () => {
     const { acceptance, errors } = await loadAcceptance(directory('extended'));
-    expect(errors).toEqual([]);
-    expect(acceptance?.cases[1]).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance?.cases[1]).toStrictEqual({
       args: [],
       exit: 'nonzero',
       expect: 'empty.out',
@@ -71,7 +71,7 @@ describe('loadAcceptance', () => {
   it('returns no spec when the acceptance file is missing', async () => {
     const result = await loadAcceptance(directory('does-not-exist'));
     expect(result.acceptance).toBeUndefined();
-    expect(result.errors).toEqual(['missing acceptance.json']);
+    expect(result.errors).toStrictEqual(['missing acceptance.json']);
   });
 
   it('returns no spec when the mode is invalid', async () => {
@@ -85,9 +85,9 @@ describe('loadHttpAcceptance', () => {
     const { acceptance, errors } = await loadHttpAcceptance(
       directory('http-good'),
     );
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(acceptance?.readyTimeoutMs).toBe(FIXTURE_READY_TIMEOUT_MS);
-    expect(acceptance?.cases).toEqual([
+    expect(acceptance?.cases).toStrictEqual([
       {
         expect: {
           body: 'Hello, Dojo!\n',
@@ -139,9 +139,9 @@ describe('loadAcceptanceByKind', () => {
   });
 
   it('validates http katas when asked for the http kind', async () => {
-    expect(await validateAcceptance(directory('http-good'), 'http')).toEqual(
-      [],
-    );
+    expect(
+      await validateAcceptance(directory('http-good'), 'http'),
+    ).toStrictEqual([]);
     const errors = await validateAcceptance(directory('http-bad-path'), 'http');
     expect(errors.join(' ')).toContain('request.path');
   });
@@ -206,8 +206,8 @@ describe('case options', () => {
         { 'out.json': '{"ok": true}\n' },
       ),
     );
-    expect(errors).toEqual([]);
-    expect(acceptance).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance).toStrictEqual({
       cases: [
         {
           args: ['-h'],
@@ -296,8 +296,8 @@ describe('case options', () => {
         env: { GREETING: 'hi', HOME: null },
       }),
     );
-    expect(errors).toEqual([]);
-    expect(acceptance).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance).toStrictEqual({
       cases: [
         {
           expect: { body: '{"ok":true}', compare: 'json' },
@@ -413,8 +413,8 @@ describe('trees and steps', () => {
         { 'list.out': 'a.txt\n', 'project/a.txt': 'alpha\n' },
       ),
     );
-    expect(errors).toEqual([]);
-    expect(acceptance).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance).toStrictEqual({
       cases: [
         { args: ['.'], expect: 'list.out', name: 'list' },
         {
@@ -454,7 +454,7 @@ describe('trees and steps', () => {
         { 'b.in': 'b\n' },
       ),
     );
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'a case has an "input", so "mode" must be one of: stdin, arg, fixed',
     ]);
   });
@@ -469,7 +469,7 @@ describe('trees and steps', () => {
         tree: 'project',
       }),
     );
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'missing fixture tree "project"',
       'missing fixture tree "after"',
     ]);
@@ -485,7 +485,7 @@ describe('trees and steps', () => {
         },
       ),
     );
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'project.meta.json "b.txt" "mtime" must be a UTC time such as "2024-03-01T12:00:00Z"',
     ]);
   });
@@ -540,8 +540,8 @@ describe('trees and steps', () => {
         { 'site/index.html': '<p>hi</p>\n' },
       ),
     );
-    expect(errors).toEqual([]);
-    expect(acceptance).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(acceptance).toStrictEqual({
       cases: [
         {
           expect: { status: 201 },
@@ -572,7 +572,7 @@ describe('trees and steps', () => {
       }),
       'http',
     );
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'case "a" "ignore" needs an "expectTree"',
       'missing fixture tree "site"',
     ]);
