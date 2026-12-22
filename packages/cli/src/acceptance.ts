@@ -3,7 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { errorMessage } from './error-message.ts';
-import { isComplete, withoutUndefined } from './fields.ts';
+import { isComplete, isMember, withoutUndefined } from './fields.ts';
 import type { Kind } from './kata.ts';
 import { allInSequence } from './sequence.ts';
 import type { TreeSource } from './tree.ts';
@@ -501,16 +501,8 @@ function isComparable(
   return true;
 }
 
-function isCompare(value: string): value is Compare {
-  return (COMPARES as readonly string[]).includes(value);
-}
-
 function isExit(value: unknown): value is 'nonzero' | number {
   return typeof value === 'number' || value === 'nonzero';
-}
-
-function isMode(value: string): value is Mode {
-  return (MODES as readonly string[]).includes(value);
 }
 
 /**
@@ -672,7 +664,7 @@ function readCompare(
   if (value === undefined) {
     return { value: undefined };
   }
-  if (typeof value === 'string' && isCompare(value)) {
+  if (typeof value === 'string' && isMember(COMPARES, value)) {
     return { value };
   }
   errors.push(`${what} must be one of: ${COMPARES.join(', ')}`);
@@ -901,7 +893,7 @@ function readMode(
   if (value === undefined) {
     return { value: undefined };
   }
-  if (typeof value === 'string' && isMode(value)) {
+  if (typeof value === 'string' && isMember(MODES, value)) {
     return { value };
   }
   errors.push(`"mode" must be one of: ${MODES.join(', ')}`);

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { validateAcceptance } from './acceptance.ts';
 import { errorMessage } from './error-message.ts';
+import { isMember } from './fields.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
@@ -369,13 +370,6 @@ function asStringArray(
     return undefined;
   }
   return value;
-}
-
-function isMember<T extends string>(
-  allowed: readonly T[],
-  value: string,
-): value is T {
-  return (allowed as readonly string[]).includes(value);
 }
 
 async function listDirectories(directory: string): Promise<readonly string[]> {

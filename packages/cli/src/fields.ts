@@ -19,6 +19,19 @@ export function isComplete<T extends object>(
 }
 
 /**
+ * Whether `value` is one of `allowed`, narrowing it to their type. `includes`
+ * on `allowed` itself takes only its own type; assigning the list to a
+ * `readonly string[]` widens it with no cast, so any string can be tested.
+ */
+export function isMember<T extends string>(
+  allowed: readonly T[],
+  value: string,
+): value is T {
+  const members: readonly string[] = allowed;
+  return members.includes(value);
+}
+
+/**
  * Copy `fields`, leaving out each one whose value is undefined, so that an
  * optional property is either set or absent, never set to undefined.
  */

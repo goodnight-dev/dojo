@@ -2,6 +2,7 @@ import { kebabCase } from '@goodnight-dev/utils/string';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isMember } from './fields.ts';
 import type { Kind, Language } from './kata.ts';
 import { LANGUAGES } from './kata.ts';
 
@@ -53,7 +54,7 @@ export function resolveLanguages(
   }
   const declaredSet = new Set<string>(declared);
   for (const name of requested) {
-    if (!isLanguage(name)) {
+    if (!isMember(LANGUAGES, name)) {
       return {
         error: `unknown language "${name}"; known: ${LANGUAGES.join(', ')}`,
         ok: false,
@@ -359,10 +360,6 @@ async function doesPathExist(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function isLanguage(value: string): value is Language {
-  return (LANGUAGES as readonly string[]).includes(value);
 }
 
 function packageName(id: string): string {
