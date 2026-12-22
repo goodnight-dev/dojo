@@ -20,6 +20,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
+import { errorMessage } from './error-message.ts';
 import { allInSequence, inSequence } from './sequence.ts';
 
 /**
@@ -232,7 +233,7 @@ export async function compareTree(
       await readFound(root, ignore),
     );
   } catch (error) {
-    return `could not read the tree: ${message(error)}`;
+    return `could not read the tree: ${errorMessage(error)}`;
   }
   return differences.length === 0
     ? undefined
@@ -364,7 +365,9 @@ export async function materializeTree(
     await copyDirectory(tree.dir, destination);
   }
   await Promise.all(
-    tree.manifest.map((entry) => createEntry(destination, entry)),
+    tree.manifest.map(async (entry) => {
+      await createEntry(destination, entry);
+    }),
   );
   await normalize(destination, tree.manifest);
 }
@@ -563,8 +566,9 @@ async function clearDirectory(
 async function clearTree(root: string): Promise<void> {
   const pending = [root];
   // Each directory's subdirectories join the stack before the next is taken.
-  const cleared = inSequence(drain(pending), (directory) =>
-    clearDirectory(root, directory),
+  const cleared = inSequence(
+    drain(pending),
+    async (directory) => await clearDirectory(root, directory),
   );
   for await (const subdirectories of cleared) {
     pending.push(...subdirectories);
@@ -818,10 +822,6 @@ function linkDifference(want: WantedNode, got: FoundNode): string | undefined {
   )}`;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** How a declared mode or time differs from the one found. */
 function metaDifference(want: WantedNode, got: FoundNode): string | undefined {
   if (want.mode !== undefined && want.mode !== got.mode) {
@@ -866,12 +866,14 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   // Times first: setting a mode never changes a time, and a directory whose
   // new mode shuts out its owner would block the paths below it.
   await Promise.all(
-    paths.map(([entryPath, type]) => {
+    paths.map(async ([entryPath, type]) => {
       const seconds = declared.get(entryPath)?.mtime ?? DEFAULT_MTIME;
       const full = path.join(root, entryPath);
-      return type === 'symlink'
-        ? lutimes(full, seconds, seconds)
-        : utimes(full, seconds, seconds);
+      if (type === 'symlink') {
+        await lutimes(full, seconds, seconds);
+      } else {
+        await utimes(full, seconds, seconds);
+      }
     }),
   );
   await utimes(root, DEFAULT_MTIME, DEFAULT_MTIME);
@@ -1123,7 +1125,7 @@ async function readManifestFile(
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    errors.push(`${file} is not valid JSON: ${message(error)}`);
+    errors.push(`${file} is not valid JSON: ${errorMessage(error)}`);
     return undefined;
   }
   if (!isRecord(parsed)) {

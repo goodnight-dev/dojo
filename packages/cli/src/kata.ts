@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { validateAcceptance } from './acceptance.ts';
+import { errorMessage } from './error-message.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
@@ -120,8 +121,8 @@ export async function discoverKatas(
     chapters.map(async (chapter) => {
       const slugNames = await listDirectories(path.join(directory, chapter));
       const slugs = slugNames.toSorted(byCodeUnit);
-      return Promise.all(
-        slugs.map((slug) => loadKataAt(directory, chapter, slug)),
+      return await Promise.all(
+        slugs.map(async (slug) => await loadKataAt(directory, chapter, slug)),
       );
     }),
   );
@@ -208,14 +209,14 @@ async function loadKataAt(
     };
   }
   const base = buildKata(chapter, slug, kataPath, source);
-  return withAcceptance(base, path.join(directory, chapter, slug));
+  return await withAcceptance(base, path.join(directory, chapter, slug));
 }
 
 function parseOrError(source: string): Frontmatter | string {
   try {
     return parseFrontmatter(source);
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return errorMessage(error);
   }
 }
 

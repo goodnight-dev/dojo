@@ -166,9 +166,9 @@ describe('case options', () => {
     await mkdir(path.join(root, 'fixtures'), { recursive: true });
     await writeFile(path.join(root, 'acceptance.json'), JSON.stringify(spec));
     await Promise.all(
-      Object.entries(fixtures).map(([name, contents]) =>
-        writeFile(path.join(root, 'fixtures', name), contents),
-      ),
+      Object.entries(fixtures).map(async ([name, contents]) => {
+        await writeFile(path.join(root, 'fixtures', name), contents);
+      }),
     );
     return root;
   }

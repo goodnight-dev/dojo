@@ -11,10 +11,12 @@ import { next } from './commands/next.ts';
 import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
+import { errorMessage } from './error-message.ts';
 import { USAGE_ERROR } from './exit.ts';
 import { ignoreBrokenPipe } from './output.ts';
 
-type Command = (argv: readonly string[]) => Promise<number>;
+// A command gives its exit code: at once, or once the work it awaits is done.
+type Command = (argv: readonly string[]) => number | Promise<number>;
 
 const COMMANDS = new Map<string, Command>([
   ['activate', activate],
@@ -53,22 +55,22 @@ Commands:
 /** process.argv holds node and this script before the command's arguments. */
 const ARGUMENTS_START = 2;
 
-function main(argv: readonly string[]): Promise<number> {
+async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined) {
     process.stdout.write(USAGE);
-    return Promise.resolve(USAGE_ERROR);
+    return USAGE_ERROR;
   }
   if (command === '--help' || command === '-h') {
     process.stdout.write(USAGE);
-    return Promise.resolve(0);
+    return 0;
   }
   const handler = COMMANDS.get(command);
   if (handler === undefined) {
     process.stderr.write(`Unknown command: ${command}\n\n${USAGE}`);
-    return Promise.resolve(USAGE_ERROR);
+    return USAGE_ERROR;
   }
-  return handler(rest);
+  return await handler(rest);
 }
 
 ignoreBrokenPipe(process.stdout);
@@ -77,7 +79,6 @@ ignoreBrokenPipe(process.stderr);
 try {
   process.exitCode = await main(process.argv.slice(ARGUMENTS_START));
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`Error: ${message}\n`);
+  process.stderr.write(`Error: ${errorMessage(error)}\n`);
   process.exitCode = 1;
 }

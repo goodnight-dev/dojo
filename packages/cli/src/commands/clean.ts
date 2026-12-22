@@ -39,8 +39,8 @@ export async function clean(argv: readonly string[]): Promise<number> {
 
   const id = positionals[0];
   return id === undefined
-    ? cleanAll(matPath, isForced, cache)
-    : cleanOne(matPath, id, isForced, cache);
+    ? await cleanAll(matPath, isForced, cache)
+    : await cleanOne(matPath, id, isForced, cache);
 }
 
 async function cleanAll(

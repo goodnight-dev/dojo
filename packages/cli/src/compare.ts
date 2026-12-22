@@ -1,6 +1,7 @@
 import { isRecord } from '@goodnight-dev/utils/predicate';
 
 import type { Compare } from './acceptance.ts';
+import { errorMessage } from './error-message.ts';
 
 /** How much of each side a byte mismatch shows. */
 const PREVIEW_CHARS = 80;
@@ -125,7 +126,7 @@ function parseJson(buffer: Buffer): JsonParse {
     return { ok: true, value: JSON.parse(buffer.toString('utf8')) };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       ok: false,
     };
   }

@@ -13,6 +13,7 @@ import {
   gradingEnvironment,
   withEnvironment,
 } from './environment.ts';
+import { errorMessage } from './error-message.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
 import type { Language } from './kata.ts';
@@ -123,13 +124,15 @@ export async function gradeHttpAttempt(
   try {
     const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
     cases = isReady
-      ? await allInSequence(acceptance.cases, (testCase) =>
-          runHttpCase(
-            port,
-            testCase,
-            { cwd, fixturesDirectory },
-            testCase.timeoutMs ?? requestTimeoutMs,
-          ),
+      ? await allInSequence(
+          acceptance.cases,
+          async (testCase) =>
+            await runHttpCase(
+              port,
+              testCase,
+              { cwd, fixturesDirectory },
+              testCase.timeoutMs ?? requestTimeoutMs,
+            ),
         )
       : allFail(
           language,
@@ -161,8 +164,8 @@ function allFail(
 }
 
 /** Allocate a free TCP port by binding to 0 on loopback and releasing it. */
-function allocatePort(): Promise<number> {
-  return new Promise<number>((resolve, reject) => {
+async function allocatePort(): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
     const server = createServer();
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
@@ -244,13 +247,13 @@ async function cleanUpServer(
  * Poll a TCP connect to the port until it succeeds or the deadline passes.
  * Resolves false early if the child has already exited.
  */
-function didBecomeReady(
+async function didBecomeReady(
   port: number,
   timeoutMs: number,
   hasExited: () => boolean,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
-  return new Promise<boolean>((resolve) => {
+  return await new Promise<boolean>((resolve) => {
     const attempt = (): void => {
       if (hasExited()) {
         resolve(false);
@@ -330,10 +333,6 @@ function isRunning(child: ChildProcessWithoutNullStreams): boolean {
   return child.exitCode === null && child.signalCode === null;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** A body given inline, as text, or as a fixture file; undefined for neither. */
 async function readBody(
   text: string | undefined,
@@ -345,7 +344,7 @@ async function readBody(
   }
   return fixture === undefined
     ? undefined
-    : readFile(path.join(fixturesDirectory, fixture));
+    : await readFile(path.join(fixturesDirectory, fixture));
 }
 
 /**
@@ -399,7 +398,7 @@ async function runHttpCase(
   } catch (error) {
     const detail = controller.signal.aborted
       ? `request timed out after ${String(timeoutMs)}ms`
-      : `request failed: ${message(error)}`;
+      : `request failed: ${errorMessage(error)}`;
     return { detail, name, status: 'fail' };
   } finally {
     clearTimeout(timer);

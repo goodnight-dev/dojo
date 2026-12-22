@@ -156,10 +156,10 @@ export async function runTasks(
 export async function runToolchain(mode: Mode): Promise<number> {
   const root = findRepositoryRoot();
   const targets = await findTargets(root);
-  return runTasks(
+  return await runTasks(
     buildTasks(mode, targets),
-    (task) =>
-      runProcess(task.command, task.args, {
+    async (task) =>
+      await runProcess(task.command, task.args, {
         cwd: root,
         input: undefined,
         timeoutMs: TIMEOUT_MS,

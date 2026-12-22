@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import type { CacheEntry, FileStamp } from '../src/cache.ts';
+import type { FileStamp, GradeCache } from '../src/cache.ts';
 import {
   fingerprint,
   isFresh,
@@ -45,18 +45,20 @@ describe('fingerprint', () => {
 });
 
 describe('isFresh', () => {
-  const entry: CacheEntry = { fingerprint: 'abc', gradedAt: '', pass: true };
+  const cache: GradeCache = {
+    'kata/graded': { fingerprint: 'abc', gradedAt: '', pass: true },
+  };
 
   it('is false when there is no entry', () => {
-    expect(isFresh(undefined, 'abc')).toBe(false);
+    expect(isFresh(cache['kata/ungraded'], 'abc')).toBe(false);
   });
 
   it('is false when the fingerprint has changed', () => {
-    expect(isFresh(entry, 'xyz')).toBe(false);
+    expect(isFresh(cache['kata/graded'], 'xyz')).toBe(false);
   });
 
   it('is true when the fingerprint matches', () => {
-    expect(isFresh(entry, 'abc')).toBe(true);
+    expect(isFresh(cache['kata/graded'], 'abc')).toBe(true);
   });
 });
 

@@ -4,5 +4,5 @@ import { runToolchain } from '../lintformat.ts';
 
 export async function format(argv: readonly string[]): Promise<number> {
   parseArgs({ allowPositionals: true, args: [...argv] });
-  return runToolchain('format');
+  return await runToolchain('format');
 }

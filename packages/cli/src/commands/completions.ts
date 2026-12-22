@@ -9,7 +9,7 @@ import { USAGE_ERROR } from '../exit.ts';
  * `eval "$(dojo completions zsh)"`. The script completes the kata-id argument
  * of grade/show/validate/new/promote by calling `dojo list --ids`.
  */
-export function completions(argv: readonly string[]): Promise<number> {
+export function completions(argv: readonly string[]): number {
   const { positionals } = parseArgs({
     allowPositionals: true,
     args: [...argv],
@@ -19,7 +19,7 @@ export function completions(argv: readonly string[]): Promise<number> {
     process.stderr.write(
       'Could not detect your shell. Pass one: dojo completions zsh|bash\n',
     );
-    return Promise.resolve(USAGE_ERROR);
+    return USAGE_ERROR;
   }
 
   const script = completionScript(shell);
@@ -27,9 +27,9 @@ export function completions(argv: readonly string[]): Promise<number> {
     process.stderr.write(
       `Unsupported shell "${shell}". Supported: ${COMPLETION_SHELLS.join(', ')}.\n`,
     );
-    return Promise.resolve(USAGE_ERROR);
+    return USAGE_ERROR;
   }
 
   process.stdout.write(script);
-  return Promise.resolve(0);
+  return 0;
 }

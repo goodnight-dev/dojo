@@ -18,7 +18,7 @@ export interface GradeSummary {
 }
 
 /** Grade one attempt with the grader for its acceptance kind. */
-export function gradeAttemptByKind(
+export async function gradeAttemptByKind(
   acceptance: LoadedAcceptance,
   language: Language,
   attemptDirectory: string,
@@ -26,7 +26,7 @@ export function gradeAttemptByKind(
   environment: NodeJS.ProcessEnv | undefined,
 ): Promise<AttemptReport> {
   if (acceptance.kind === 'http') {
-    return gradeHttpAttempt(
+    return await gradeHttpAttempt(
       language,
       attemptDirectory,
       fixturesDirectory,
@@ -36,7 +36,7 @@ export function gradeAttemptByKind(
       },
     );
   }
-  return gradeAttempt(
+  return await gradeAttempt(
     language,
     attemptDirectory,
     fixturesDirectory,
