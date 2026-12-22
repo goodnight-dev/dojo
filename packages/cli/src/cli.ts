@@ -11,6 +11,7 @@ import { next } from './commands/next.ts';
 import { promote } from './commands/promote.ts';
 import { show } from './commands/show.ts';
 import { validate } from './commands/validate.ts';
+import { errorMessage } from './error-message.ts';
 import { USAGE_ERROR } from './exit.ts';
 import { ignoreBrokenPipe } from './output.ts';
 
@@ -77,7 +78,6 @@ ignoreBrokenPipe(process.stderr);
 try {
   process.exitCode = await main(process.argv.slice(ARGUMENTS_START));
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`Error: ${message}\n`);
+  process.stderr.write(`Error: ${errorMessage(error)}\n`);
   process.exitCode = 1;
 }

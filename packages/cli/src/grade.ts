@@ -10,6 +10,7 @@ import {
   gradingEnvironment,
   withEnvironment,
 } from './environment.ts';
+import { errorMessage } from './error-message.ts';
 import type { Language } from './kata.ts';
 import type { RunOutcome } from './process.ts';
 import { runProcess } from './process.ts';
@@ -97,8 +98,7 @@ export async function cleanUpCase(
     await removeTree(directory);
     return result;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    const problem = `could not remove ${directory}: ${reason}`;
+    const problem = `could not remove ${directory}: ${errorMessage(error)}`;
     return {
       detail:
         result.detail === undefined ? problem : `${result.detail}\n${problem}`,

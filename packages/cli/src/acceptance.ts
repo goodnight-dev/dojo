@@ -2,6 +2,7 @@ import { isRecord } from '@goodnight-dev/utils/predicate';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { errorMessage } from './error-message.ts';
 import { isComplete, withoutUndefined } from './fields.ts';
 import type { Kind } from './kata.ts';
 import { allInSequence } from './sequence.ts';
@@ -569,7 +570,7 @@ function parseJsonSafely(raw: string): { error?: string; value: unknown } {
     return { value: JSON.parse(raw) };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       value: undefined,
     };
   }

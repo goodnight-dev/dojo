@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { validateAcceptance } from './acceptance.ts';
+import { errorMessage } from './error-message.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
@@ -215,7 +216,7 @@ function parseOrError(source: string): Frontmatter | string {
   try {
     return parseFrontmatter(source);
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return errorMessage(error);
   }
 }
 

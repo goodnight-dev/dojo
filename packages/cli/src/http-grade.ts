@@ -13,6 +13,7 @@ import {
   gradingEnvironment,
   withEnvironment,
 } from './environment.ts';
+import { errorMessage } from './error-message.ts';
 import type { AttemptReport, CaseResult } from './grade.ts';
 import { cleanUpCase, runnerCommand, stderrTail } from './grade.ts';
 import type { Language } from './kata.ts';
@@ -330,10 +331,6 @@ function isRunning(child: ChildProcessWithoutNullStreams): boolean {
   return child.exitCode === null && child.signalCode === null;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** A body given inline, as text, or as a fixture file; undefined for neither. */
 async function readBody(
   text: string | undefined,
@@ -399,7 +396,7 @@ async function runHttpCase(
   } catch (error) {
     const detail = controller.signal.aborted
       ? `request timed out after ${String(timeoutMs)}ms`
-      : `request failed: ${message(error)}`;
+      : `request failed: ${errorMessage(error)}`;
     return { detail, name, status: 'fail' };
   } finally {
     clearTimeout(timer);

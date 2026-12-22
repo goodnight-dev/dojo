@@ -20,6 +20,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
+import { errorMessage } from './error-message.ts';
 import { allInSequence, inSequence } from './sequence.ts';
 
 /**
@@ -232,7 +233,7 @@ export async function compareTree(
       await readFound(root, ignore),
     );
   } catch (error) {
-    return `could not read the tree: ${message(error)}`;
+    return `could not read the tree: ${errorMessage(error)}`;
   }
   return differences.length === 0
     ? undefined
@@ -818,10 +819,6 @@ function linkDifference(want: WantedNode, got: FoundNode): string | undefined {
   )}`;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** How a declared mode or time differs from the one found. */
 function metaDifference(want: WantedNode, got: FoundNode): string | undefined {
   if (want.mode !== undefined && want.mode !== got.mode) {
@@ -1123,7 +1120,7 @@ async function readManifestFile(
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    errors.push(`${file} is not valid JSON: ${message(error)}`);
+    errors.push(`${file} is not valid JSON: ${errorMessage(error)}`);
     return undefined;
   }
   if (!isRecord(parsed)) {
