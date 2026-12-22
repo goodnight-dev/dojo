@@ -87,7 +87,11 @@ function changed(shownPath: string): string {
 /** The inline tree for a manifest. */
 function inline(manifest: Readonly<Record<string, unknown>>): Tree {
   const errors: string[] = [];
-  const parsed = parseManifest(manifest, 'tree', errors, false);
+  const parsed = parseManifest(
+    manifest,
+    { isMetaAllowed: false, what: 'tree' },
+    errors,
+  );
   expect(errors).toStrictEqual([]);
   return { dir: undefined, manifest: parsed ?? [] };
 }

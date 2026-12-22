@@ -80,6 +80,15 @@ export interface LinkEntry extends EntryBase {
 /** A manifest's entries, in path order. */
 export type Manifest = readonly TreeEntry[];
 
+/**
+ * How a manifest is read: what an error calls it, and whether an entry may set
+ * only the mode or time of a file already there, as beside a fixture directory.
+ */
+export interface ManifestOptions {
+  readonly isMetaAllowed: boolean;
+  readonly what: string;
+}
+
 /** The mode or time of a file that the fixture directory already holds. */
 export interface MetaEntry extends EntryBase {
   readonly kind: 'meta';
@@ -153,6 +162,12 @@ const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
  */
 const CHANGED_CODES = new Set(['EINVAL', 'ELOOP', 'ENOENT', 'ENOTDIR']);
 
+/** The paths a fixture directory holds, and what an error calls its manifest. */
+interface DirectoryListing {
+  readonly found: ReadonlyMap<string, NodeType>;
+  readonly what: string;
+}
+
 /** What an object entry in a manifest declares. */
 interface EntryFields {
   readonly contents: string | undefined;
@@ -161,12 +176,22 @@ interface EntryFields {
   readonly target: string | undefined;
 }
 
+/** An entry's key in its manifest, and how the manifest is read. */
+interface EntryKey extends ManifestOptions {
+  readonly key: string;
+}
+
 /** Where an entry sits, and what it may be. */
 interface EntryPlace {
   readonly entryPath: string;
   readonly isDirectory: boolean;
   readonly isMetaAllowed: boolean;
   readonly label: string;
+}
+
+/** What a link entry declares, its target among it. */
+interface LinkFields extends EntryFields {
+  readonly target: string;
 }
 
 interface Typed {
@@ -212,7 +237,7 @@ export async function checkFixtureTree(
   const manifest = await readManifestFile(fixturesDirectory, name, errors);
   const entries = manifest ?? [];
   for (const entry of entries) {
-    checkAgainstDirectory(entry, found, manifestFile(name), errors);
+    checkAgainstDirectory(entry, { found, what: manifestFile(name) }, errors);
   }
 }
 
@@ -382,14 +407,13 @@ export async function materializeTree(
  */
 export function parseManifest(
   value: Readonly<Record<string, unknown>>,
-  what: string,
+  { isMetaAllowed, what }: ManifestOptions,
   errors: string[],
-  isMetaAllowed: boolean,
 ): Manifest | undefined {
   const entries: TreeEntry[] = [];
   let isValid = true;
   for (const [key, raw] of Object.entries(value)) {
-    const entry = readEntry(key, raw, what, errors, isMetaAllowed);
+    const entry = readEntry(raw, { isMetaAllowed, key, what }, errors);
     if (entry === undefined) {
       isValid = false;
     } else {
@@ -449,7 +473,11 @@ export function readTreeSource(
     return undefined;
   }
   if (isRecord(value)) {
-    const manifest = parseManifest(value, what, errors, false);
+    const manifest = parseManifest(
+      value,
+      { isMetaAllowed: false, what },
+      errors,
+    );
     return manifest === undefined ? undefined : { value: { inline: manifest } };
   }
   errors.push(`${what} must name a fixture directory or map paths to entries`);
@@ -497,8 +525,7 @@ function byteOrder(a: string, b: string): number {
 /** Check that a manifest entry fits the fixture directory beside it. */
 function checkAgainstDirectory(
   entry: TreeEntry,
-  found: ReadonlyMap<string, NodeType>,
-  what: string,
+  { found, what }: DirectoryListing,
   errors: string[],
 ): void {
   const key = entry.kind === 'dir' ? `${entry.path}/` : entry.path;
@@ -715,7 +742,7 @@ function entryFromFields(
     return undefined;
   }
   if (target !== undefined) {
-    return readLinkEntry(target, fields, place, errors);
+    return readLinkEntry({ ...fields, target }, place, errors);
   }
   if (contents !== undefined) {
     return { contents, kind: 'file', path: entryPath, ...declared };
@@ -940,11 +967,9 @@ function parseUtc(text: string): number | undefined {
 }
 
 function readEntry(
-  key: string,
   raw: unknown,
-  what: string,
+  { isMetaAllowed, key, what }: EntryKey,
   errors: string[],
-  isMetaAllowed: boolean,
 ): TreeEntry | undefined {
   if (!isTreePath(key)) {
     errors.push(`${what} has an invalid path ${JSON.stringify(key)}`);
@@ -1082,12 +1107,11 @@ async function readFound(
 
 /** A link entry: it has no mode of its own, and its target stays inside. */
 function readLinkEntry(
-  target: string,
-  fields: EntryFields,
+  { mode, mtime, target }: LinkFields,
   { entryPath, label }: EntryPlace,
   errors: string[],
 ): TreeEntry | undefined {
-  if (fields.mode !== undefined) {
+  if (mode !== undefined) {
     errors.push(`${label} is a link, so it cannot have a "mode"`);
     return undefined;
   }
@@ -1101,7 +1125,7 @@ function readLinkEntry(
     kind: 'symlink',
     path: entryPath,
     target,
-    ...declaredMeta(fields.mode, fields.mtime),
+    ...declaredMeta(mode, mtime),
   };
 }
 
@@ -1132,7 +1156,7 @@ async function readManifestFile(
     errors.push(`${file} must be a JSON object`);
     return undefined;
   }
-  return parseManifest(parsed, file, errors, true);
+  return parseManifest(parsed, { isMetaAllowed: true, what: file }, errors);
 }
 
 /** An entry that only sets the mode or time of a path the fixture has. */
