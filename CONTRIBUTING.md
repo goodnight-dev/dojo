@@ -183,10 +183,29 @@ Dependabot keep:
 
 ## Commits
 
+Every change starts from an issue: open one, or take one that is
+already open, before the work begins. Work on a branch named
+`<type>/<N>-<slug>`, where `<type>` is the Conventional Commits type
+and `<N>` is the issue's number, such as `fix/50-closed-reader`.
+
 Commits follow
-[Conventional Commits](https://www.conventionalcommits.org) and are
-checked by commitlint (for example `feat:`, `fix:`, `docs:`, `ci:`).
-Keep each commit focused.
+[Conventional Commits](https://www.conventionalcommits.org) (for
+example `feat:`, `fix:`, `docs:`, `ci:`), and each one ends with a
+trailer that references its issue, in lowercase:
+
+```text
+refs: #50
+```
+
+The `commit-msg` hook checks both with commitlint, and so does CI's
+`commits` job, for every commit a pull request adds. Dependabot's own
+commits, merges, reverts, and `fixup!` commits are exempt. commitlint
+reads any body line that starts with a word and a colon as a trailer,
+so wrap such a line another way. Keep each commit focused.
+
+A pull request closes its issue: its description says `Closes #50`, or
+`Fixes #50` for a bug, so the issue closes when the pull request
+merges. A commit only references the issue.
 
 ## Submitting changes
 
