@@ -33,7 +33,7 @@ jobs:
       # The Node in mise.toml, and Node 24, the oldest release the engines field
       # in package.json allows, for the step that tests it. Each mise-action
       # step runs the same exact release of mise, which the action checks
-      # against mise's signed release manifest; the four move together.
+      # against mise's signed release manifest; the five move together.
       - name: Install Node
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
@@ -236,3 +236,41 @@ jobs:
           annotations: true
           persona: auditor
           strict-collection: true
+
+  # The messages of the commits a pull request adds, checked with the
+  # commitlint config the commit-msg hook uses, so a commit made without the
+  # hook still needs its issue reference. Only a pull request has a range of
+  # commits to check. On any other event the job is skipped, which a required
+  # check counts as a pass.
+  commits:
+    name: commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read # to check out the repository and its history
+    steps:
+      # The whole history, so that the commits between the base of the pull
+      # request and its head are there to read.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Node
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.10
+          install_args: node
+          cache_key_prefix: mise-commits
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Merges, reverts, fixups, and Dependabot's own commits are exempt
+      # (commitlint.config.js).
+      - name: Lint the commit messages with commitlint
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose

@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- What does this change, and why? Link any related issue. -->
+<!-- What does this change, and why? End with "Closes #N" for the issue it resolves, or "Fixes #N" for a bug. -->
 
 ## Type
 
@@ -16,4 +16,4 @@
 - [ ] Cross-language checks pass where relevant (`ruff`, `mypy`, `perlcritic`, `perltidy`, `actionlint`, `zizmor`)
 - [ ] For a solution: `dojo grade <kata-id>` passes
 - [ ] For a kata: `dojo validate <kata-id>` passes
-- [ ] Commits follow Conventional Commits
+- [ ] Commits follow Conventional Commits, each with a `refs: #N` trailer for its issue

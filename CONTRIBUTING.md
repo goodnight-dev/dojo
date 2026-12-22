@@ -156,7 +156,7 @@ install the same versions locally. A pin moves by hand, and only to a
 release at least three days old, the window the lockfiles and
 Dependabot keep:
 
-- **mise**: the `version` of the four `mise-action` steps in
+- **mise**: the `version` of the five `mise-action` steps in
   `.github/workflows/ci.yml`, which move together. The action checks
   what it downloads against mise's signed release manifest. Match it
   locally with `mise self-update <version>`.
@@ -183,17 +183,37 @@ Dependabot keep:
 
 ## Commits
 
+Every change starts from an issue: open one, or take one that is
+already open, before the work begins. Work on a branch named
+`<type>/<N>-<slug>`, where `<type>` is the Conventional Commits type
+and `<N>` is the issue's number, such as `fix/50-closed-reader`.
+
 Commits follow
-[Conventional Commits](https://www.conventionalcommits.org) and are
-checked by commitlint (for example `feat:`, `fix:`, `docs:`, `ci:`).
-Keep each commit focused.
+[Conventional Commits](https://www.conventionalcommits.org) (for
+example `feat:`, `fix:`, `docs:`, `ci:`), and each one ends with a
+trailer that references its issue, in lowercase:
+
+```text
+refs: #50
+```
+
+The `commit-msg` hook checks both with commitlint, and so does CI's
+`commits` job, for every commit a pull request adds. Dependabot's own
+commits, merges, reverts, and `fixup!` commits are exempt. commitlint
+reads any body line that starts with a word and a colon as a trailer,
+so wrap such a line another way. Keep each commit focused.
+
+A pull request closes its issue: its description says `Closes #50`, or
+`Fixes #50` for a bug, so the issue closes when the pull request
+merges. A commit only references the issue.
 
 ## Submitting changes
 
 Work on a branch and open a pull request against `main`. CI runs a
-lane per language, a grading job, and a check of the workflows (see
-the [README](README.md#continuous-integration)); keep it green. The
-pull request template lists the checks to confirm before you ask for
+lane per language, a grading job, a check of the workflows, and, on a
+pull request, a check of its commit messages (see the
+[README](README.md#continuous-integration)); keep it green. The pull
+request template lists the checks to confirm before you ask for
 review.
 
 Pull requests merge with a merge commit, the only method this
@@ -203,8 +223,9 @@ no bypass:
 
 - Every commit is signed, and GitHub shows it as **Verified** (see
   [Signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)).
-- The five CI jobs, `typescript`, `python`, `perl`, `grade`, and
-  `workflows`, pass on a branch that is up to date with `main`.
+- The six CI jobs, `typescript`, `python`, `perl`, `grade`,
+  `workflows`, and `commits`, pass on a branch that is up to date with
+  `main`.
 - Every review thread is resolved.
 
 GitHub requests a review from the maintainer, the code owner of every
