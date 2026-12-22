@@ -13,8 +13,8 @@ import type { Language } from './kata.ts';
 export function attemptEnvironment(
   language: Language,
   attemptDirectory: string,
-  base: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
+  base: Readonly<NodeJS.ProcessEnv>,
+): Readonly<NodeJS.ProcessEnv> {
   if (language !== 'perl') {
     return base;
   }
@@ -36,8 +36,8 @@ export function attemptEnvironment(
  * dates and times format the same way on every machine.
  */
 export function gradingEnvironment(
-  base: NodeJS.ProcessEnv | undefined,
-): NodeJS.ProcessEnv {
+  base: Readonly<NodeJS.ProcessEnv> | undefined,
+): Readonly<NodeJS.ProcessEnv> {
   return { ...(base ?? process.env), TZ: 'UTC' };
 }
 
@@ -46,9 +46,9 @@ export function gradingEnvironment(
  * null removes it. Returns a new environment and leaves `base` untouched.
  */
 export function withEnvironment(
-  base: NodeJS.ProcessEnv,
+  base: Readonly<NodeJS.ProcessEnv>,
   changes: EnvironmentChanges | undefined,
-): NodeJS.ProcessEnv {
+): Readonly<NodeJS.ProcessEnv> {
   if (changes === undefined) {
     return base;
   }

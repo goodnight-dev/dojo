@@ -72,14 +72,14 @@ export interface EvaluateOptions {
 
 /** The environment a grade starts from, and the default limit for a run. */
 export interface GradeOptions {
-  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly environment?: Readonly<NodeJS.ProcessEnv> | undefined;
   readonly timeoutMs?: number;
 }
 
 /** What every case of one attempt shares. */
 interface CaseContext {
   readonly command: string;
-  readonly env: NodeJS.ProcessEnv;
+  readonly env: Readonly<NodeJS.ProcessEnv>;
   readonly fixturesDirectory: string;
   readonly mode: Mode | undefined;
   readonly solutionPath: string;
@@ -94,7 +94,7 @@ interface Invocation {
   readonly args: readonly string[] | undefined;
   readonly command: string;
   readonly cwd: string;
-  readonly environment: NodeJS.ProcessEnv;
+  readonly environment: Readonly<NodeJS.ProcessEnv>;
   readonly inputPath: string | undefined;
   readonly mode: Mode | undefined;
   readonly solutionPath: string;
@@ -256,7 +256,7 @@ export function resolveCommand(
  */
 export function runnerCommand(
   language: Language,
-  environment?: NodeJS.ProcessEnv,
+  environment?: Readonly<NodeJS.ProcessEnv>,
 ): { readonly command: string; readonly file: string } {
   const runner = RUNNERS[language];
   const pathValue = environment?.['PATH'] ?? process.env['PATH'] ?? '';

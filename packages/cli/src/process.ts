@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 
 export interface RunOptions {
   readonly cwd: string;
-  readonly env?: NodeJS.ProcessEnv | undefined;
+  readonly env?: Readonly<NodeJS.ProcessEnv> | undefined;
   readonly input: Buffer | undefined;
   readonly timeoutMs: number;
 }
@@ -40,7 +40,7 @@ export async function runProcess(
     child.stderr.on('data', (chunk: Buffer) => {
       stderr.push(chunk);
     });
-    child.on('error', (error: Error) => {
+    child.on('error', (error) => {
       clearTimeout(timer);
       resolve({
         code: undefined,

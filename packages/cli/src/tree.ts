@@ -165,7 +165,7 @@ const CHANGED_CODES = new Set(['EINVAL', 'ELOOP', 'ENOENT', 'ENOTDIR']);
 
 /** The paths a fixture directory holds, and what an error calls its manifest. */
 interface DirectoryListing {
-  readonly found: ReadonlyMap<string, NodeType>;
+  readonly found: Readonly<ReadonlyMap<string, NodeType>>;
   readonly what: string;
 }
 
@@ -204,9 +204,9 @@ interface Stack<T> {
 }
 
 interface Typed {
-  isDirectory: () => boolean;
-  isFile: () => boolean;
-  isSymbolicLink: () => boolean;
+  readonly isDirectory: () => boolean;
+  readonly isFile: () => boolean;
+  readonly isSymbolicLink: () => boolean;
 }
 
 /**
@@ -306,8 +306,8 @@ export function describeTreeDifferences(
  * the paths below it.
  */
 export function diffTrees(
-  expected: ReadonlyMap<string, WantedNode>,
-  found: ReadonlyMap<string, FoundNode>,
+  expected: Readonly<ReadonlyMap<string, WantedNode>>,
+  found: Readonly<ReadonlyMap<string, FoundNode>>,
 ): TreeDifference[] {
   const paths = [...new Set([...expected.keys(), ...found.keys()])].toSorted(
     byteOrder,

@@ -230,7 +230,7 @@ interface Run {
 }
 
 interface SpecRead {
-  readonly errors: string[];
+  readonly errors: readonly string[];
   readonly spec: Readonly<Record<string, unknown>> | undefined;
 }
 
@@ -248,10 +248,11 @@ interface TreeExpectation {
 export async function loadAcceptance(
   kataDirectory: string,
 ): Promise<AcceptanceResult> {
-  const { errors, spec } = await readSpec(kataDirectory);
+  const { errors: readErrors, spec } = await readSpec(kataDirectory);
   if (spec === undefined) {
-    return { acceptance: undefined, errors };
+    return { acceptance: undefined, errors: readErrors };
   }
+  const errors = [...readErrors];
 
   const hasOnlyKnownKeys = hasOnlyKeys(
     spec,
@@ -319,10 +320,11 @@ export async function loadAcceptanceByKind(
 export async function loadHttpAcceptance(
   kataDirectory: string,
 ): Promise<HttpAcceptanceResult> {
-  const { errors, spec } = await readSpec(kataDirectory);
+  const { errors: readErrors, spec } = await readSpec(kataDirectory);
   if (spec === undefined) {
-    return { acceptance: undefined, errors };
+    return { acceptance: undefined, errors: readErrors };
   }
+  const errors = [...readErrors];
 
   const hasOnlyKnownKeys = hasOnlyKeys(
     spec,
@@ -473,7 +475,7 @@ async function checkHttpFixtures(
 
 async function checkTrees(
   kataDirectory: string,
-  trees: ReadonlySet<string>,
+  trees: Readonly<ReadonlySet<string>>,
   errors: ErrorList,
 ): Promise<void> {
   await allInSequence(trees, async (name) => {

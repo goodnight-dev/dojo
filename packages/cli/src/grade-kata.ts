@@ -15,7 +15,7 @@ import { allInSequence } from './sequence.ts';
 export interface GradeKataOptions {
   /** The directory the attempts are in: the mat directory unless given. */
   readonly attemptsRoot?: string;
-  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly environment?: Readonly<NodeJS.ProcessEnv> | undefined;
   /** The languages to grade; every language the kata has when empty. */
   readonly requested: readonly string[];
   /** Whether to note each language with no attempt. */
@@ -33,7 +33,7 @@ export interface GradeSummary {
 export async function gradeAttemptByKind(
   attempt: Attempt,
   acceptance: LoadedAcceptance,
-  environment: NodeJS.ProcessEnv | undefined,
+  environment: Readonly<NodeJS.ProcessEnv> | undefined,
 ): Promise<AttemptReport> {
   if (acceptance.kind === 'http') {
     return await gradeHttpAttempt(attempt, acceptance.spec, {

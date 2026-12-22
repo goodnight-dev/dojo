@@ -36,7 +36,7 @@ const MAX_CAPTURE_BYTES = 65_536;
 const DEFAULT_STATUS = 200;
 
 export interface HttpGradeOptions {
-  readonly env?: NodeJS.ProcessEnv;
+  readonly env?: Readonly<NodeJS.ProcessEnv>;
   readonly readyTimeoutMs?: number;
   readonly requestTimeoutMs?: number;
 }
@@ -136,7 +136,7 @@ export async function gradeHttpAttempt(
       hasExited = true;
       resolve();
     });
-    child.once('error', (error: Error) => {
+    child.once('error', (error) => {
       hasExited = true;
       spawnError = error.message;
       resolve();
@@ -431,7 +431,7 @@ async function runHttpCase(
 /** Stop the server: SIGTERM, a short grace period, then SIGKILL if needed. */
 async function shutdown(
   child: ChildProcessWithoutNullStreams,
-  exit: Promise<void>,
+  exit: Readonly<Promise<void>>,
 ): Promise<void> {
   if (!isRunning(child)) {
     return;
