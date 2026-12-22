@@ -178,9 +178,11 @@ stick. It completes the kata-id argument of `grade`, `show`,
 
 ## Continuous integration
 
-GitHub Actions runs five jobs in parallel on every push and pull
-request. One per language and a grading job run on the runtimes pinned
-in `mise.toml` and `mise.lock`; the fifth checks the workflow files:
+GitHub Actions runs six jobs in parallel on every pull request, and
+the first five on every push to `main` as well. One per language and a
+grading job run on the runtimes pinned in `mise.toml` and `mise.lock`;
+the fifth checks the workflow files, and the sixth the commit
+messages:
 
 - **typescript** installs the workspace, then runs Prettier, ESLint,
   tsc, Vitest with its coverage gate, the tests again on Node 24 (the
@@ -195,11 +197,14 @@ in `mise.toml` and `mise.lock`; the fifth checks the workflow files:
   actionlint, which also runs shellcheck on the scripts in `run`
   steps, and with zizmor at its strictest persona, which looks for
   security problems.
+- **commits** runs commitlint over every commit a pull request adds,
+  with the config the `commit-msg` hook uses, so each commit needs its
+  `refs: #N` trailer even when it was made without the hook.
 
-The language jobs hold the same bar as the pre-commit hooks, so a
-clean local commit is a clean CI run. The workflows check has no hook;
-[CONTRIBUTING](CONTRIBUTING.md#style-and-checks) gives the commands
-that run it by hand.
+The language jobs and the commits check hold the same bar as the git
+hooks, so a clean local commit is a clean CI run. The workflows check
+has no hook; [CONTRIBUTING](CONTRIBUTING.md#style-and-checks) gives
+the commands that run it by hand.
 
 ## Status
 

@@ -156,7 +156,7 @@ install the same versions locally. A pin moves by hand, and only to a
 release at least three days old, the window the lockfiles and
 Dependabot keep:
 
-- **mise**: the `version` of the four `mise-action` steps in
+- **mise**: the `version` of the five `mise-action` steps in
   `.github/workflows/ci.yml`, which move together. The action checks
   what it downloads against mise's signed release manifest. Match it
   locally with `mise self-update <version>`.
@@ -191,9 +191,10 @@ Keep each commit focused.
 ## Submitting changes
 
 Work on a branch and open a pull request against `main`. CI runs a
-lane per language, a grading job, and a check of the workflows (see
-the [README](README.md#continuous-integration)); keep it green. The
-pull request template lists the checks to confirm before you ask for
+lane per language, a grading job, a check of the workflows, and, on a
+pull request, a check of its commit messages (see the
+[README](README.md#continuous-integration)); keep it green. The pull
+request template lists the checks to confirm before you ask for
 review.
 
 Pull requests merge with a merge commit, the only method this
@@ -203,8 +204,9 @@ no bypass:
 
 - Every commit is signed, and GitHub shows it as **Verified** (see
   [Signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)).
-- The five CI jobs, `typescript`, `python`, `perl`, `grade`, and
-  `workflows`, pass on a branch that is up to date with `main`.
+- The six CI jobs, `typescript`, `python`, `perl`, `grade`,
+  `workflows`, and `commits`, pass on a branch that is up to date with
+  `main`.
 - Every review thread is resolved.
 
 GitHub requests a review from the maintainer, the code owner of every
