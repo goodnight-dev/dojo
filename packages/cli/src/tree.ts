@@ -134,8 +134,8 @@ interface Optional<T> {
 }
 
 const ENTRY_KEYS = new Set(['contents', 'mode', 'mtime', 'symlink']);
-const MODE_PATTERN = /^[0-7]{3}$/u;
-const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
+const MODE_PATTERN = /^[0-7]{3}$/v;
+const MTIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/v;
 const CHANGES = ['missing', 'extra', 'changed'] as const;
 const CHANGE_WIDTH = Math.max(...CHANGES.map((change) => change.length));
 const TYPE_NAMES: Readonly<Record<NodeType, string>> = {
@@ -732,7 +732,7 @@ function firstDifference(a: Buffer, b: Buffer): number {
 function formatUtc(seconds: number): string {
   return new Date(seconds * MS_PER_SECOND)
     .toISOString()
-    .replace(/\.\d+Z$/u, 'Z');
+    .replace(/\.\d+Z$/v, 'Z');
 }
 
 /** Reject a path declared twice, or a path inside one that is not a directory. */
@@ -1243,10 +1243,10 @@ function segmentPattern(segment: string): RegExp {
     } else if (char === '?') {
       source += '.';
     } else {
-      source += char.replace(/[$()*+./?[\\\]^{|}]/gu, '\\$&');
+      source += char.replace(/[$\(\)*+.\/?\[\\\]^\{\|\}]/gv, '\\$&');
     }
   }
-  return new RegExp(`^${source}$`, 'su');
+  return new RegExp(`^${source}$`, 'sv');
 }
 
 function shown(entryPath: string, type: NodeType): string {

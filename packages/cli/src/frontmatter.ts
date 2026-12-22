@@ -53,7 +53,7 @@ export function parseFrontmatter(source: string): Frontmatter {
   const body = lines
     .slice(end + 1)
     .join('\n')
-    .replace(/^\n+/u, '');
+    .replace(/^\n+/v, '');
   return { body, data };
 }
 
@@ -92,7 +92,7 @@ function splitLine(
   if (raw.trim() === '') {
     return undefined;
   }
-  const match = /^(?<key>[A-Za-z][\w-]*):(?<value>.*)$/u.exec(raw);
+  const match = /^(?<key>[A-Za-z][\w\-]*):(?<value>.*)$/v.exec(raw);
   if (match === null) {
     throw new FrontmatterError('expected "key: value"', lineNumber);
   }

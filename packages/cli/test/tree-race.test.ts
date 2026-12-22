@@ -214,6 +214,6 @@ describe('compareTree while the tree changes', () => {
     await chmod(places.file, NO_ACCESS);
     expect(
       await compareTree(places.tree, inline({ 'a.txt': 'alpha\n' })),
-    ).toMatch(/^could not read the tree: EACCES: /u);
+    ).toMatch(/^could not read the tree: EACCES: /v);
   });
 });
