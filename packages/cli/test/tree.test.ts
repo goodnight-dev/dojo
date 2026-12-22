@@ -13,7 +13,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import { allInSequence } from '../src/sequence.ts';
 import type { Tree } from '../src/tree.ts';
@@ -358,10 +358,7 @@ describe('trees on disk', () => {
         '"tree"',
         errors,
       )?.value;
-      expect(source).toBeDefined();
-      if (source === undefined) {
-        return;
-      }
+      assert(source !== undefined, 'expected the inline tree to be read');
       const destination = await caseDirectory();
       await materializeTree(await loadTree(root, source), destination);
       await expect(
