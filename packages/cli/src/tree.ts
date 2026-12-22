@@ -863,12 +863,14 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   // Times first: setting a mode never changes a time, and a directory whose
   // new mode shuts out its owner would block the paths below it.
   await Promise.all(
-    paths.map(([entryPath, type]) => {
+    paths.map(async ([entryPath, type]) => {
       const seconds = declared.get(entryPath)?.mtime ?? DEFAULT_MTIME;
       const full = path.join(root, entryPath);
-      return type === 'symlink'
-        ? lutimes(full, seconds, seconds)
-        : utimes(full, seconds, seconds);
+      if (type === 'symlink') {
+        await lutimes(full, seconds, seconds);
+      } else {
+        await utimes(full, seconds, seconds);
+      }
     }),
   );
   await utimes(root, DEFAULT_MTIME, DEFAULT_MTIME);

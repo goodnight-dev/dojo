@@ -232,20 +232,22 @@ export async function loadAcceptanceByKind(
   kind: Kind,
 ): Promise<LoadedAcceptanceResult> {
   if (kind === 'http') {
-    const { acceptance, errors } = await loadHttpAcceptance(kataDirectory);
+    const http = await loadHttpAcceptance(kataDirectory);
     return {
       acceptance:
-        acceptance === undefined ? undefined : { kind, spec: acceptance },
-      errors,
+        http.acceptance === undefined
+          ? undefined
+          : { kind, spec: http.acceptance },
+      errors: http.errors,
     };
   }
-  const { acceptance, errors } = await loadAcceptance(kataDirectory);
+  const stdio = await loadAcceptance(kataDirectory);
   return {
     acceptance:
-      acceptance === undefined
+      stdio.acceptance === undefined
         ? undefined
-        : { kind: 'stdio', spec: acceptance },
-    errors,
+        : { kind: 'stdio', spec: stdio.acceptance },
+    errors: stdio.errors,
   };
 }
 
