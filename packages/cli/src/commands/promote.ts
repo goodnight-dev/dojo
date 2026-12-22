@@ -78,8 +78,9 @@ export async function promote(argv: readonly string[]): Promise<number> {
     isForced: values.force ?? false,
     root,
   };
-  const outcomes = await allInSequence(selection.languages, (language) =>
-    promoteLanguage(run, language),
+  const outcomes = await allInSequence(
+    selection.languages,
+    async (language) => await promoteLanguage(run, language),
   );
   const failed = outcomes.filter((outcome) => outcome === 'failed').length;
   const promoted = outcomes.filter((outcome) => outcome === 'promoted').length;

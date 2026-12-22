@@ -16,12 +16,12 @@ export interface RunOutcome {
 }
 
 /** Spawn a process, capture stdout/stderr, and resolve with the outcome. */
-export function runProcess(
+export async function runProcess(
   command: string,
   commandArguments: readonly string[],
   options: RunOptions,
 ): Promise<RunOutcome> {
-  return new Promise<RunOutcome>((resolve) => {
+  return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(command, [...commandArguments], {
       cwd: options.cwd,
       env: options.env,

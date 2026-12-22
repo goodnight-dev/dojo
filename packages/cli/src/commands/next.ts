@@ -52,16 +52,18 @@ export async function next(argv: readonly string[]): Promise<number> {
       out('Every kata is already started.\n');
       return 0;
     }
-    return scaffold(byId, target, root);
+    return await scaffold(byId, target, root);
   }
 
   const cache = openCache(root);
   // Resolve the mise toolchain lazily: a full cache hit never grades, so it
   // never needs to shell out to mise.
   let environmentPromise: Promise<NodeJS.ProcessEnv | undefined> | undefined;
-  const resolveEnvironment = (): Promise<NodeJS.ProcessEnv | undefined> => {
+  const resolveEnvironment = async (): Promise<
+    NodeJS.ProcessEnv | undefined
+  > => {
     environmentPromise ??= miseEnvironment(root);
-    return environmentPromise;
+    return await environmentPromise;
   };
   const doesPass = async (id: string): Promise<boolean> => {
     const hit = cache.lookup(id);
@@ -93,7 +95,7 @@ export async function next(argv: readonly string[]): Promise<number> {
     out(`  or move on: dojo next --skip\n`);
     return 0;
   }
-  return scaffold(byId, outcome.id, root);
+  return await scaffold(byId, outcome.id, root);
 }
 
 async function scaffold(

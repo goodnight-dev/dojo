@@ -196,8 +196,10 @@ export async function gradeAttempt(
     solutionPath: path.join(solutionDirectory, file),
     timeoutMs,
   };
-  const cases = await allInSequence(acceptance.cases, (testCase) =>
-    gradeCase(testCase, testCase.tree ?? acceptance.tree, context),
+  const cases = await allInSequence(
+    acceptance.cases,
+    async (testCase) =>
+      await gradeCase(testCase, testCase.tree ?? acceptance.tree, context),
   );
   return { cases, language };
 }
@@ -323,7 +325,7 @@ async function gradeCase(
     await removeTreeQuietly(cwd);
     throw error;
   }
-  return cleanUpCase(result, cwd);
+  return await cleanUpCase(result, cwd);
 }
 
 function isExecutableFile(filePath: string): boolean {
@@ -355,7 +357,7 @@ async function runCase(
     await materializeTree(await loadTree(context.fixturesDirectory, tree), cwd);
   }
   if (testCase.steps === undefined) {
-    return runStep(name, testCase, cwd, context.env, context);
+    return await runStep(name, testCase, cwd, context.env, context);
   }
   const caseEnvironment = withEnvironment(context.env, testCase.env);
   // The steps share one directory, so each runs after the one before it, and
@@ -407,7 +409,7 @@ async function runInvocation(
       input = await readFile(inputPath);
     }
   }
-  return runProcess(command, commandArguments, {
+  return await runProcess(command, commandArguments, {
     cwd,
     env: environment,
     input,

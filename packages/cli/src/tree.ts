@@ -365,7 +365,9 @@ export async function materializeTree(
     await copyDirectory(tree.dir, destination);
   }
   await Promise.all(
-    tree.manifest.map((entry) => createEntry(destination, entry)),
+    tree.manifest.map(async (entry) => {
+      await createEntry(destination, entry);
+    }),
   );
   await normalize(destination, tree.manifest);
 }
@@ -564,8 +566,9 @@ async function clearDirectory(
 async function clearTree(root: string): Promise<void> {
   const pending = [root];
   // Each directory's subdirectories join the stack before the next is taken.
-  const cleared = inSequence(drain(pending), (directory) =>
-    clearDirectory(root, directory),
+  const cleared = inSequence(
+    drain(pending),
+    async (directory) => await clearDirectory(root, directory),
   );
   for await (const subdirectories of cleared) {
     pending.push(...subdirectories);

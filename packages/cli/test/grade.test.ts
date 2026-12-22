@@ -364,9 +364,9 @@ describe('gradeAttempt case options (typescript)', () => {
       'utf8',
     );
     await Promise.all(
-      Object.entries(fixtures).map(([name, contents]) =>
-        writeFile(path.join(fixturesDirectory, name), contents, 'utf8'),
-      ),
+      Object.entries(fixtures).map(async ([name, contents]) => {
+        await writeFile(path.join(fixturesDirectory, name), contents, 'utf8');
+      }),
     );
     return { fixturesDirectory, solutionDirectory };
   }

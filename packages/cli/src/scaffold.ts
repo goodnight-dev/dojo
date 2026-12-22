@@ -109,13 +109,13 @@ export async function scaffoldKata(
       }
       await mkdir(entry.directory, { recursive: true });
       await Promise.all(
-        scaffoldFiles(context, language, options).map((file) =>
-          writeFile(
+        scaffoldFiles(context, language, options).map(async (file) => {
+          await writeFile(
             path.join(entry.directory, file.name),
             file.contents,
             'utf8',
-          ),
-        ),
+          );
+        }),
       );
       return { entry, isCreated: true };
     }),

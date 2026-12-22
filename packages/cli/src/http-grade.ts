@@ -124,13 +124,15 @@ export async function gradeHttpAttempt(
   try {
     const isReady = await didBecomeReady(port, readyTimeoutMs, () => hasExited);
     cases = isReady
-      ? await allInSequence(acceptance.cases, (testCase) =>
-          runHttpCase(
-            port,
-            testCase,
-            { cwd, fixturesDirectory },
-            testCase.timeoutMs ?? requestTimeoutMs,
-          ),
+      ? await allInSequence(
+          acceptance.cases,
+          async (testCase) =>
+            await runHttpCase(
+              port,
+              testCase,
+              { cwd, fixturesDirectory },
+              testCase.timeoutMs ?? requestTimeoutMs,
+            ),
         )
       : allFail(
           language,
@@ -162,8 +164,8 @@ function allFail(
 }
 
 /** Allocate a free TCP port by binding to 0 on loopback and releasing it. */
-function allocatePort(): Promise<number> {
-  return new Promise<number>((resolve, reject) => {
+async function allocatePort(): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
     const server = createServer();
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
@@ -245,13 +247,13 @@ async function cleanUpServer(
  * Poll a TCP connect to the port until it succeeds or the deadline passes.
  * Resolves false early if the child has already exited.
  */
-function didBecomeReady(
+async function didBecomeReady(
   port: number,
   timeoutMs: number,
   hasExited: () => boolean,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
-  return new Promise<boolean>((resolve) => {
+  return await new Promise<boolean>((resolve) => {
     const attempt = (): void => {
       if (hasExited()) {
         resolve(false);
@@ -342,7 +344,7 @@ async function readBody(
   }
   return fixture === undefined
     ? undefined
-    : readFile(path.join(fixturesDirectory, fixture));
+    : await readFile(path.join(fixturesDirectory, fixture));
 }
 
 /**
