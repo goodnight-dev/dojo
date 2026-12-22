@@ -71,6 +71,9 @@ const { raced, races } = vi.hoisted(() => {
   };
 });
 
+/* eslint-disable-next-line vitest/prefer-import-in-mock -- The typed form
+   asks each stand-in to match the module's own type, and the one `raced`
+   makes for `lstat` takes only the last of its three overloads. */
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FileSystem>();
   return { ...actual, lstat: raced(actual.lstat), open: raced(actual.open) };
@@ -85,7 +88,7 @@ function changed(shownPath: string): string {
 function inline(manifest: Readonly<Record<string, unknown>>): Tree {
   const errors: string[] = [];
   const parsed = parseManifest(manifest, 'tree', errors, false);
-  expect(errors).toEqual([]);
+  expect(errors).toStrictEqual([]);
   return { dir: undefined, manifest: parsed ?? [] };
 }
 
@@ -155,9 +158,9 @@ describe('compareTree while the tree changes', () => {
     });
     // The expected file holds what the link points to, so a grader that
     // followed the link would pass the case.
-    expect(
-      await compareTree(places.tree, inline({ 'a.txt': 'secret\n' })),
-    ).toBe(changed('a.txt'));
+    await expect(
+      compareTree(places.tree, inline({ 'a.txt': 'secret\n' })),
+    ).resolves.toBe(changed('a.txt'));
   });
 
   it('reports a file replaced after it was opened with the bytes, mode, and time it had', async () => {
@@ -174,16 +177,16 @@ describe('compareTree while the tree changes', () => {
     raceOn(file, 'after', () => {
       renameSync(replacement, file);
     });
-    expect(
-      await compareTree(
+    await expect(
+      compareTree(
         tree,
         inline({
           'a.txt': { contents: 'original\n', mode: '600', mtime: original },
         }),
       ),
-    ).toBeUndefined();
+    ).resolves.toBeUndefined();
     // The file the grader opened was replaced while it read it.
-    expect(await readFile(file, 'utf8')).toBe('replacement\n');
+    await expect(readFile(file, 'utf8')).resolves.toBe('replacement\n');
   });
 
   it('fails a directory replaced by a file before it is read', async () => {
@@ -193,7 +196,7 @@ describe('compareTree while the tree changes', () => {
       rmSync(directory, { recursive: true });
       writeFileSync(directory, 'a file now\n');
     });
-    expect(await compareTree(places.tree, inline({ 'd/': {} }))).toBe(
+    await expect(compareTree(places.tree, inline({ 'd/': {} }))).resolves.toBe(
       changed('d/'),
     );
   });
@@ -205,16 +208,16 @@ describe('compareTree while the tree changes', () => {
       rmSync(link);
       writeFileSync(link, 'a file now\n');
     });
-    expect(
-      await compareTree(places.tree, inline({ link: { symlink: 'a.txt' } })),
-    ).toBe(changed('link'));
+    await expect(
+      compareTree(places.tree, inline({ link: { symlink: 'a.txt' } })),
+    ).resolves.toBe(changed('link'));
   });
 
   it('reports a file it may not read with its own error, not as a change', async () => {
     await writeFile(places.file, 'alpha\n');
     await chmod(places.file, NO_ACCESS);
-    expect(
-      await compareTree(places.tree, inline({ 'a.txt': 'alpha\n' })),
-    ).toMatch(/^could not read the tree: EACCES: /v);
+    await expect(
+      compareTree(places.tree, inline({ 'a.txt': 'alpha\n' })),
+    ).resolves.toMatch(/^could not read the tree: EACCES: /v);
   });
 });

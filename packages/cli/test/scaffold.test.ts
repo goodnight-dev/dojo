@@ -39,11 +39,14 @@ function names(language: Language): readonly string[] {
 
 describe('resolveLanguages', () => {
   it('defaults to every declared language when none are requested', () => {
-    expect(resolveLanguages(ALL, [])).toEqual({ languages: ALL, ok: true });
+    expect(resolveLanguages(ALL, [])).toStrictEqual({
+      languages: ALL,
+      ok: true,
+    });
   });
 
   it('keeps a requested subset in the kata order', () => {
-    expect(resolveLanguages(ALL, ['perl', 'typescript'])).toEqual({
+    expect(resolveLanguages(ALL, ['perl', 'typescript'])).toStrictEqual({
       languages: ['typescript', 'perl'],
       ok: true,
     });
@@ -64,13 +67,13 @@ describe('resolveLanguages', () => {
 
 describe('scaffoldFiles', () => {
   it('emits a manifest and an entrypoint per language', () => {
-    expect(names('typescript')).toEqual([
+    expect(names('typescript')).toStrictEqual([
       'package.json',
       'tsconfig.json',
       'solution.ts',
     ]);
-    expect(names('python')).toEqual(['pyproject.toml', 'solution.py']);
-    expect(names('perl')).toEqual(['cpanfile', 'solution.pl']);
+    expect(names('python')).toStrictEqual(['pyproject.toml', 'solution.py']);
+    expect(names('perl')).toStrictEqual(['cpanfile', 'solution.pl']);
   });
 
   it('derives a valid package name and embeds the kata id', () => {
@@ -121,15 +124,13 @@ describe('scaffoldFiles (http)', () => {
   it('keeps the same file names as the stdio kind', () => {
     expect(
       scaffoldFiles(HTTP_CONTEXT, 'typescript').map((f) => f.name),
-    ).toEqual(['package.json', 'tsconfig.json', 'solution.ts']);
-    expect(scaffoldFiles(HTTP_CONTEXT, 'python').map((f) => f.name)).toEqual([
-      'pyproject.toml',
-      'solution.py',
-    ]);
-    expect(scaffoldFiles(HTTP_CONTEXT, 'perl').map((f) => f.name)).toEqual([
-      'cpanfile',
-      'solution.pl',
-    ]);
+    ).toStrictEqual(['package.json', 'tsconfig.json', 'solution.ts']);
+    expect(
+      scaffoldFiles(HTTP_CONTEXT, 'python').map((f) => f.name),
+    ).toStrictEqual(['pyproject.toml', 'solution.py']);
+    expect(
+      scaffoldFiles(HTTP_CONTEXT, 'perl').map((f) => f.name),
+    ).toStrictEqual(['cpanfile', 'solution.pl']);
   });
 
   it('scaffolds a node:http server bound to $PORT for typescript', () => {
@@ -204,7 +205,7 @@ describe('scaffoldFiles (bare)', () => {
           scaffoldFiles(context, language, { bare: isBare }).filter(
             (file) => !file.name.startsWith('solution.'),
           );
-        expect(manifests(true)).toEqual(manifests(false));
+        expect(manifests(true)).toStrictEqual(manifests(false));
       }
     }
   });
@@ -223,8 +224,8 @@ describe('scaffoldKata', () => {
 
   it('creates each language directory with its files', async () => {
     const result = await scaffoldKata(CONTEXT, ALL, destination);
-    expect(result.created.map((entry) => entry.language)).toEqual(ALL);
-    expect(result.skipped).toEqual([]);
+    expect(result.created.map((entry) => entry.language)).toStrictEqual(ALL);
+    expect(result.skipped).toStrictEqual([]);
     const solution = await readFile(
       path.join(destination, 'perl', 'solution.pl'),
       'utf8',
@@ -261,8 +262,10 @@ describe('scaffoldKata', () => {
       ['typescript', 'python'],
       destination,
     );
-    expect(result.created.map((entry) => entry.language)).toEqual(['python']);
-    expect(result.skipped.map((entry) => entry.language)).toEqual([
+    expect(result.created.map((entry) => entry.language)).toStrictEqual([
+      'python',
+    ]);
+    expect(result.skipped.map((entry) => entry.language)).toStrictEqual([
       'typescript',
     ]);
 

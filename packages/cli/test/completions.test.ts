@@ -24,6 +24,6 @@ describe('completionScript', () => {
   });
 
   it('lists the shells it supports', () => {
-    expect([...COMPLETION_SHELLS]).toEqual(['zsh', 'bash']);
+    expect([...COMPLETION_SHELLS]).toStrictEqual(['zsh', 'bash']);
   });
 });

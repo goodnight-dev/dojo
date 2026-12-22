@@ -20,7 +20,7 @@ describe('buildTasks', () => {
   const empty: Targets = { perlFiles: [], pyFiles: [], tsProjects: [] };
 
   it('lint runs just eslint and ruff when there are no typed sources', () => {
-    expect(buildTasks('lint', empty).map((task) => task.label)).toEqual([
+    expect(buildTasks('lint', empty).map((task) => task.label)).toStrictEqual([
       'eslint',
       'ruff check',
     ]);
@@ -31,7 +31,7 @@ describe('buildTasks', () => {
       (task) => task.label === 'eslint',
     );
     expect(eslint?.command).toBe('pnpm');
-    expect(eslint?.args).toEqual([
+    expect(eslint?.args).toStrictEqual([
       'exec',
       'eslint',
       '--max-warnings',
@@ -52,7 +52,7 @@ describe('buildTasks', () => {
 
     const tsc = tasks.find((task) => task.label.startsWith('tsc'));
     expect(tsc?.command).toBe('pnpm');
-    expect(tsc?.args).toEqual(
+    expect(tsc?.args).toStrictEqual(
       expect.arrayContaining(['--noEmit', '--project']),
     );
 
@@ -74,7 +74,7 @@ describe('buildTasks', () => {
 
   it('format runs the writing formatters', () => {
     const tasks = buildTasks('format', { ...empty, perlFiles: ['a.pl'] });
-    expect(tasks.map((task) => task.label)).toEqual([
+    expect(tasks.map((task) => task.label)).toStrictEqual([
       'prettier',
       'ruff format',
       'perltidy',
@@ -141,7 +141,7 @@ describe('findTargets', () => {
       writeSources(path.join(root, '.claude', 'worktrees', 'x'));
       writeSources(path.join(root, '.planning'));
       writeSources(path.join(root, '.tmp'));
-      expect(await findTargets(root)).toEqual({
+      await expect(findTargets(root)).resolves.toStrictEqual({
         perlFiles: ['mat/solution.pl'],
         pyFiles: ['mat/solution.py'],
         tsProjects: ['mat/tsconfig.json'],

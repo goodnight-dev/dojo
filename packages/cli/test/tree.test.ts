@@ -13,7 +13,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 
 import { allInSequence } from '../src/sequence.ts';
 import type { Tree } from '../src/tree.ts';
@@ -51,10 +51,10 @@ function utc(text: string): number {
 describe('readTreeSource', () => {
   it('names a fixture directory', () => {
     const errors: string[] = [];
-    expect(readTreeSource('trees/root', '"tree"', errors)).toEqual({
+    expect(readTreeSource('trees/root', '"tree"', errors)).toStrictEqual({
       value: { fixture: 'trees/root' },
     });
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it.each(['', '../root', '/root', 'root/', 'a//b', './root'])(
@@ -62,7 +62,7 @@ describe('readTreeSource', () => {
     (name) => {
       const errors: string[] = [];
       expect(readTreeSource(name, '"tree"', errors)).toBeUndefined();
-      expect(errors).toEqual([
+      expect(errors).toStrictEqual([
         '"tree" must name a directory under fixtures/, such as "root"',
       ]);
     },
@@ -71,7 +71,7 @@ describe('readTreeSource', () => {
   it('rejects a value that is neither a name nor a manifest', () => {
     const errors: string[] = [];
     expect(readTreeSource(['a'], '"tree"', errors)).toBeUndefined();
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       '"tree" must name a fixture directory or map paths to entries',
     ]);
   });
@@ -89,8 +89,8 @@ describe('readTreeSource', () => {
       '"tree"',
       errors,
     );
-    expect(errors).toEqual([]);
-    expect(parsed).toEqual({
+    expect(errors).toStrictEqual([]);
+    expect(parsed).toStrictEqual({
       value: {
         inline: [
           {
@@ -152,7 +152,7 @@ describe('parseManifest', () => {
       'a/up': { symlink: '..' },
     };
     const manifest = parseManifest(links, 'tree', errors, false);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(manifest).toHaveLength(Object.keys(links).length);
   });
 
@@ -165,7 +165,7 @@ describe('parseManifest', () => {
         errors,
         true,
       ),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'meta',
         mode: 0o600,
@@ -173,7 +173,7 @@ describe('parseManifest', () => {
         path: 'old.txt',
       },
     ]);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it('rejects a metadata entry that sets nothing', () => {
@@ -181,7 +181,7 @@ describe('parseManifest', () => {
     expect(
       parseManifest({ 'old.txt': {} }, 'root.meta.json', errors, true),
     ).toBeUndefined();
-    expect(errors).toEqual([
+    expect(errors).toStrictEqual([
       'root.meta.json "old.txt" sets nothing; give it a "mode" or an "mtime"',
     ]);
   });
@@ -190,13 +190,15 @@ describe('parseManifest', () => {
 describe('readIgnore', () => {
   it('takes a pattern or a list of them', () => {
     const errors: string[] = [];
-    expect(readIgnore('*.log', '"ignore"', errors)).toEqual({
+    expect(readIgnore('*.log', '"ignore"', errors)).toStrictEqual({
       value: ['*.log'],
     });
-    expect(readIgnore(['.cache', '**/*.tmp'], '"ignore"', errors)).toEqual({
+    expect(
+      readIgnore(['.cache', '**/*.tmp'], '"ignore"', errors),
+    ).toStrictEqual({
       value: ['.cache', '**/*.tmp'],
     });
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it.each([[[]], [['/abs']], [['dir/']], [['../up']], [NOT_A_LIST]])(
@@ -204,7 +206,7 @@ describe('readIgnore', () => {
     (value) => {
       const errors: string[] = [];
       expect(readIgnore(value, '"ignore"', errors)).toBeUndefined();
-      expect(errors).toEqual([
+      expect(errors).toStrictEqual([
         '"ignore" must be a glob pattern or a list of them, such as "**/*.log"',
       ]);
     },
@@ -245,7 +247,7 @@ async function check(fixturesDirectory: string): Promise<string[]> {
 function inline(manifest: Readonly<Record<string, unknown>>): Tree {
   const errors: string[] = [];
   const parsed = parseManifest(manifest, 'tree', errors, false);
-  expect(errors).toEqual([]);
+  expect(errors).toStrictEqual([]);
   return { dir: undefined, manifest: parsed ?? [] };
 }
 
@@ -316,13 +318,15 @@ describe('trees on disk', () => {
         destination,
       );
 
-      expect(await readFile(path.join(destination, 'a.txt'), 'utf8')).toBe(
-        'alpha\n',
+      await expect(
+        readFile(path.join(destination, 'a.txt'), 'utf8'),
+      ).resolves.toBe('alpha\n');
+      await expect(
+        readFile(path.join(destination, 'dist/out.txt'), 'utf8'),
+      ).resolves.toBe('built\n');
+      await expect(readlink(path.join(destination, 'link.txt'))).resolves.toBe(
+        'a.txt',
       );
-      expect(
-        await readFile(path.join(destination, 'dist/out.txt'), 'utf8'),
-      ).toBe('built\n');
-      expect(await readlink(path.join(destination, 'link.txt'))).toBe('a.txt');
       const empty = await stat(path.join(destination, 'empty'));
       expect(empty.isDirectory()).toBe(true);
 
@@ -330,21 +334,21 @@ describe('trees on disk', () => {
         const stats = await lstat(path.join(destination, entryPath));
         return stats.mode & PERMISSION_BITS;
       };
-      expect(await mode('a.txt')).toBe(FILE_MODE);
-      expect(await mode('docs')).toBe(DIRECTORY_MODE);
-      expect(await mode('empty')).toBe(DIRECTORY_MODE);
-      expect(await mode('run.sh')).toBe(EXECUTABLE_MODE);
+      await expect(mode('a.txt')).resolves.toBe(FILE_MODE);
+      await expect(mode('docs')).resolves.toBe(DIRECTORY_MODE);
+      await expect(mode('empty')).resolves.toBe(DIRECTORY_MODE);
+      await expect(mode('run.sh')).resolves.toBe(EXECUTABLE_MODE);
 
       const mtime = async (entryPath: string): Promise<number> => {
         const stats = await lstat(path.join(destination, entryPath));
         return Math.floor(stats.mtimeMs / MS_PER_SECOND);
       };
-      expect(await mtime('a.txt')).toBe(utc('2020-01-02T03:04:05Z'));
-      expect(await mtime('docs')).toBe(utc('2024-03-01T00:00:00Z'));
-      expect(await mtime('docs/guide.md')).toBe(DEFAULT_MTIME);
-      expect(await mtime('empty')).toBe(DEFAULT_MTIME);
-      expect(await mtime('link.txt')).toBe(DEFAULT_MTIME);
-      expect(await mtime('.')).toBe(DEFAULT_MTIME);
+      await expect(mtime('a.txt')).resolves.toBe(utc('2020-01-02T03:04:05Z'));
+      await expect(mtime('docs')).resolves.toBe(utc('2024-03-01T00:00:00Z'));
+      await expect(mtime('docs/guide.md')).resolves.toBe(DEFAULT_MTIME);
+      await expect(mtime('empty')).resolves.toBe(DEFAULT_MTIME);
+      await expect(mtime('link.txt')).resolves.toBe(DEFAULT_MTIME);
+      await expect(mtime('.')).resolves.toBe(DEFAULT_MTIME);
     });
 
     it('builds an inline tree', async () => {
@@ -354,15 +358,12 @@ describe('trees on disk', () => {
         '"tree"',
         errors,
       )?.value;
-      expect(source).toBeDefined();
-      if (source === undefined) {
-        return;
-      }
+      assert(source !== undefined, 'expected the inline tree to be read');
       const destination = await caseDirectory();
       await materializeTree(await loadTree(root, source), destination);
-      expect(
-        await readFile(path.join(destination, 'notes/today.txt'), 'utf8'),
-      ).toBe('hi\n');
+      await expect(
+        readFile(path.join(destination, 'notes/today.txt'), 'utf8'),
+      ).resolves.toBe('hi\n');
       const temporary = await lstat(path.join(destination, 'tmp'));
       expect(temporary.mode & PERMISSION_BITS).toBe(OWNER_ONLY);
     });
@@ -377,8 +378,8 @@ describe('trees on disk', () => {
       });
       await mkdir(path.join(destination, 'empty'));
       await symlink('a.txt', path.join(destination, 'link'));
-      expect(
-        await compareTree(
+      await expect(
+        compareTree(
           destination,
           inline({
             'a.txt': 'alpha\n',
@@ -387,7 +388,7 @@ describe('trees on disk', () => {
             link: { symlink: 'a.txt' },
           }),
         ),
-      ).toBeUndefined();
+      ).resolves.toBeUndefined();
     });
 
     it('lists missing, extra, and changed paths, each directory once', async () => {
@@ -399,8 +400,8 @@ describe('trees on disk', () => {
         'out/file.txt': 'now a directory',
       });
       await symlink('b.txt', path.join(destination, 'link'));
-      expect(
-        await compareTree(
+      await expect(
+        compareTree(
           destination,
           inline({
             'a.txt': 'alpha\n',
@@ -410,7 +411,7 @@ describe('trees on disk', () => {
             out: 'a file\n',
           }),
         ),
-      ).toBe(
+      ).resolves.toBe(
         [
           'tree does not match (1 missing, 1 extra, 3 changed)',
           '  missing  docs/',
@@ -435,8 +436,8 @@ describe('trees on disk', () => {
         0,
         utc('2021-06-01T00:00:00Z'),
       );
-      expect(
-        await compareTree(
+      await expect(
+        compareTree(
           destination,
           inline({
             'new.txt': 'n',
@@ -444,7 +445,7 @@ describe('trees on disk', () => {
             'run.sh': { contents: 'x', mode: '755' },
           }),
         ),
-      ).toBe(
+      ).resolves.toBe(
         [
           'tree does not match (2 changed)',
           '  changed  old.txt: expected mtime 2020-01-01T00:00:00Z, got 2021-06-01T00:00:00Z',
@@ -460,13 +461,15 @@ describe('trees on disk', () => {
         'a.txt': 'alpha\n',
         'logs/run.log': 'noise',
       });
-      expect(
-        await compareTree(
+      await expect(
+        compareTree(
           destination,
           inline({ 'a.txt': 'alpha\n', 'notes.log': 'expected but ignored' }),
           ['.cache', '**/*.log'],
         ),
-      ).toBe(['tree does not match (1 extra)', '  extra    logs/'].join('\n'));
+      ).resolves.toBe(
+        ['tree does not match (1 extra)', '  extra    logs/'].join('\n'),
+      );
     });
 
     it('stops listing after ten paths', async () => {
@@ -497,9 +500,9 @@ describe('trees on disk', () => {
       const tree = await loadTree(fixturesDirectory, { fixture: 'tree' });
       const destination = await caseDirectory();
       await materializeTree(tree, destination);
-      expect(await compareTree(destination, tree)).toBeUndefined();
+      await expect(compareTree(destination, tree)).resolves.toBeUndefined();
       await writeFile(path.join(destination, 'a.txt'), 'alpha\n');
-      expect(await compareTree(destination, tree)).toContain(
+      await expect(compareTree(destination, tree)).resolves.toContain(
         'a.txt: expected mtime 2020-01-01T00:00:00Z, got ',
       );
     });
@@ -512,7 +515,7 @@ describe('trees on disk', () => {
       await chmod(path.join(destination, 'locked/inner'), 0o000);
       await chmod(path.join(destination, 'locked'), READ_ONLY);
       await removeTree(destination);
-      await expect(lstat(destination)).rejects.toThrow();
+      await expect(lstat(destination)).rejects.toThrow('ENOENT');
     });
 
     it('removes a tree nested past the system path limit', async () => {
@@ -535,7 +538,7 @@ describe('trees on disk', () => {
       });
       await chmod(path.join(destination, name, name), READ_ONLY);
       await removeTree(destination);
-      await expect(lstat(destination)).rejects.toThrow();
+      await expect(lstat(destination)).rejects.toThrow('ENOENT');
     });
   });
 
@@ -545,15 +548,15 @@ describe('trees on disk', () => {
         { 'a.txt': 'a', 'docs/b.md': 'b' },
         { 'a.txt': { mtime: '2020-01-01T00:00:00Z' }, 'c/': {}, 'docs/': {} },
       );
-      expect(await check(fixturesDirectory)).toEqual([]);
+      await expect(check(fixturesDirectory)).resolves.toStrictEqual([]);
     });
 
     it('reports a missing tree, and a file where a tree should be', async () => {
-      expect(await check(path.join(root, 'nowhere'))).toEqual([
+      await expect(check(path.join(root, 'nowhere'))).resolves.toStrictEqual([
         'missing fixture tree "tree"',
       ]);
       await write(root, { 'fixtures/tree': 'not a directory' });
-      expect(await check(path.join(root, 'fixtures'))).toEqual([
+      await expect(check(path.join(root, 'fixtures'))).resolves.toStrictEqual([
         'fixture tree "tree" is not a directory',
       ]);
     });
@@ -561,7 +564,7 @@ describe('trees on disk', () => {
     it('rejects a committed link', async () => {
       const fixturesDirectory = await fixtureTree({ 'a.txt': 'a' });
       await symlink('a.txt', path.join(fixturesDirectory, 'tree', 'link'));
-      expect(await check(fixturesDirectory)).toEqual([
+      await expect(check(fixturesDirectory)).resolves.toStrictEqual([
         'fixture tree "tree" holds a symbolic link, "link"; declare it in tree.meta.json instead',
       ]);
     });
@@ -584,7 +587,7 @@ describe('trees on disk', () => {
           'gone.txt': { mtime: '2020-01-01T00:00:00Z' },
         },
       );
-      expect(await check(fixturesDirectory)).toEqual(
+      await expect(check(fixturesDirectory)).resolves.toStrictEqual(
         expect.arrayContaining([
           'tree.meta.json "a.txt/" is a file in the directory',
           'tree.meta.json "a.txt/x" is inside "a.txt", which is a file in the directory',
@@ -599,7 +602,7 @@ describe('trees on disk', () => {
         { 'docs/b.md': 'b' },
         { docs: { mtime: '2020-01-01T00:00:00Z' } },
       );
-      expect(await check(fixturesDirectory)).toEqual([
+      await expect(check(fixturesDirectory)).resolves.toStrictEqual([
         'tree.meta.json "docs" is a directory; end it with "/"',
       ]);
     });

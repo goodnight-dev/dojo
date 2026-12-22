@@ -78,12 +78,12 @@ describe('copyPromotion', () => {
 
     const result = await copyPromotion(source, destination);
 
-    expect(result.kept).toEqual(['solution.pl']);
-    expect(result.dropped).toEqual(['cpanfile']);
-    expect(await readdir(destination)).toEqual(['solution.pl']);
-    expect(await readFile(path.join(destination, 'solution.pl'), 'utf8')).toBe(
-      "say 'hi';\n",
-    );
+    expect(result.kept).toStrictEqual(['solution.pl']);
+    expect(result.dropped).toStrictEqual(['cpanfile']);
+    await expect(readdir(destination)).resolves.toStrictEqual(['solution.pl']);
+    await expect(
+      readFile(path.join(destination, 'solution.pl'), 'utf8'),
+    ).resolves.toBe("say 'hi';\n");
   });
 
   it('keeps load-bearing typescript config', async () => {
@@ -100,11 +100,11 @@ describe('copyPromotion', () => {
 
     const result = await copyPromotion(source, destination);
 
-    expect(result.kept.toSorted(byCodeUnit)).toEqual([
+    expect(result.kept.toSorted(byCodeUnit)).toStrictEqual([
       'package.json',
       'solution.ts',
       'tsconfig.json',
     ]);
-    expect(result.dropped).toEqual([]);
+    expect(result.dropped).toStrictEqual([]);
   });
 });

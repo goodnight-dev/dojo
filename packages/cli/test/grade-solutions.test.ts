@@ -124,7 +124,7 @@ describe('gradeKata attemptsRoot (solutions vs mat)', () => {
       true,
       path.join(root, 'solutions'),
     );
-    expect(summary).toEqual({ failed: 0, graded: 1 });
+    expect(summary).toStrictEqual({ failed: 0, graded: 1 });
     expect(lines.join('')).toContain('PASS  basic');
   });
 

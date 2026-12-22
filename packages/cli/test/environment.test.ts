@@ -12,7 +12,7 @@ import {
 describe('gradingEnvironment', () => {
   it('pins TZ to UTC over the base environment', () => {
     const base: NodeJS.ProcessEnv = { PATH: '/bin', TZ: 'Asia/Tokyo' };
-    expect(gradingEnvironment(base)).toEqual({ PATH: '/bin', TZ: 'UTC' });
+    expect(gradingEnvironment(base)).toStrictEqual({ PATH: '/bin', TZ: 'UTC' });
     expect(base['TZ']).toBe('Asia/Tokyo');
   });
 
@@ -33,8 +33,12 @@ describe('withEnvironment', () => {
       // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
       DROP: null,
     });
-    expect(environment).toEqual({ ADD: 'added', CHANGE: 'changed', KEEP: '1' });
-    expect(base).toEqual({ CHANGE: '3', DROP: '2', KEEP: '1' });
+    expect(environment).toStrictEqual({
+      ADD: 'added',
+      CHANGE: 'changed',
+      KEEP: '1',
+    });
+    expect(base).toStrictEqual({ CHANGE: '3', DROP: '2', KEEP: '1' });
   });
 
   it('returns the base itself when there are no changes', () => {
@@ -44,7 +48,7 @@ describe('withEnvironment', () => {
 
   it('ignores removing a variable that is not set', () => {
     // eslint-disable-next-line unicorn/no-null -- In acceptance.json, null removes an environment variable.
-    expect(withEnvironment({ KEEP: '1' }, { MISSING: null })).toEqual({
+    expect(withEnvironment({ KEEP: '1' }, { MISSING: null })).toStrictEqual({
       KEEP: '1',
     });
   });

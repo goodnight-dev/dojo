@@ -17,7 +17,7 @@ describe('discoverKatas', () => {
 
     const valid = byId.get('01-sample/01-valid');
     expect(valid?.kata?.meta.title).toBe('Valid Sample');
-    expect(valid?.errors).toEqual([]);
+    expect(valid?.errors).toStrictEqual([]);
 
     const missing = byId.get('01-sample/02-missing-sections');
     expect(missing?.kata).toBeUndefined();
@@ -40,7 +40,7 @@ describe('parseSections', () => {
       '##Squeezed',
       'text ## inline',
     ].join('\n');
-    expect(parseSections(body)).toEqual([
+    expect(parseSections(body)).toStrictEqual([
       'Problem',
       'Tabbed',
       'Windows line',

@@ -53,7 +53,7 @@ describe('isAffirmative', () => {
 
 describe('listAttempts', () => {
   it('lists attempt ids and ignores .gitkeep', () => {
-    expect(listAttempts(fakeMat()).toSorted(byCodeUnit)).toEqual([
+    expect(listAttempts(fakeMat()).toSorted(byCodeUnit)).toStrictEqual([
       '01-io/01-a',
       '01-io/02-b',
     ]);
@@ -61,7 +61,7 @@ describe('listAttempts', () => {
 
   it('returns nothing for a missing mat', () => {
     const missing = path.join(tmpdir(), 'dojo-no-mat-xyz');
-    expect(listAttempts(missing)).toEqual([]);
+    expect(listAttempts(missing)).toStrictEqual([]);
   });
 });
 
@@ -90,7 +90,7 @@ describe('cleanMat', () => {
   it('removes every attempt but keeps the directory and .gitkeep', () => {
     const mat = fakeMat();
     cleanMat(mat);
-    expect(listAttempts(mat)).toEqual([]);
+    expect(listAttempts(mat)).toStrictEqual([]);
     expect(existsSync(mat)).toBe(true);
     expect(existsSync(path.join(mat, '.gitkeep'))).toBe(true);
   });
