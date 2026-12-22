@@ -23,11 +23,11 @@ export function attemptEnvironment(
     return base;
   }
   const existing = base['PERL5LIB'];
-  const PERL5LIB =
+  const searchPath =
     existing === undefined || existing === ''
       ? libraryDirectory
       : `${libraryDirectory}${path.delimiter}${existing}`;
-  return { ...base, PERL5LIB };
+  return { ...base, PERL5LIB: searchPath };
 }
 
 /**
