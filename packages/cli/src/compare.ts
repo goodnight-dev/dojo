@@ -90,7 +90,7 @@ function isArray(value: unknown): value is readonly unknown[] {
 
 /** `$.name` for a plain key, `$["two words"]` for anything else. */
 function memberPath(path: string, key: string): string {
-  return /^[A-Za-z_$][\w$]*$/u.test(key)
+  return /^[$A-Z_a-z][\w$]*$/v.test(key)
     ? `${path}.${key}`
     : `${path}[${JSON.stringify(key)}]`;
 }

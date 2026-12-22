@@ -37,7 +37,7 @@ export function didCleanAttempt(matPath: string, id: string): boolean {
 
 /** An answer counts as yes only when it is exactly y or yes (any case). */
 export function isAffirmative(answer: string): boolean {
-  return /^y(?:es)?$/u.test(answer.trim().toLowerCase());
+  return /^y(?:es)?$/v.test(answer.trim().toLowerCase());
 }
 
 /** Attempt ids (`chapter/kata`) present in mat, ignoring the .gitkeep sentinel. */

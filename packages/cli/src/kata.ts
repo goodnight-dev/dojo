@@ -31,7 +31,7 @@ export const REQUIRED_SECTIONS = [
   'Acceptance Criteria',
 ] as const;
 
-const DIR_PATTERN = /^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const DIR_PATTERN = /^\d{2}-[0-9a-z]+(?:-[0-9a-z]+)*$/v;
 
 export interface Kata {
   readonly body: string;
@@ -152,7 +152,7 @@ export function omitSections(body: string, names: readonly string[]): string {
       if (heading !== undefined) {
         isSkipping = omitted.has(heading);
       }
-      fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+      fence = /^ {0,3}(?<fence>`{3,}|~{3,})/v.exec(line)?.groups?.['fence'];
     } else if (doesCloseFence(line, fence)) {
       fence = undefined;
     }
@@ -177,7 +177,7 @@ export function parseSections(body: string): readonly string[] {
 /** Whether `line` closes a code block opened by `fence`, such as "```". */
 function doesCloseFence(line: string, fence: string): boolean {
   const marker = fence.charAt(0);
-  const run = /^ {0,3}(`+|~+)\s*$/u.exec(line)?.[1];
+  const run = /^ {0,3}(?<run>`+|~+)\s*$/v.exec(line)?.groups?.['run'];
   return (
     run !== undefined && run.startsWith(marker) && run.length >= fence.length
   );
@@ -188,7 +188,7 @@ function doesCloseFence(line: string, fence: string): boolean {
  * A single unbounded quantifier keeps the match linear in the line's length.
  */
 function headingText(line: string): string | undefined {
-  return /^##(\s.*)/su.exec(line)?.[1]?.trim();
+  return /^##(?<text>\s.*)/sv.exec(line)?.groups?.['text']?.trim();
 }
 
 /** Load and check the kata in `directory/chapter/slug`. */

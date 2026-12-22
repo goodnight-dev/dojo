@@ -150,7 +150,7 @@ const HTTP_EXPECT_KEYS = [
 /** The grader sets these itself, so a spec may not. */
 const HTTP_RESERVED_ENV = ['PORT'];
 
-const ENV_NAME = /^[A-Za-z_]\w*$/u;
+const ENV_NAME = /^[A-Z_a-z]\w*$/v;
 
 /** The bodies a request sends or an expectation compares: at most one. */
 interface Bodies {

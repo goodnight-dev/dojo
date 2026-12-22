@@ -71,11 +71,11 @@ export function doesCarryContent(name: string, contents: string): boolean {
 }
 
 function hasCpanfileRequires(contents: string): boolean {
-  return /^[ \t]*requires\b/mu.test(contents);
+  return /^[\t ]*requires\b/mv.test(contents);
 }
 
 function hasPyprojectDependencies(contents: string): boolean {
-  const match = /dependencies\s*=\s*\[([^\]]*)\]/u.exec(contents);
+  const match = /dependencies\s*=\s*\[(?<entries>[^\]]*)\]/v.exec(contents);
   // Not the scaffold shape? Keep it rather than guess what it declares.
-  return match === null || /["']/u.test(match[1] ?? '');
+  return match === null || /["']/v.test(match.groups?.['entries'] ?? '');
 }

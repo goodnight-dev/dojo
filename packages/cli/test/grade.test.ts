@@ -648,7 +648,7 @@ describe('gradeAttempt trees and steps (typescript)', () => {
     );
     expect(report.cases[0]).toEqual({ name: 'counts', status: 'pass' });
     expect(report.cases[1]?.status).toBe('fail');
-    expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/u);
+    expect(report.cases[1]?.detail).toMatch(/^step 2: output mismatch/v);
   });
 
   it('gives every tree the same modes and times on any machine', async () => {
