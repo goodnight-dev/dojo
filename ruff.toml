@@ -36,9 +36,8 @@ ignore = [
   "T203",
   # Scratch solutions are standalone scripts, not importable packages.
   "INP001",
-  # Starter stubs ship a TODO marker.
-  "TD002",
-  "TD003",
+  # TD002 and TD003 let a TODO stay when it names its issue, as in
+  # TODO(#123). FIX002 would report that one too.
   "FIX002",
 ]
 
