@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { validateAcceptance } from './acceptance.ts';
 import { errorMessage } from './error-message.ts';
+import type { ErrorList } from './fields.ts';
 import { isMember } from './fields.ts';
 import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
@@ -243,7 +244,7 @@ function parseOrError(source: string): Frontmatter | string {
 
 function validateMeta(
   data: Readonly<Record<string, FrontmatterValue>>,
-  errors: string[],
+  errors: ErrorList,
 ): KataMeta | undefined {
   const known = new Set<string>(KNOWN_KEYS);
   for (const key of Object.keys(data)) {
@@ -303,7 +304,7 @@ const KNOWN_KEYS = [
 function asEnum<T extends string>(
   data: Readonly<Record<string, FrontmatterValue>>,
   { allowed, key }: EnumField<T>,
-  errors: string[],
+  errors: ErrorList,
 ): T | undefined {
   const value = data[key];
   if (value === undefined) {
@@ -320,7 +321,7 @@ function asEnum<T extends string>(
 function asLanguageArray(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
-  errors: string[],
+  errors: ErrorList,
 ): readonly Language[] | undefined {
   const value = asStringArray(data, { isRequired: true, key }, errors);
   if (value === undefined) {
@@ -338,7 +339,7 @@ function asLanguageArray(
 function asOptionalString(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
-  errors: string[],
+  errors: ErrorList,
 ): string | undefined {
   const value = data[key];
   if (value === undefined || value === null) {
@@ -354,7 +355,7 @@ function asOptionalString(
 function asString(
   data: Readonly<Record<string, FrontmatterValue>>,
   key: string,
-  errors: string[],
+  errors: ErrorList,
 ): string | undefined {
   const value = data[key];
   if (value === undefined) {
@@ -375,7 +376,7 @@ function asString(
 function asStringArray(
   data: Readonly<Record<string, FrontmatterValue>>,
   { isRequired, key }: ListField,
-  errors: string[],
+  errors: ErrorList,
 ): readonly string[] | undefined {
   const value = data[key];
   if (value === undefined) {

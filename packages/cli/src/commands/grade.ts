@@ -21,7 +21,7 @@ import { miseEnvironment } from '../toolchain.ts';
 interface GradeRun {
   readonly attemptsRoot: string;
   readonly cache: CacheSession | undefined;
-  readonly env: NodeJS.ProcessEnv | undefined;
+  readonly env: Readonly<NodeJS.ProcessEnv> | undefined;
   readonly out: (text: string) => void;
   readonly requested: readonly string[];
   readonly root: string;

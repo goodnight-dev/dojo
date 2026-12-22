@@ -12,7 +12,7 @@ const MISE_TIMEOUT_MS = 10_000;
  */
 export async function miseEnvironment(
   root: string,
-): Promise<NodeJS.ProcessEnv | undefined> {
+): Promise<Readonly<NodeJS.ProcessEnv> | undefined> {
   const outcome = await runProcess('mise', ['env', '-J'], {
     cwd: root,
     input: undefined,
@@ -30,7 +30,7 @@ export async function miseEnvironment(
  */
 export function parseMiseEnvironment(
   payload: string,
-): NodeJS.ProcessEnv | undefined {
+): Readonly<NodeJS.ProcessEnv> | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(payload);

@@ -24,15 +24,15 @@ export interface CacheEntry {
 
 export interface CacheSession {
   /** Forget every result. */
-  clear: () => void;
+  readonly clear: () => void;
   /** Forget one kata's result. */
-  drop: (id: string) => void;
+  readonly drop: (id: string) => void;
   /** Persist accumulated changes to disk. */
-  flush: () => void;
+  readonly flush: () => void;
   /** Cached pass result when fresh, else undefined (the caller must grade). */
-  lookup: (id: string) => undefined | { readonly pass: boolean };
+  readonly lookup: (id: string) => undefined | { readonly pass: boolean };
   /** Store a fresh grade result for `id`. */
-  record: (id: string, didPass: boolean) => void;
+  readonly record: (id: string, didPass: boolean) => void;
 }
 
 export interface FileStamp {

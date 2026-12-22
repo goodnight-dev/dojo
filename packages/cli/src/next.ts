@@ -8,7 +8,7 @@ export type NextOutcome =
 /** The first kata not yet started (no mat attempt), used by `--skip`. */
 export function firstUnstarted(
   ids: readonly string[],
-  started: ReadonlySet<string>,
+  started: Readonly<ReadonlySet<string>>,
 ): string | undefined {
   for (const id of ids) {
     if (!started.has(id)) {

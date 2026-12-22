@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
 
+// eslint-disable-next-line functional/type-declaration-immutability -- `input` is a Buffer, which has no read-only form.
 export interface RunOptions {
   readonly cwd: string;
-  readonly env?: NodeJS.ProcessEnv | undefined;
+  readonly env?: Readonly<NodeJS.ProcessEnv> | undefined;
   readonly input: Buffer | undefined;
   readonly timeoutMs: number;
 }
 
+// eslint-disable-next-line functional/type-declaration-immutability -- `stderr` and `stdout` are Buffers, which have no read-only form.
 export interface RunOutcome {
   readonly code: number | undefined;
   readonly spawnError?: string;
@@ -40,7 +42,7 @@ export async function runProcess(
     child.stderr.on('data', (chunk: Buffer) => {
       stderr.push(chunk);
     });
-    child.on('error', (error: Error) => {
+    child.on('error', (error) => {
       clearTimeout(timer);
       resolve({
         code: undefined,

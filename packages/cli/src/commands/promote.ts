@@ -33,7 +33,7 @@ interface Promotable {
 
 /** Everything a promotion needs beside the language. */
 interface PromotionRun extends Promotable {
-  readonly environment: NodeJS.ProcessEnv | undefined;
+  readonly environment: Readonly<NodeJS.ProcessEnv> | undefined;
   readonly id: string;
   readonly isExplicit: boolean;
   readonly isForced: boolean;

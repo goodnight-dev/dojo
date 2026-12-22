@@ -3,7 +3,7 @@
  * the calls return, in order.
  */
 export async function allInSequence<T, R>(
-  items: Iterable<T>,
+  items: Readonly<Iterable<T>>,
   step: (item: T) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = [];
@@ -22,7 +22,7 @@ export async function allInSequence<T, R>(
  * leaves the remaining items alone.
  */
 export async function* inSequence<T, R>(
-  items: Iterable<T>,
+  items: Readonly<Iterable<T>>,
   step: (item: T) => Promise<R>,
 ): AsyncGenerator<R, void, undefined> {
   for (const item of items) {

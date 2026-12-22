@@ -36,7 +36,7 @@ const MAX_CAPTURE_BYTES = 65_536;
 const DEFAULT_STATUS = 200;
 
 export interface HttpGradeOptions {
-  readonly env?: NodeJS.ProcessEnv;
+  readonly env?: Readonly<NodeJS.ProcessEnv>;
   readonly readyTimeoutMs?: number;
   readonly requestTimeoutMs?: number;
 }
@@ -46,6 +46,7 @@ export interface HttpGradeOptions {
  * it could not start, if it could not, how long it was given, and what it
  * wrote to standard error.
  */
+// eslint-disable-next-line functional/type-declaration-immutability -- `stderr` is a Buffer, which has no read-only form.
 interface BootState {
   readonly hasExited: boolean;
   readonly readyTimeoutMs: number;
@@ -63,6 +64,7 @@ interface Capture {
 }
 
 /** A server's answer to one request: the response, and its body as bytes. */
+// eslint-disable-next-line functional/type-declaration-immutability -- `body` is a Buffer and `response` a fetch Response, and neither has a read-only form.
 interface Reply {
   readonly body: Buffer;
   readonly response: Response;
@@ -136,7 +138,7 @@ export async function gradeHttpAttempt(
       hasExited = true;
       resolve();
     });
-    child.once('error', (error: Error) => {
+    child.once('error', (error) => {
       hasExited = true;
       spawnError = error.message;
       resolve();
@@ -431,7 +433,7 @@ async function runHttpCase(
 /** Stop the server: SIGTERM, a short grace period, then SIGKILL if needed. */
 async function shutdown(
   child: ChildProcessWithoutNullStreams,
-  exit: Promise<void>,
+  exit: Readonly<Promise<void>>,
 ): Promise<void> {
   if (!isRunning(child)) {
     return;
