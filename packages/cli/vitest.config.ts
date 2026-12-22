@@ -14,6 +14,9 @@ const config: ViteUserConfig = defineConfig({
       reporter: [['text', { skipFull: true }]],
       thresholds: { branches: 73, functions: 80, lines: 72, statements: 72 },
     },
+    // A test that asserts nothing while it runs fails. A test of types alone
+    // goes in a `*.test-d.ts` file, which `tsc` checks and Vitest does not run.
+    expect: { requireAssertions: true },
     // Before each test, mocks are reset and spies restored to their real
     // implementations.
     mockReset: true,
