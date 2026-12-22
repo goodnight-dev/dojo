@@ -3,6 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { errorMessage } from './error-message.ts';
+import type { ErrorList } from './fields.ts';
 import { isComplete, isMember, withoutUndefined } from './fields.ts';
 import type { Kind } from './kata.ts';
 import { allInSequence } from './sequence.ts';
@@ -379,7 +380,7 @@ function caseTree(entry: HttpCase): TreeSource | undefined {
 async function checkCaseFixtures(
   cases: readonly AcceptanceCase[],
   { kataDirectory, specTree }: FixturePlace,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<void> {
   const trees = new Set<string>();
   const noteTree = (source: TreeSource | undefined): void => {
@@ -417,7 +418,7 @@ async function checkCaseFixtures(
 async function checkFixture(
   file: string,
   { caseName, isJson, kataDirectory }: FixtureUse,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<void> {
   const fixturePath = path.join(kataDirectory, 'fixtures', file);
   if (!(await doesFileExist(fixturePath))) {
@@ -439,7 +440,7 @@ async function checkFixture(
 async function checkHttpFixtures(
   cases: readonly HttpCase[],
   { kataDirectory, specTree }: FixturePlace,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<void> {
   const trees = new Set<string>();
   const sources = [specTree, ...cases.map((testCase) => caseTree(testCase))];
@@ -473,7 +474,7 @@ async function checkHttpFixtures(
 async function checkTrees(
   kataDirectory: string,
   trees: ReadonlySet<string>,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<void> {
   await allInSequence(trees, async (name) => {
     await checkFixtureTree(path.join(kataDirectory, 'fixtures'), name, errors);
@@ -497,7 +498,7 @@ function hasInput(entry: AcceptanceCase): boolean {
 function hasOnlyKeys(
   value: Readonly<Record<string, unknown>>,
   { allowed, what }: AllowedKeys,
-  errors: string[],
+  errors: ErrorList,
 ): boolean {
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
   for (const key of unknown) {
@@ -510,7 +511,7 @@ function hasOnlyKeys(
 function hasTreeForIgnore(
   { expectTree, ignore }: TreeExpectation,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): boolean {
   if (ignore.value !== undefined && expectTree.value === undefined) {
     errors.push(`${label} "ignore" needs an "expectTree"`);
@@ -526,7 +527,7 @@ function hasTreeForIgnore(
 function isComparable(
   bodies: Bodies,
   { compare, label }: Comparison,
-  errors: string[],
+  errors: ErrorList,
 ): boolean {
   if (compare === undefined) {
     return true;
@@ -557,7 +558,7 @@ function isExit(value: unknown): value is 'nonzero' | number {
 function isModeMissing(
   mode: Optional<Mode> | undefined,
   cases: readonly AcceptanceCase[] | undefined,
-  errors: string[],
+  errors: ErrorList,
 ): boolean {
   const isMissing =
     mode !== undefined &&
@@ -619,7 +620,7 @@ function parseJsonSafely(raw: string): { error?: string; value: unknown } {
 function readBodies(
   record: Readonly<Record<string, unknown>>,
   { label, part }: BodiesPlace,
-  errors: string[],
+  errors: ErrorList,
 ): Bodies | undefined {
   const { body, bodyFixture } = record;
   if (!isOptionalString(body) || !isOptionalString(bodyFixture)) {
@@ -638,7 +639,7 @@ function readBodies(
 function readCase(
   value: unknown,
   index: number,
-  errors: string[],
+  errors: ErrorList,
 ): AcceptanceCase | undefined {
   const head = readCaseHead(value, { index, keys: CASE_KEYS }, errors);
   if (head === undefined) {
@@ -659,7 +660,7 @@ function readCase(
 function readCaseHead(
   value: unknown,
   { index, keys }: CaseSlot,
-  errors: string[],
+  errors: ErrorList,
 ): CaseHead | undefined {
   if (!isRecord(value)) {
     errors.push(`case ${String(index)} must be an object`);
@@ -679,7 +680,7 @@ function readCaseHead(
 
 function readCases(
   value: unknown,
-  errors: string[],
+  errors: ErrorList,
 ): readonly AcceptanceCase[] | undefined {
   if (!isUnknownArray(value)) {
     errors.push('"cases" must be an array');
@@ -702,7 +703,7 @@ function readCases(
 function readCompare(
   value: unknown,
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<Compare> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -721,7 +722,7 @@ function readCompare(
 function readEnvironment(
   value: unknown,
   { reserved = [], what }: EnvironmentPlace,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<EnvironmentChanges> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -765,7 +766,7 @@ async function readFileOrUndefined(
 function readHeaders(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<Readonly<Record<string, string>>> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -780,7 +781,7 @@ function readHeaders(
 function readHttpCase(
   value: unknown,
   index: number,
-  errors: string[],
+  errors: ErrorList,
 ): HttpCase | undefined {
   const head = readCaseHead(value, { index, keys: HTTP_CASE_KEYS }, errors);
   if (head === undefined) {
@@ -818,7 +819,7 @@ function readHttpCase(
 
 function readHttpCases(
   value: unknown,
-  errors: string[],
+  errors: ErrorList,
 ): readonly HttpCase[] | undefined {
   if (!isUnknownArray(value)) {
     errors.push('"cases" must be an array');
@@ -841,7 +842,7 @@ function readHttpCases(
 function readHttpExpect(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): HttpExpect | undefined {
   if (!isRecord(value)) {
     errors.push(`${label} must have an object "expect"`);
@@ -895,7 +896,7 @@ function readHttpExpect(
 function readHttpRequest(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): HttpRequest | undefined {
   if (!isRecord(value)) {
     errors.push(`${label} must have an object "request"`);
@@ -939,7 +940,7 @@ function readHttpRequest(
 
 function readMode(
   value: unknown,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<Mode> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -954,7 +955,7 @@ function readMode(
 /** Parse the optional "readyTimeoutMs"; anything but a positive number errs. */
 function readReadyTimeout(
   value: unknown,
-  errors: string[],
+  errors: ErrorList,
 ): number | undefined {
   if (value === undefined) {
     return undefined;
@@ -970,7 +971,7 @@ function readReadyTimeout(
 function readRun(
   value: Readonly<Record<string, unknown>>,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): Run | undefined {
   const { args, exit, expect, input } = value;
   if (!isOptionalString(input) || !isOptionalString(expect)) {
@@ -1016,7 +1017,7 @@ async function readSpec(kataDirectory: string): Promise<SpecRead> {
 function readStep(
   value: Readonly<Record<string, unknown>>,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): Step | undefined {
   const run = readRun(value, label, errors);
   if (run === undefined) {
@@ -1079,7 +1080,7 @@ function readStep(
 function readSteps(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): readonly Step[] | undefined {
   if (!isUnknownArray(value) || value.length === 0) {
     errors.push(`${label} "steps" must be a non-empty array`);
@@ -1107,7 +1108,7 @@ function readSteps(
 function readStepsCase(
   { label, name, record }: CaseHead,
   tree: Optional<TreeSource> | undefined,
-  errors: string[],
+  errors: ErrorList,
 ): AcceptanceCase | undefined {
   const stray = Object.keys(record).filter((key) => !STEPS_CASE_KEYS.has(key));
   for (const key of stray) {
@@ -1137,7 +1138,7 @@ function readStepsCase(
 function readTexts(
   value: unknown,
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<readonly string[]> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -1158,7 +1159,7 @@ function readTexts(
 function readTimeout(
   value: unknown,
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };

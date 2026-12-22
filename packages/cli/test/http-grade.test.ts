@@ -80,10 +80,11 @@ const TREE_SERVER = [
 
 /** An inline tree from a manifest. */
 function tree(manifest: Readonly<Record<string, unknown>>): TreeSource {
+  const errors: string[] = [];
   const parsed = parseManifest(
     manifest,
     { isMetaAllowed: false, what: 'tree' },
-    [],
+    errors,
   );
   if (parsed === undefined) {
     throw new Error('invalid test manifest');

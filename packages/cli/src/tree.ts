@@ -21,6 +21,7 @@ import {
 import path from 'node:path';
 
 import { errorMessage } from './error-message.ts';
+import type { ErrorList } from './fields.ts';
 import { allInSequence, inSequence } from './sequence.ts';
 
 /**
@@ -194,6 +195,14 @@ interface LinkFields extends EntryFields {
   readonly target: string;
 }
 
+/**
+ * The stack `drain` takes items off. It only takes them, so it uses `pop`
+ * alone; the stack's owner may push more on meanwhile.
+ */
+interface Stack<T> {
+  readonly pop: () => T | undefined;
+}
+
 interface Typed {
   isDirectory: () => boolean;
   isFile: () => boolean;
@@ -208,7 +217,7 @@ interface Typed {
 export async function checkFixtureTree(
   fixturesDirectory: string,
   name: string,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<void> {
   const directory = path.join(fixturesDirectory, name);
   let stats: Stats;
@@ -408,7 +417,7 @@ export async function materializeTree(
 export function parseManifest(
   value: Readonly<Record<string, unknown>>,
   { isMetaAllowed, what }: ManifestOptions,
-  errors: string[],
+  errors: ErrorList,
 ): Manifest | undefined {
   const entries: TreeEntry[] = [];
   let isValid = true;
@@ -432,7 +441,7 @@ export function parseManifest(
 export function readIgnore(
   value: unknown,
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<readonly string[]> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -458,7 +467,7 @@ export function readIgnore(
 export function readTreeSource(
   value: unknown,
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<TreeSource> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -526,7 +535,7 @@ function byteOrder(a: string, b: string): number {
 function checkAgainstDirectory(
   entry: TreeEntry,
   { found, what }: DirectoryListing,
-  errors: string[],
+  errors: ErrorList,
 ): void {
   const key = entry.kind === 'dir' ? `${entry.path}/` : entry.path;
   const label = `${what} ${JSON.stringify(key)}`;
@@ -673,6 +682,38 @@ function declaredMeta(
   };
 }
 
+/**
+ * The node a manifest entry declares, given the node already expected at its
+ * path. A `meta` entry with no node there declares none.
+ */
+function declaredNode(
+  entry: TreeEntry,
+  expected: undefined | WantedNode,
+): undefined | WantedNode {
+  const declared = declaredMeta(entry.mode, entry.mtime);
+  let node: undefined | WantedNode;
+  switch (entry.kind) {
+    case 'dir': {
+      node = { type: 'dir', ...declared };
+      break;
+    }
+    case 'file': {
+      const contents = Buffer.from(entry.contents);
+      node = { contents, type: 'file', ...declared };
+      break;
+    }
+    case 'meta': {
+      node = expected === undefined ? undefined : { ...expected, ...declared };
+      break;
+    }
+    case 'symlink': {
+      node = { target: entry.target, type: 'symlink', ...declared };
+      break;
+    }
+  }
+  return node;
+}
+
 function depth(entryPath: string): number {
   return entryPath.split('/').length;
 }
@@ -713,7 +754,7 @@ function doesStayInside(entryPath: string, target: string): boolean {
 }
 
 /** Take items off the end of `stack` until it is empty, new ones included. */
-function* drain<T>(stack: T[]): Generator<T, void, undefined> {
+function* drain<T>(stack: Stack<T>): Generator<T, void, undefined> {
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
     yield item;
   }
@@ -723,7 +764,7 @@ function* drain<T>(stack: T[]): Generator<T, void, undefined> {
 function entryFromFields(
   fields: EntryFields,
   place: EntryPlace,
-  errors: string[],
+  errors: ErrorList,
 ): TreeEntry | undefined {
   const { contents, target } = fields;
   const { entryPath, label } = place;
@@ -770,7 +811,7 @@ function formatUtc(seconds: number): string {
 function hasValidShape(
   entries: readonly TreeEntry[],
   what: string,
-  errors: string[],
+  errors: ErrorList,
 ): boolean {
   const kinds = new Map<string, TreeEntry['kind']>();
   let isValid = true;
@@ -918,37 +959,6 @@ async function normalize(root: string, manifest: Manifest): Promise<void> {
   });
 }
 
-/** Record what a manifest entry declares in the expected nodes. */
-function noteEntry(nodes: Map<string, WantedNode>, entry: TreeEntry): void {
-  const declared = declaredMeta(entry.mode, entry.mtime);
-  switch (entry.kind) {
-    case 'dir': {
-      nodes.set(entry.path, { type: 'dir', ...declared });
-      break;
-    }
-    case 'file': {
-      const contents = Buffer.from(entry.contents);
-      nodes.set(entry.path, { contents, type: 'file', ...declared });
-      break;
-    }
-    case 'meta': {
-      const node = nodes.get(entry.path);
-      if (node !== undefined) {
-        nodes.set(entry.path, { ...node, ...declared });
-      }
-      break;
-    }
-    case 'symlink': {
-      nodes.set(entry.path, {
-        target: entry.target,
-        type: 'symlink',
-        ...declared,
-      });
-      break;
-    }
-  }
-}
-
 function octal(mode: number): string {
   return mode.toString(OCTAL_RADIX).padStart(MODE_DIGITS, '0');
 }
@@ -969,7 +979,7 @@ function parseUtc(text: string): number | undefined {
 function readEntry(
   raw: unknown,
   { isMetaAllowed, key, what }: EntryKey,
-  errors: string[],
+  errors: ErrorList,
 ): TreeEntry | undefined {
   if (!isTreePath(key)) {
     errors.push(`${what} has an invalid path ${JSON.stringify(key)}`);
@@ -999,7 +1009,7 @@ function readEntry(
 function readEntryFields(
   raw: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): EntryFields | undefined {
   if (!isRecord(raw)) {
     errors.push(`${label} must be a string or an object`);
@@ -1059,7 +1069,10 @@ async function readExpected(
         nodes.set(ancestor, { type: 'dir' });
       }
     }
-    noteEntry(nodes, entry);
+    const node = declaredNode(entry, nodes.get(entry.path));
+    if (node !== undefined) {
+      nodes.set(entry.path, node);
+    }
   }
   // Deleting the key a Map iteration is on is safe; it skips nothing else.
   for (const entryPath of nodes.keys()) {
@@ -1109,7 +1122,7 @@ async function readFound(
 function readLinkEntry(
   { mode, mtime, target }: LinkFields,
   { entryPath, label }: EntryPlace,
-  errors: string[],
+  errors: ErrorList,
 ): TreeEntry | undefined {
   if (mode !== undefined) {
     errors.push(`${label} is a link, so it cannot have a "mode"`);
@@ -1133,7 +1146,7 @@ function readLinkEntry(
 async function readManifestFile(
   fixturesDirectory: string,
   name: string,
-  errors: string[],
+  errors: ErrorList,
 ): Promise<Manifest | undefined> {
   const file = manifestFile(name);
   let raw: string;
@@ -1163,7 +1176,7 @@ async function readManifestFile(
 function readMetaEntry(
   fields: EntryFields,
   { entryPath, isMetaAllowed, label }: EntryPlace,
-  errors: string[],
+  errors: ErrorList,
 ): TreeEntry | undefined {
   if (!isMetaAllowed) {
     errors.push(
@@ -1185,7 +1198,7 @@ function readMetaEntry(
 function readMode(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };
@@ -1200,7 +1213,7 @@ function readMode(
 function readMtime(
   value: unknown,
   label: string,
-  errors: string[],
+  errors: ErrorList,
 ): Optional<number> | undefined {
   if (value === undefined) {
     return { value: undefined };

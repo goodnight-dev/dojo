@@ -1,3 +1,11 @@
+/**
+ * The list a reader reports what is wrong to. A reader only adds to it, so it
+ * takes `push` alone; the caller that made the list reads it.
+ */
+export interface ErrorList {
+  readonly push: (message: string) => void;
+}
+
 /** `T`, with each property whose value may be undefined made optional instead. */
 export type OptionalWhereUndefined<T> = {
   [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<
