@@ -27,3 +27,29 @@ minimumReleaseAgeIgnoreMissingTime: false
 # day it is published.
 minimumReleaseAgeExclude:
   - '@goodnight-dev/*'
+
+# Every dependency's version range lives in the catalog below, once, and each
+# package.json refers to it with `catalog:`. In strict mode, `pnpm add` writes a
+# new dependency's range here and refuses a version outside the catalog's range.
+catalogMode: strict
+catalog:
+  '@commitlint/cli': ^21.3.0
+  '@commitlint/config-conventional': ^21.3.0
+  '@eslint-community/eslint-plugin-eslint-comments': ^4.8.1
+  '@eslint/js': ^10.0.1
+  '@goodnight-dev/utils': ^0.7.0
+  '@types/node': ^24.19.5
+  '@vitest/coverage-v8': ^5.1.2
+  '@vitest/eslint-plugin': ^1.6.28
+  eslint: ^10.17.0
+  eslint-config-prettier: ^10.2.0
+  eslint-plugin-functional: ^10.0.1
+  eslint-plugin-perfectionist: ^5.14.0
+  eslint-plugin-regexp: ^3.3.3
+  eslint-plugin-unicorn: ^81.0.2
+  lefthook: ^2.3.3
+  prettier: ^3.10.3
+  tsdown: ^0.23.10
+  typescript: ~6.0.3
+  typescript-eslint: ^8.76.0
+  vitest: ^5.1.2
