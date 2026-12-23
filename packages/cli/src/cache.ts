@@ -125,17 +125,6 @@ export function parseCache(text: string): GradeCache {
   return out;
 }
 
-export function readCache(file: string): GradeCache {
-  if (!existsSync(file)) {
-    return {};
-  }
-  try {
-    return parseCache(readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
 /** Record (or replace) a kata's grade result, returning a new cache. */
 export function recordGrade(
   cache: GradeCache,
@@ -194,11 +183,6 @@ export function withoutEntry(cache: GradeCache, id: string): GradeCache {
   return next;
 }
 
-export function writeCache(file: string, cache: GradeCache): void {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, serializeCache(cache));
-}
-
 function isCacheEntry(value: unknown): value is CacheEntry {
   return (
     isRecord(value) &&
@@ -206,4 +190,20 @@ function isCacheEntry(value: unknown): value is CacheEntry {
     typeof value['fingerprint'] === 'string' &&
     typeof value['gradedAt'] === 'string'
   );
+}
+
+function readCache(file: string): GradeCache {
+  if (!existsSync(file)) {
+    return {};
+  }
+  try {
+    return parseCache(readFileSync(file, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeCache(file: string, cache: GradeCache): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, serializeCache(cache));
 }

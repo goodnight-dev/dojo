@@ -55,29 +55,6 @@ const MAX_CLEARED_PATH = 512;
 const OPEN_FILE_FLAGS =
   constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
-export interface DirectoryEntry extends EntryBase {
-  readonly kind: 'dir';
-}
-
-export interface FileEntry extends EntryBase {
-  readonly contents: string;
-  readonly kind: 'file';
-}
-
-/** A path as found on disk after a run. */
-export interface FoundNode {
-  readonly contents?: Buffer;
-  readonly mode: number;
-  readonly mtime: number;
-  readonly target?: string;
-  readonly type: NodeType;
-}
-
-export interface LinkEntry extends EntryBase {
-  readonly kind: 'symlink';
-  readonly target: string;
-}
-
 /** A manifest's entries, in path order. */
 export type Manifest = readonly TreeEntry[];
 
@@ -90,29 +67,12 @@ export interface ManifestOptions {
   readonly what: string;
 }
 
-/** The mode or time of a file that the fixture directory already holds. */
-export interface MetaEntry extends EntryBase {
-  readonly kind: 'meta';
-}
-
-/** What a path holds. */
-export type NodeType = 'dir' | 'file' | 'other' | 'symlink';
-
 /** A tree ready to copy into a directory or to compare with one. */
 export interface Tree {
   /** The fixture directory to copy, if the tree has one. */
   readonly dir: string | undefined;
   readonly manifest: Manifest;
 }
-
-export interface TreeDifference {
-  readonly change: 'changed' | 'extra' | 'missing';
-  readonly detail?: string;
-  /** The path, with a trailing "/" for a directory. */
-  readonly path: string;
-}
-
-export type TreeEntry = DirectoryEntry | FileEntry | LinkEntry | MetaEntry;
 
 /**
  * Where a tree comes from: a directory under fixtures/, with the manifest
@@ -121,14 +81,8 @@ export type TreeEntry = DirectoryEntry | FileEntry | LinkEntry | MetaEntry;
 export type TreeSource =
   { readonly fixture: string } | { readonly inline: Manifest };
 
-/** A path as an expected tree describes it; mode and time only if declared. */
-// eslint-disable-next-line functional/type-declaration-immutability -- `contents` is a Buffer, which has no read-only form.
-export interface WantedNode {
-  readonly contents?: Buffer;
-  readonly mode?: number;
-  readonly mtime?: number;
-  readonly target?: string;
-  readonly type: NodeType;
+interface DirectoryEntry extends EntryBase {
+  readonly kind: 'dir';
 }
 
 interface EntryBase {
@@ -140,9 +94,55 @@ interface EntryBase {
   readonly path: string;
 }
 
+interface FileEntry extends EntryBase {
+  readonly contents: string;
+  readonly kind: 'file';
+}
+
+/** A path as found on disk after a run. */
+interface FoundNode {
+  readonly contents?: Buffer;
+  readonly mode: number;
+  readonly mtime: number;
+  readonly target?: string;
+  readonly type: NodeType;
+}
+
+interface LinkEntry extends EntryBase {
+  readonly kind: 'symlink';
+  readonly target: string;
+}
+
+/** The mode or time of a file that the fixture directory already holds. */
+interface MetaEntry extends EntryBase {
+  readonly kind: 'meta';
+}
+
+/** What a path holds. */
+type NodeType = 'dir' | 'file' | 'other' | 'symlink';
+
 /** An optional field's parsed value; a parser returns undefined if invalid. */
 interface Optional<T> {
   readonly value: T | undefined;
+}
+
+interface TreeDifference {
+  readonly change: 'changed' | 'extra' | 'missing';
+  readonly detail?: string;
+  /** The path, with a trailing "/" for a directory. */
+  readonly path: string;
+}
+
+type TreeEntry = DirectoryEntry | FileEntry | LinkEntry | MetaEntry;
+
+/** A path as an expected tree describes it; mode and time only if declared. */
+// eslint-disable-next-line functional/type-declaration-immutability -- `contents` is a Buffer, which has no read-only form.
+interface WantedNode {
+  readonly contents?: Buffer;
+  readonly mode?: number;
+  readonly mtime?: number;
+  readonly target?: string;
+  readonly type: NodeType;
 }
 
 const ENTRY_KEYS = new Set(['contents', 'mode', 'mtime', 'symlink']);
@@ -275,84 +275,6 @@ export async function compareTree(
     : describeTreeDifferences(differences);
 }
 
-/** Summarize tree differences: counts, then up to MAX_LISTED paths. */
-export function describeTreeDifferences(
-  differences: readonly TreeDifference[],
-): string {
-  const ordered = CHANGES.flatMap((change) =>
-    differences.filter((difference) => difference.change === change),
-  );
-  const counts = CHANGES.map((change) => ({
-    change,
-    count: differences.filter((difference) => difference.change === change)
-      .length,
-  }))
-    .filter(({ count }) => count > 0)
-    .map(({ change, count }) => `${String(count)} ${change}`);
-  const lines = ordered
-    .slice(0, MAX_LISTED)
-    .map(
-      ({ change, detail, path: entryPath }) =>
-        `  ${change.padEnd(CHANGE_WIDTH)}  ${entryPath}${detail === undefined ? '' : `: ${detail}`}`,
-    );
-  if (ordered.length > MAX_LISTED) {
-    lines.push(`  … and ${String(ordered.length - MAX_LISTED)} more`);
-  }
-  return [`tree does not match (${counts.join(', ')})`, ...lines].join('\n');
-}
-
-/**
- * Compare an expected tree with the tree found, path by path. A missing or
- * extra directory, or a path whose type changed, is reported once, without
- * the paths below it.
- */
-export function diffTrees(
-  expected: Readonly<ReadonlyMap<string, WantedNode>>,
-  found: Readonly<ReadonlyMap<string, FoundNode>>,
-): TreeDifference[] {
-  const paths = [...new Set([...expected.keys(), ...found.keys()])].toSorted(
-    byteOrder,
-  );
-  const covered = new Set<string>();
-  const differences: TreeDifference[] = [];
-  for (const entryPath of paths) {
-    if (ancestors(entryPath).some((ancestor) => covered.has(ancestor))) {
-      continue;
-    }
-    const want = expected.get(entryPath);
-    const got = found.get(entryPath);
-    if (want === undefined) {
-      if (got !== undefined) {
-        differences.push({ change: 'extra', path: shown(entryPath, got.type) });
-        covered.add(entryPath);
-      }
-      continue;
-    }
-    if (got === undefined) {
-      differences.push({
-        change: 'missing',
-        path: shown(entryPath, want.type),
-      });
-      covered.add(entryPath);
-      continue;
-    }
-    const detail = nodeDifference(want, got);
-    if (detail === undefined) {
-      continue;
-    }
-
-    differences.push({
-      change: 'changed',
-      detail,
-      path: shown(entryPath, want.type),
-    });
-    if (want.type !== got.type) {
-      covered.add(entryPath);
-    }
-  }
-  return differences;
-}
-
 /**
  * Whether a relative path matches a glob pattern. `*` and `?` match within a
  * path segment, `**` matches any number of whole segments, and both match
@@ -380,11 +302,6 @@ export async function loadTree(
     throw new Error(errors.join('\n'));
   }
   return { dir: path.join(fixturesDirectory, source.fixture), manifest };
-}
-
-/** The manifest file that sits beside a fixture directory. */
-export function manifestFile(name: string): string {
-  return `${name}.meta.json`;
 }
 
 /**
@@ -719,6 +636,84 @@ function depth(entryPath: string): number {
   return entryPath.split('/').length;
 }
 
+/** Summarize tree differences: counts, then up to MAX_LISTED paths. */
+function describeTreeDifferences(
+  differences: readonly TreeDifference[],
+): string {
+  const ordered = CHANGES.flatMap((change) =>
+    differences.filter((difference) => difference.change === change),
+  );
+  const counts = CHANGES.map((change) => ({
+    change,
+    count: differences.filter((difference) => difference.change === change)
+      .length,
+  }))
+    .filter(({ count }) => count > 0)
+    .map(({ change, count }) => `${String(count)} ${change}`);
+  const lines = ordered
+    .slice(0, MAX_LISTED)
+    .map(
+      ({ change, detail, path: entryPath }) =>
+        `  ${change.padEnd(CHANGE_WIDTH)}  ${entryPath}${detail === undefined ? '' : `: ${detail}`}`,
+    );
+  if (ordered.length > MAX_LISTED) {
+    lines.push(`  … and ${String(ordered.length - MAX_LISTED)} more`);
+  }
+  return [`tree does not match (${counts.join(', ')})`, ...lines].join('\n');
+}
+
+/**
+ * Compare an expected tree with the tree found, path by path. A missing or
+ * extra directory, or a path whose type changed, is reported once, without
+ * the paths below it.
+ */
+function diffTrees(
+  expected: Readonly<ReadonlyMap<string, WantedNode>>,
+  found: Readonly<ReadonlyMap<string, FoundNode>>,
+): TreeDifference[] {
+  const paths = [...new Set([...expected.keys(), ...found.keys()])].toSorted(
+    byteOrder,
+  );
+  const covered = new Set<string>();
+  const differences: TreeDifference[] = [];
+  for (const entryPath of paths) {
+    if (ancestors(entryPath).some((ancestor) => covered.has(ancestor))) {
+      continue;
+    }
+    const want = expected.get(entryPath);
+    const got = found.get(entryPath);
+    if (want === undefined) {
+      if (got !== undefined) {
+        differences.push({ change: 'extra', path: shown(entryPath, got.type) });
+        covered.add(entryPath);
+      }
+      continue;
+    }
+    if (got === undefined) {
+      differences.push({
+        change: 'missing',
+        path: shown(entryPath, want.type),
+      });
+      covered.add(entryPath);
+      continue;
+    }
+    const detail = nodeDifference(want, got);
+    if (detail === undefined) {
+      continue;
+    }
+
+    differences.push({
+      change: 'changed',
+      detail,
+      path: shown(entryPath, want.type),
+    });
+    if (want.type !== got.type) {
+      covered.add(entryPath);
+    }
+  }
+  return differences;
+}
+
 function doesMatchSegments(
   pattern: readonly string[],
   parts: readonly string[],
@@ -889,6 +884,11 @@ function linkDifference(want: WantedNode, got: FoundNode): string | undefined {
   return `expected a link to ${JSON.stringify(want.target)}, got ${JSON.stringify(
     got.target ?? '',
   )}`;
+}
+
+/** The manifest file that sits beside a fixture directory. */
+function manifestFile(name: string): string {
+  return `${name}.meta.json`;
 }
 
 /** How a declared mode or time differs from the one found. */

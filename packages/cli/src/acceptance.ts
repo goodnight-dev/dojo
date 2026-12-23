@@ -10,15 +10,15 @@ import { allInSequence } from './sequence.ts';
 import type { TreeSource } from './tree.ts';
 import { checkFixtureTree, readIgnore, readTreeSource } from './tree.ts';
 
-export const MODES = ['stdin', 'arg', 'fixed'] as const;
+const MODES = ['stdin', 'arg', 'fixed'] as const;
 export type Mode = (typeof MODES)[number];
 
 /** How expected output is compared with actual output. */
-export const COMPARES = ['bytes', 'json'] as const;
+const COMPARES = ['bytes', 'json'] as const;
 export type Compare = (typeof COMPARES)[number];
 
 /** The longest time limit a case may set, in milliseconds. */
-export const MAX_TIMEOUT_MS = 60_000;
+const MAX_TIMEOUT_MS = 60_000;
 
 export interface Acceptance {
   readonly cases: readonly AcceptanceCase[];
@@ -71,22 +71,6 @@ export interface HttpCase {
   readonly timeoutMs?: number;
 }
 
-export interface HttpExpect {
-  readonly body?: string;
-  readonly bodyFixture?: string;
-  readonly compare?: Compare;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly status?: number;
-}
-
-export interface HttpRequest {
-  readonly body?: string;
-  readonly bodyFixture?: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly method?: string;
-  readonly path: string;
-}
-
 /** A kata's acceptance spec tagged with the kind it was parsed for. */
 export type LoadedAcceptance =
   | { readonly kind: 'http'; readonly spec: HttpAcceptance }
@@ -110,6 +94,22 @@ export interface Step {
   readonly stderr?: readonly string[];
   readonly stdoutContains?: readonly string[];
   readonly timeoutMs?: number;
+}
+
+interface HttpExpect {
+  readonly body?: string;
+  readonly bodyFixture?: string;
+  readonly compare?: Compare;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly status?: number;
+}
+
+interface HttpRequest {
+  readonly body?: string;
+  readonly bodyFixture?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly method?: string;
+  readonly path: string;
 }
 
 // The keys each part of a spec may use. Anything else is an error, so a
