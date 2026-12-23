@@ -38,7 +38,7 @@ kata's front matter.
 
 ## Repository layout
 
-```
+```text
 katas/      authored prompts, fixtures, acceptance suites
 solutions/  canonical, verified solutions (committed)
 mat/        scratch attempts (git-ignored)

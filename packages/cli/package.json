@@ -2,20 +2,21 @@
   "name": "@goodnight-dev/dojo",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "CLI for the dojo polyglot kata system.",
+  "author": "Ian Goodnight",
+  "type": "module",
   "bin": {
     "dojo": "./dist/cli.mjs"
   },
-  "files": [
-    "dist"
-  ],
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@goodnight-dev/utils": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
