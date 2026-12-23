@@ -1,7 +1,7 @@
 {
-  // The files that no package's tsconfig takes in: the JavaScript configs at
-  // the root, which tsc checks under checkJs with the types their JSDoc gives,
-  // and the TypeScript solutions, whose manifests have no typecheck script for
+  // The files that no package's tsconfig takes in: the configs at the root, the
+  // JavaScript ones under checkJs with the types their JSDoc gives, and the
+  // TypeScript solutions, whose manifests have no typecheck script for
   // pnpm -r typecheck to run.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
@@ -18,6 +18,7 @@
   "include": [
     "commitlint.config.js",
     "eslint.config.js",
+    "knip.config.ts",
     "vitest.config.js",
     "solutions/*/*/typescript/solution.ts"
   ]

@@ -33,7 +33,7 @@ jobs:
       # The Node in mise.toml, and Node 24, the oldest release the engines field
       # in package.json allows, for the step that tests it. Each mise-action
       # step runs the same exact release of mise, which the action checks
-      # against mise's signed release manifest; the five move together.
+      # against mise's signed release manifest; the six move together.
       - name: Install Node
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
@@ -56,6 +56,33 @@ jobs:
         run: mise exec node@24 -- pnpm -r test
       - name: Build
         run: pnpm -r build
+
+  # Files, exports, and dependencies that nothing uses, and import cycles,
+  # across the TypeScript workspace, with every issue type knip has
+  # (knip.config.ts).
+  knip:
+    name: knip
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read # to check out the repository
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Node
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.10
+          install_args: node
+          cache_key_prefix: mise-knip
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: knip
+        run: pnpm run knip
 
   python:
     name: python

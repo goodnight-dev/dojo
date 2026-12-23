@@ -88,12 +88,12 @@ Every language is held to a strict, modern bar, enforced on commit by
 - **Perl** — perlcritic and perltidy.
 
 Run `dojo lint` and `dojo format` yourself, or `pnpm run check` for
-the Prettier check, ESLint, the typecheck, and the tests; lefthook
-also runs `pnpm run check` before every push. The scratch area is held
-to the same bar as committed code: `dojo lint` checks the attempts in
-`mat/`, as does ESLint in an editor. `pnpm run check` leaves them out,
-since a CI checkout has none and an attempt in progress should not
-block a push.
+the Prettier check, ESLint, the typecheck, knip, and the tests;
+lefthook also runs `pnpm run check` before every push. The scratch
+area is held to the same bar as committed code: `dojo lint` checks the
+attempts in `mat/`, as does ESLint in an editor. `pnpm run check`
+leaves them out, since a CI checkout has none and an attempt in
+progress should not block a push.
 
 The typecheck covers every TypeScript and JavaScript file. The root's
 `tsconfig.json` takes in what no package's does: the TypeScript
@@ -110,6 +110,14 @@ a fence names its language, and the workspace file keeps the install
 guards. The fixtures under `katas/**/fixtures/` and
 `packages/cli/test/fixtures/`, which grading and the tests read byte
 for byte, are left out, as Prettier leaves them.
+
+knip reports a file that nothing imports, an export that no other
+module uses, a dependency that nothing needs or one used but not
+listed, and an import cycle, with every issue type it has
+(`knip.config.ts`). The grader runs each TypeScript solution's
+`solution.ts`, which nothing imports, so the config names it as the
+solution's entry. A hint about the config fails the run as a finding
+does. CI runs knip in a job of its own.
 
 The workflows in `.github/workflows/` and Dependabot's config have no
 hook. CI's `workflows` job checks them with actionlint, which also
@@ -188,7 +196,7 @@ install the same versions locally. A pin moves by hand, and only to a
 release at least three days old, the window the lockfiles and
 Dependabot keep:
 
-- **mise**: the `version` of the five `mise-action` steps in
+- **mise**: the `version` of the six `mise-action` steps in
   `.github/workflows/ci.yml`, which move together. The action checks
   what it downloads against mise's signed release manifest. Match it
   locally with `mise self-update <version>`.

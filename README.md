@@ -178,15 +178,17 @@ stick. It completes the kata-id argument of `grade`, `show`,
 
 ## Continuous integration
 
-GitHub Actions runs six jobs in parallel on every pull request, and
-the first five on every push to `main` as well. One per language and a
-grading job run on the runtimes pinned in `mise.toml` and `mise.lock`;
-the fifth checks the workflow files, and the sixth the commit
-messages:
+GitHub Actions runs seven jobs in parallel on every pull request, and
+the first six on every push to `main` as well. One per language, knip,
+and a grading job run on the runtimes pinned in `mise.toml` and
+`mise.lock`; the sixth checks the workflow files, and the seventh the
+commit messages:
 
 - **typescript** installs the workspace, then runs Prettier, ESLint,
   tsc, Vitest with its coverage gate, the tests again on Node 24 (the
   oldest release the `engines` field allows), and the `tsdown` build.
+- **knip** reports the files, exports, and dependencies that nothing
+  uses, and import cycles, across the TypeScript workspace.
 - **python** runs `ruff check`, `ruff format --check`, and
   `mypy --strict`.
 - **perl** runs `perlcritic` and a `perltidy` check through [Carton].
@@ -201,10 +203,11 @@ messages:
   with the config the `commit-msg` hook uses, so each commit needs its
   `refs: #N` trailer even when it was made without the hook.
 
-The language jobs and the commits check hold the same bar as the git
-hooks, so a clean local commit is a clean CI run. The workflows check
-has no hook; [CONTRIBUTING](CONTRIBUTING.md#style-and-checks) gives
-the commands that run it by hand.
+The language jobs, knip, and the commits check hold the same bar as
+the git hooks, so a clean local commit is a clean CI run. The
+workflows check has no hook;
+[CONTRIBUTING](CONTRIBUTING.md#style-and-checks) gives the commands
+that run it by hand.
 
 ## Status
 
