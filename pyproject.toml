@@ -19,4 +19,4 @@ package = false
 exclude-newer = "3 days"
 
 [dependency-groups]
-dev = ["ruff==0.17.7", "mypy"]
+dev = ["ruff==0.17.8", "mypy"]
