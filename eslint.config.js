@@ -8,6 +8,8 @@ import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
+/** @import { Linter } from 'eslint' */
+
 // The options of no-unused-vars, the core rule for JavaScript and
 // typescript-eslint's for TypeScript. Every argument and caught error counts.
 // Only a name that starts with `_` may go unused, and such a name is reported
@@ -58,6 +60,7 @@ const NAMING_CONVENTION = [
 
 // Rules that report code still to be fixed. Each comes on once its findings
 // are fixed.
+/** @type {Linter.RulesRecord} */
 const ALL_RULES_TO_FIX_FIRST = {
   'unicorn/custom-error-definition': 'off',
   'unicorn/no-unreadable-new-expression': 'off',
@@ -67,6 +70,7 @@ const ALL_RULES_TO_FIX_FIRST = {
 // Rules that ask for an API that Node 24, the oldest release the engines
 // field allows, or TypeScript's lib (ES2023 here) lacks. Each comes on once
 // both have it.
+/** @type {Linter.RulesRecord} */
 const ALL_RULES_AHEAD_OF_THE_PLATFORM = {
   // `using` declarations: in Node 24; the lib needs esnext.disposable.
   'unicorn/prefer-dispose': 'off',
@@ -86,6 +90,7 @@ const ALL_RULES_AHEAD_OF_THE_PLATFORM = {
 
 // Rules that repeat another rule, or work against the layout or the names
 // used here.
+/** @type {Linter.RulesRecord} */
 const ALL_RULES_NOT_WANTED = {
   // Both repeat the core require-unicode-regexp, which requires the v flag,
   // so each would report the same regular expression a second time.

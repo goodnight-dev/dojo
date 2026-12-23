@@ -94,6 +94,11 @@ attempts in `mat/`, as does ESLint in an editor. `pnpm run check`
 leaves them out, since a CI checkout has none and an attempt in
 progress should not block a push.
 
+The typecheck covers every TypeScript and JavaScript file. The root's
+`tsconfig.json` takes in what no package's does: the TypeScript
+solutions, and the JavaScript configs at the root, which tsc checks
+under `checkJs` with the types their JSDoc comments give.
+
 The workflows in `.github/workflows/` and Dependabot's config have no
 hook. CI's `workflows` job checks them with actionlint, which also
 runs shellcheck on the scripts in `run` steps, and with zizmor at its

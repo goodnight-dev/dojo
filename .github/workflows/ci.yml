@@ -49,7 +49,7 @@ jobs:
       - name: ESLint
         run: pnpm run lint
       - name: Typecheck
-        run: pnpm -r typecheck
+        run: pnpm run typecheck
       - name: Test
         run: pnpm -r test
       - name: Test on Node 24, the engines floor
