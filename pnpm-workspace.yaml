@@ -28,6 +28,13 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
   - '@goodnight-dev/*'
 
+# @eslint/markdown reaches katex through micromark-extension-math, which asks
+# for ^0.16.0, and every release in that range has GHSA-238p-pmpm-9mq7, fixed
+# in 0.18.2. The override puts 0.18.2 in place of an affected release; remove
+# it once the extension asks for 0.18.2 or later.
+overrides:
+  katex@>=0.11.0 <0.18.2: 0.18.2
+
 # Every dependency's version range lives in the catalog below, once, and each
 # package.json refers to it with `catalog:`. In strict mode, `pnpm add` writes a
 # new dependency's range here and refuses a version outside the catalog's range.
@@ -37,6 +44,8 @@ catalog:
   '@commitlint/config-conventional': ^21.3.0
   '@eslint-community/eslint-plugin-eslint-comments': ^4.8.1
   '@eslint/js': ^10.0.1
+  '@eslint/json': ^2.1.2
+  '@eslint/markdown': ^9.1.0
   '@goodnight-dev/utils': ^0.7.0
   '@types/node': ^24.19.5
   '@vitest/coverage-v8': ^5.1.2
@@ -44,7 +53,9 @@ catalog:
   eslint: ^10.17.0
   eslint-config-prettier: ^10.2.0
   eslint-plugin-functional: ^10.0.1
+  eslint-plugin-package-json: ^1.15.1
   eslint-plugin-perfectionist: ^5.14.0
+  eslint-plugin-pnpm: ^1.9.1
   eslint-plugin-regexp: ^3.3.3
   eslint-plugin-unicorn: ^81.0.2
   lefthook: ^2.3.3

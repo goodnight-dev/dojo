@@ -83,21 +83,33 @@ Every language is held to a strict, modern bar, enforced on commit by
 [lefthook](https://lefthook.dev):
 
 - **TypeScript** — ESLint (type-aware, strict) and Prettier.
+- **JSON, Markdown, and the manifests** — ESLint and Prettier.
 - **Python** — Ruff (lint and format) and mypy `--strict`.
 - **Perl** — perlcritic and perltidy.
 
 Run `dojo lint` and `dojo format` yourself, or `pnpm run check` for
-the Prettier check and the TypeScript lint, typecheck, and tests;
-lefthook also runs `pnpm run check` before every push. The scratch
-area is held to the same bar as committed code: `dojo lint` checks the
-attempts in `mat/`, as does ESLint in an editor. `pnpm run check`
-leaves them out, since a CI checkout has none and an attempt in
-progress should not block a push.
+the Prettier check, ESLint, the typecheck, and the tests; lefthook
+also runs `pnpm run check` before every push. The scratch area is held
+to the same bar as committed code: `dojo lint` checks the attempts in
+`mat/`, as does ESLint in an editor. `pnpm run check` leaves them out,
+since a CI checkout has none and an attempt in progress should not
+block a push.
 
 The typecheck covers every TypeScript and JavaScript file. The root's
 `tsconfig.json` takes in what no package's does: the TypeScript
 solutions, and the JavaScript configs at the root, which tsc checks
 under `checkJs` with the types their JSDoc comments give.
+
+ESLint lints the JSON files, the Markdown, each `package.json`, and
+`pnpm-workspace.yaml` with every rule of `@eslint/json`,
+`@eslint/markdown`, `eslint-plugin-package-json`, and
+`eslint-plugin-pnpm`, and with every unicorn rule for JSON and
+Markdown; the config names each exception with its reason. So a
+manifest takes its versions from the catalog in `pnpm-workspace.yaml`,
+a fence names its language, and the workspace file keeps the install
+guards. The fixtures under `katas/**/fixtures/` and
+`packages/cli/test/fixtures/`, which grading and the tests read byte
+for byte, are left out, as Prettier leaves them.
 
 The workflows in `.github/workflows/` and Dependabot's config have no
 hook. CI's `workflows` job checks them with actionlint, which also

@@ -1,14 +1,64 @@
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import js from '@eslint/js';
+import json from '@eslint/json';
+import markdown from '@eslint/markdown';
 import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
 import functional from 'eslint-plugin-functional';
+import packageJson from 'eslint-plugin-package-json';
 import perfectionist from 'eslint-plugin-perfectionist';
+import pnpm, { configs as pnpmConfigs } from 'eslint-plugin-pnpm';
 import regexp from 'eslint-plugin-regexp';
 import unicorn from 'eslint-plugin-unicorn';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 /** @import { Linter } from 'eslint' */
+
+/**
+ * A plugin's rule, as far as this config reads it: whether it is deprecated,
+ * and the languages it lints.
+ *
+ * @typedef {{
+ *   meta?: { deprecated?: unknown, languages?: readonly string[] | undefined } | undefined
+ * }} PluginRule
+ */
+
+/**
+ * Every rule of a plugin that is not deprecated, at error, read from the
+ * plugin itself, so that a rule an upgrade adds comes on with it, as with
+ * unicorn's and regexp's `all`. A block that takes them turns off by name the
+ * ones that do not fit, each with its reason.
+ *
+ * @param {string} prefix The name the plugin's rules go by in this config.
+ * @param {Record<string, PluginRule>} [rules] The plugin's rules, which the
+ *   types of some plugins mark optional.
+ * @param {(rule: PluginRule, name: string) => boolean} [isWanted] Which of
+ *   them to take; all, by default.
+ * @returns {Linter.RulesRecord}
+ */
+function everyRuleOf(prefix, rules = {}, isWanted = () => true) {
+  return Object.fromEntries(
+    Object.entries(rules)
+      .filter(([name, rule]) => !rule.meta?.deprecated && isWanted(rule, name))
+      .map(([name]) => [`${prefix}/${name}`, 'error']),
+  );
+}
+
+/**
+ * A test for the unicorn rules that lint `language`, or every language.
+ * unicorn's `all` config holds the rules for JavaScript; a block for another
+ * language takes these, read from the plugin as `all` is.
+ *
+ * @param {string} language The language's name in a config, as `json/json`.
+ * @returns {(rule: PluginRule) => boolean}
+ */
+function lintsLanguage(language) {
+  return (rule) => {
+    const languages = rule.meta?.languages ?? [];
+    return languages.includes(language) || languages.includes('*');
+  };
+}
 
 // The options of no-unused-vars, the core rule for JavaScript and
 // typescript-eslint's for TypeScript. Every argument and caught error counts.
@@ -113,27 +163,93 @@ const ALL_RULES_NOT_WANTED = {
   'unicorn/no-manually-wrapped-comments': 'off',
 };
 
-// Every rule of @vitest/eslint-plugin that is not deprecated, at error, read
-// from the plugin itself, so that a rule an upgrade adds comes on with it, as
-// with unicorn's and regexp's `all`. The block for test files turns off by
+// In a comment, a name that means code goes in backticks, which
+// unicorn/comment-content skips, and any other name takes its proper form,
+// such as HTTP or JSON. The one exception is git, the command, which stays as
+// it is. The code, the JSON, and the Markdown all take these options.
+/** @type {Linter.RuleEntry} */
+const COMMENT_CONTENT = ['error', { replacements: { '\\bgit\\b': false } }];
+
+// A TODO names its issue, as in TODO(#123), and a bare one fails. The code,
+// the JSON, and the Markdown all take these options.
+/** @type {Linter.RuleEntry} */
+const EXPIRING_TODO_COMMENTS = [
+  'error',
+  { allowWarningComments: false, ignore: [String.raw`\(#\d+\)`] },
+];
+
+// Every rule of @vitest/eslint-plugin. The block for test files turns off by
 // name the ones that do not fit, each with its reason.
-const VITEST_RULES = Object.fromEntries(
-  Object.entries(vitest.rules)
-    .filter(([, rule]) => !rule.meta?.deprecated)
-    .map(([name]) => [`vitest/${name}`, 'error']),
-);
+const VITEST_RULES = everyRuleOf('vitest', vitest.rules);
+
+// The fields that eslint-plugin-package-json's require-* rules ask for and
+// that none of these packages has a use for. Only the CLI is a command (bin).
+// None is published, so none needs bundled dependencies, npm config,
+// contributors, directories, funding, or man pages, and nothing imports one,
+// so none needs main, module, types, or browser. None is tied to a CPU, an
+// OS, or a libc, or builds a native addon (gypfile). The CLI has no
+// dependencies by design (ADR 0003), and none needs optional or peer ones. The
+// root's packageManager names pnpm for the whole workspace, in place of
+// devEngines.
+/** @type {Linter.RulesRecord} */
+const PACKAGE_FIELDS_NOT_USED = {
+  'package-json/require-bin': 'off',
+  'package-json/require-browser': 'off',
+  'package-json/require-bundleDependencies': 'off',
+  'package-json/require-config': 'off',
+  'package-json/require-contributors': 'off',
+  'package-json/require-cpu': 'off',
+  'package-json/require-dependencies': 'off',
+  'package-json/require-devEngines': 'off',
+  'package-json/require-directories': 'off',
+  'package-json/require-funding': 'off',
+  'package-json/require-gypfile': 'off',
+  'package-json/require-libc': 'off',
+  'package-json/require-main': 'off',
+  'package-json/require-man': 'off',
+  'package-json/require-module': 'off',
+  'package-json/require-optionalDependencies': 'off',
+  'package-json/require-os': 'off',
+  'package-json/require-packageManager': 'off',
+  'package-json/require-peerDependencies': 'off',
+  'package-json/require-peerDependenciesMeta': 'off',
+  'package-json/require-types': 'off',
+};
 
 // Every rule is an error: a rule that a preset ships as a warning is set to
 // error by name.
-export default tseslint.config(
+export default defineConfig(
   // Local directories, not repository content: .claude/ holds tool state,
   // including git worktrees that are full checkouts of this repository;
-  // .planning/ holds planning notes; .tmp/ holds temporary output. mat/ is
-  // local too but not ignored, so `dojo lint` and an editor's ESLint hold
-  // its attempts to this config. The lint script, which CI and the pre-push
-  // hook run, skips it with --ignore-pattern: a CI checkout has no attempts,
-  // and one in progress should not block a push.
-  { ignores: ['**/dist/**', 'coverage/**', '.claude/', '.planning/', '.tmp/'] },
+  // .planning/ holds planning notes; .tmp/ holds temporary output; .dojo/
+  // holds the CLI's local state. The rest hold the toolchain's installs and
+  // caches: pnpm's store, if it is kept here, uv's environment, Carton's
+  // installs and cache, and the caches of mypy, pytest, and Ruff. ESLint does
+  // not read .gitignore, so each is named here. mat/ is local too but not
+  // ignored, so `dojo lint` and an editor's ESLint hold its attempts to this
+  // config. The lint script, which CI and the pre-push hook run, skips it
+  // with --ignore-pattern: a CI checkout has no attempts, and one in progress
+  // should not block a push.
+  {
+    ignores: [
+      '**/dist/**',
+      'coverage/**',
+      '.carton/',
+      '.claude/',
+      '.dojo/',
+      '.mypy_cache/',
+      '.planning/',
+      '.pnpm-store/',
+      '.pytest_cache/',
+      '.ruff_cache/',
+      '.tmp/',
+      '.venv/',
+      'local/',
+    ],
+  },
+  // Fixtures that grading and the tests read byte for byte, some of them
+  // malformed on purpose. Prettier leaves them alone for the same reason.
+  { ignores: ['**/test/fixtures/**', 'katas/**/fixtures/**'] },
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
@@ -317,18 +433,8 @@ export default tseslint.config(
       'require-unicode-regexp': ['error', { requireFlag: 'v' }],
       'symbol-description': 'error',
       'unicode-bom': 'error',
-      // In a comment, a name that means code goes in backticks, which this rule
-      // skips, and any other name takes its proper form, such as HTTP or JSON.
-      // The one exception is git, the command, which stays as it is.
-      'unicorn/comment-content': [
-        'error',
-        { replacements: { '\\bgit\\b': false } },
-      ],
-      // A TODO names its issue, as in TODO(#123), and a bare one fails.
-      'unicorn/expiring-todo-comments': [
-        'error',
-        { allowWarningComments: false, ignore: [String.raw`\(#\d+\)`] },
-      ],
+      'unicorn/comment-content': COMMENT_CONTENT,
+      'unicorn/expiring-todo-comments': EXPIRING_TODO_COMMENTS,
       'unicorn/logical-assignment-operators': [
         'error',
         'always',
@@ -582,6 +688,135 @@ export default tseslint.config(
       // Style that rewrites tests without catching a wrong assertion.
       'vitest/require-top-level-describe': 'off',
     },
+  },
+  // JSON, with every rule of @eslint/json and every unicorn rule for JSON but
+  // those below. A manifest has blocks of its own.
+  {
+    files: ['**/*.json'],
+    ignores: ['**/package.json'],
+    language: 'json/json',
+    plugins: { json, unicorn },
+    rules: {
+      ...everyRuleOf('json', json.rules),
+      ...everyRuleOf('unicorn', unicorn.rules, lintsLanguage('json/json')),
+      // The acceptance specs and the TypeScript and Prettier configs order
+      // their keys by meaning.
+      'json/sort-keys': 'off',
+      'unicorn/comment-content': COMMENT_CONTENT,
+      'unicorn/expiring-todo-comments': EXPIRING_TODO_COMMENTS,
+      // Prettier lays out JSON, as it does the code.
+      'unicorn/indent': 'off',
+      // A spec's keys name environment variables, paths, and headers, and
+      // $schema is the name a tool looks for.
+      'unicorn/key-name-casing': 'off',
+      // Comments here wrap by hand at the line length, which it reports.
+      'unicorn/no-manually-wrapped-comments': 'off',
+    },
+  },
+  // A tsconfig is JSON with comments, as TypeScript reads it.
+  {
+    files: ['**/tsconfig.json', '**/tsconfig.*.json'],
+    language: 'json/jsonc',
+  },
+  // Every manifest, with every rule of eslint-plugin-package-json but those
+  // below.
+  {
+    extends: [packageJson.configs.recommended],
+    files: ['**/package.json'],
+    rules: {
+      ...everyRuleOf('package-json', packageJson.rules),
+      ...PACKAGE_FIELDS_NOT_USED,
+      // pnpm/action-setup reads packageManager, where this rule wants
+      // devEngines.
+      'package-json/consistent-package-manager-declaration': 'off',
+    },
+  },
+  // An attempt's manifest, and a solution's, which began as one: the scaffold
+  // writes name, version, private, and type, and nothing else.
+  {
+    files: ['mat/**/package.json', 'solutions/*/*/typescript/package.json'],
+    rules: {
+      'package-json/require-author': 'off',
+      'package-json/require-description': 'off',
+      'package-json/require-devDependencies': 'off',
+      'package-json/require-engines': 'off',
+      'package-json/require-scripts': 'off',
+    },
+  },
+  // Every rule of eslint-plugin-pnpm for a manifest: each version comes from
+  // the catalog. ESLint computes every fix on every run, --fix or not, and a
+  // fix of these three writes pnpm-workspace.yaml as it is computed, so their
+  // autofix stays off.
+  {
+    extends: [pnpmConfigs.json],
+    files: ['**/package.json'],
+    rules: {
+      ...everyRuleOf('pnpm', pnpm.rules, (_rule, name) =>
+        name.startsWith('json-'),
+      ),
+      'pnpm/json-enforce-catalog': ['error', { autofix: false }],
+      'pnpm/json-prefer-workspace-settings': ['error', { autofix: false }],
+      'pnpm/json-valid-catalog': ['error', { autofix: false }],
+    },
+  },
+  // Every rule of eslint-plugin-pnpm for pnpm-workspace.yaml.
+  {
+    extends: [pnpmConfigs.yaml],
+    files: ['pnpm-workspace.yaml'],
+    rules: {
+      ...everyRuleOf('pnpm', pnpm.rules, (_rule, name) =>
+        name.startsWith('yaml-'),
+      ),
+      // The install guards and the catalog's strict mode keep their values.
+      // Its autofix stays off for the reason above.
+      'pnpm/yaml-enforce-settings': [
+        'error',
+        {
+          autofix: false,
+          settings: {
+            catalogMode: 'strict',
+            minimumReleaseAge: 4_320,
+            minimumReleaseAgeIgnoreMissingTime: false,
+            minimumReleaseAgeStrict: true,
+            trustPolicy: 'no-downgrade',
+          },
+        },
+      ],
+      // pnpm add writes a new dependency's range into the default catalog,
+      // which this rule would have moved under a name.
+      'pnpm/yaml-no-anonymous-catalog': 'off',
+    },
+  },
+  // Markdown, with every rule of @eslint/markdown and every unicorn rule for
+  // Markdown, these set as below.
+  {
+    files: ['**/*.md'],
+    language: 'markdown/gfm',
+    plugins: { markdown, unicorn },
+    rules: {
+      ...everyRuleOf('markdown', markdown.rules),
+      ...everyRuleOf('unicorn', unicorn.rules, lintsLanguage('markdown/gfm')),
+      // A fence names its language and nothing else.
+      'markdown/fenced-code-meta': ['error', 'never'],
+      'unicorn/comment-content': COMMENT_CONTENT,
+      'unicorn/expiring-todo-comments': EXPIRING_TODO_COMMENTS,
+      // Kebab case, but for the names GitHub looks for in uppercase.
+      'unicorn/filename-case': [
+        'error',
+        {
+          case: 'kebabCase',
+          ignore: [
+            /^(?:CODE_OF_CONDUCT|CONTRIBUTING|PULL_REQUEST_TEMPLATE|README|SECURITY)\.md$/v,
+          ],
+        },
+      ],
+    },
+  },
+  // A kata's prompt opens with YAML front matter, which would otherwise read
+  // as references to links never defined.
+  {
+    files: ['katas/*/*/kata.md'],
+    languageOptions: { frontmatter: 'yaml' },
   },
   prettier,
   // eslint-config-prettier turns these two off. curly's `all` form never
