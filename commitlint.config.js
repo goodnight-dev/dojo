@@ -12,7 +12,11 @@ const DEPENDABOT_HEADER = /^chore\(deps(?:-dev)?\): /v;
 const DEPENDABOT_SIGN_OFF =
   'Signed-off-by: dependabot[bot] <support@github.com>';
 
-/** Whether `message` is a commit that Dependabot wrote. */
+/**
+ * Whether `message` is a commit that Dependabot wrote.
+ *
+ * @param {string} message
+ */
 function isDependabotCommit(message) {
   return (
     DEPENDABOT_HEADER.test(message) &&

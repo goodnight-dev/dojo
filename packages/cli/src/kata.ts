@@ -9,10 +9,10 @@ import type { Frontmatter, FrontmatterValue } from './frontmatter.ts';
 import { parseFrontmatter } from './frontmatter.ts';
 import { byCodeUnit } from './order.ts';
 
-export const KINDS = ['stdio', 'http'] as const;
+const KINDS = ['stdio', 'http'] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const BELTS = [
+const BELTS = [
   'white',
   'yellow',
   'orange',
@@ -22,12 +22,12 @@ export const BELTS = [
   'brown',
   'black',
 ] as const;
-export type Belt = (typeof BELTS)[number];
+type Belt = (typeof BELTS)[number];
 
 export const LANGUAGES = ['typescript', 'python', 'perl'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export const REQUIRED_SECTIONS = [
+const REQUIRED_SECTIONS = [
   'Problem',
   'Constraints',
   'Examples',
@@ -46,7 +46,20 @@ export interface Kata {
   readonly slug: string;
 }
 
-export interface KataMeta {
+export interface KataResult {
+  readonly errors: readonly string[];
+  readonly id: string;
+  readonly kata: Kata | undefined;
+  readonly path: string;
+}
+
+/** A frontmatter key, and the values it may have. */
+interface EnumField<T extends string> {
+  readonly allowed: readonly T[];
+  readonly key: string;
+}
+
+interface KataMeta {
   readonly belt: Belt;
   readonly estimate: string | undefined;
   readonly kind: Kind;
@@ -61,77 +74,16 @@ export interface KataMeta {
  * Where a kata's document is: the names of its chapter's directory and its
  * own, and its path.
  */
-export interface KataPlace {
+interface KataPlace {
   readonly chapter: string;
   readonly kataPath: string;
   readonly slug: string;
-}
-
-export interface KataResult {
-  readonly errors: readonly string[];
-  readonly id: string;
-  readonly kata: Kata | undefined;
-  readonly path: string;
-}
-
-/** A frontmatter key, and the values it may have. */
-interface EnumField<T extends string> {
-  readonly allowed: readonly T[];
-  readonly key: string;
 }
 
 /** A frontmatter key holding a list, and whether it must hold an item. */
 interface ListField {
   readonly isRequired: boolean;
   readonly key: string;
-}
-
-/** Parse and validate one kata from its raw document and where it is. */
-export function buildKata(
-  source: string,
-  { chapter, kataPath, slug }: KataPlace,
-): KataResult {
-  const id = `${chapter}/${slug}`;
-  const errors: string[] = [];
-
-  if (!DIR_PATTERN.test(chapter)) {
-    errors.push(`chapter directory "${chapter}" must match NN-slug`);
-  }
-  if (!DIR_PATTERN.test(slug)) {
-    errors.push(`kata directory "${slug}" must match NN-slug`);
-  }
-
-  const parsed = parseOrError(source);
-  if (typeof parsed === 'string') {
-    errors.push(parsed);
-    return { errors, id, kata: undefined, path: kataPath };
-  }
-
-  const meta = validateMeta(parsed.data, errors);
-  const sections = parseSections(parsed.body);
-  for (const required of REQUIRED_SECTIONS) {
-    if (!sections.includes(required)) {
-      errors.push(`missing required section "## ${required}"`);
-    }
-  }
-
-  if (meta === undefined || errors.length > 0) {
-    return { errors, id, kata: undefined, path: kataPath };
-  }
-  return {
-    errors,
-    id,
-    kata: {
-      body: parsed.body,
-      chapter,
-      id,
-      meta,
-      path: kataPath,
-      sections,
-      slug,
-    },
-    path: kataPath,
-  };
 }
 
 export async function discoverKatas(
@@ -195,6 +147,54 @@ export function parseSections(body: string): readonly string[] {
     }
   }
   return sections;
+}
+
+/** Parse and validate one kata from its raw document and where it is. */
+function buildKata(
+  source: string,
+  { chapter, kataPath, slug }: KataPlace,
+): KataResult {
+  const id = `${chapter}/${slug}`;
+  const errors: string[] = [];
+
+  if (!DIR_PATTERN.test(chapter)) {
+    errors.push(`chapter directory "${chapter}" must match NN-slug`);
+  }
+  if (!DIR_PATTERN.test(slug)) {
+    errors.push(`kata directory "${slug}" must match NN-slug`);
+  }
+
+  const parsed = parseOrError(source);
+  if (typeof parsed === 'string') {
+    errors.push(parsed);
+    return { errors, id, kata: undefined, path: kataPath };
+  }
+
+  const meta = validateMeta(parsed.data, errors);
+  const sections = parseSections(parsed.body);
+  for (const required of REQUIRED_SECTIONS) {
+    if (!sections.includes(required)) {
+      errors.push(`missing required section "## ${required}"`);
+    }
+  }
+
+  if (meta === undefined || errors.length > 0) {
+    return { errors, id, kata: undefined, path: kataPath };
+  }
+  return {
+    errors,
+    id,
+    kata: {
+      body: parsed.body,
+      chapter,
+      id,
+      meta,
+      path: kataPath,
+      sections,
+      slug,
+    },
+    path: kataPath,
+  };
 }
 
 /** Whether `line` closes a code block opened by `fence`, such as "```". */

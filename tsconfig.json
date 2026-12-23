@@ -1,0 +1,25 @@
+{
+  // The files that no package's tsconfig takes in: the configs at the root, the
+  // JavaScript ones under checkJs with the types their JSDoc gives, and the
+  // TypeScript solutions, whose manifests have no typecheck script for
+  // pnpm -r typecheck to run.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    // Nothing here is declared for another package to import, and allowJs
+    // cannot be combined with isolatedDeclarations.
+    "declaration": false,
+    "declarationMap": false,
+    "isolatedDeclarations": false,
+    "types": ["node"]
+  },
+  "include": [
+    "commitlint.config.js",
+    "eslint.config.js",
+    "knip.config.ts",
+    "vitest.config.js",
+    "solutions/*/*/typescript/solution.ts"
+  ]
+}

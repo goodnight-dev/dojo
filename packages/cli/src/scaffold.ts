@@ -16,11 +16,6 @@ export interface ScaffoldContext {
   readonly title: string;
 }
 
-export interface ScaffoldEntry {
-  readonly directory: string;
-  readonly language: Language;
-}
-
 export interface ScaffoldFile {
   readonly contents: string;
   readonly name: string;
@@ -42,6 +37,11 @@ export interface ScaffoldOptions {
 export interface ScaffoldResult {
   readonly created: readonly ScaffoldEntry[];
   readonly skipped: readonly ScaffoldEntry[];
+}
+
+interface ScaffoldEntry {
+  readonly directory: string;
+  readonly language: Language;
 }
 
 /**

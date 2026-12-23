@@ -55,15 +55,6 @@ export function compareOutput(
   return actual.equals(expected) ? undefined : describeDiff(expected, actual);
 }
 
-/** Describe a byte mismatch by the size and start of each side. */
-export function describeDiff(expected: Buffer, actual: Buffer): string {
-  return [
-    'output mismatch',
-    `  expected (${String(expected.length)} bytes): ${preview(expected)}`,
-    `  actual   (${String(actual.length)} bytes): ${preview(actual)}`,
-  ].join('\n');
-}
-
 function arrayDifference(
   want: readonly unknown[],
   got: readonly unknown[],
@@ -83,6 +74,15 @@ function arrayDifference(
     }
   }
   return undefined;
+}
+
+/** Describe a byte mismatch by the size and start of each side. */
+function describeDiff(expected: Buffer, actual: Buffer): string {
+  return [
+    'output mismatch',
+    `  expected (${String(expected.length)} bytes): ${preview(expected)}`,
+    `  actual   (${String(actual.length)} bytes): ${preview(actual)}`,
+  ].join('\n');
 }
 
 function isArray(value: unknown): value is readonly unknown[] {
